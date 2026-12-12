@@ -9,9 +9,7 @@ import {
   useNodesState,
   useEdgesState,
   useReactFlow,
-  addEdge,
   MarkerType,
-  type Connection,
   type Node,
   type Edge,
   type OnSelectionChangeParams,
@@ -341,31 +339,33 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pathResult]);
 
+  // Auto-fit when a new layout is built or fit is switched on. Not on selection
+  // or drag: those also change `nodes`, and refitting would move the canvas
+  // under the pointer. React Flow queues fitView until nodes are measured.
+  const fitEnabledRef = useRef(fitEnabled);
+  useEffect(() => {
+    fitEnabledRef.current = fitEnabled;
+    if (fitEnabled) fitView({ padding: 0.25, duration: 300 });
+  }, [fitEnabled, fitView]);
+
   useEffect(() => {
     const { nodes: n, edges: e } = buildGraph(
       workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection,
     );
     setNodes(computeLayoutNodes(n, e, layoutAlgorithm, layoutSeedRef.current));
     setEdges(e);
+    if (fitEnabledRef.current) fitView({ padding: 0.25, duration: 300 });
     // Reset selection & focus when graph data changes — intentional synchronization
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedNodes([]);
     setSelectedEdge(null);
     setFocusNodeId(null);
     setPathResult(null);
-  }, [workbooks, layoutMode, layoutDirection, hiddenFiles, showNamedRanges, showTables, setNodes, setEdges, computeLayoutNodes, layoutAlgorithm]);
+  }, [workbooks, layoutMode, layoutDirection, hiddenFiles, showNamedRanges, showTables, setNodes, setEdges, computeLayoutNodes, layoutAlgorithm, fitView]);
 
   useEffect(() => {
     writeUrlParams(viewMode, layoutDirection, fitEnabled);
   }, [viewMode, layoutDirection, fitEnabled]);
-
-  // Auto-fit after layout changes when fitEnabled is true
-  useEffect(() => {
-    if (!fitEnabled) return;
-    requestAnimationFrame(() => {
-      fitView({ padding: 0.25, duration: 300 });
-    });
-  }, [nodes, fitEnabled, fitView]);
 
   // Highlight file: select its nodes and fit view to them
   useEffect(() => {
@@ -475,11 +475,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       closeSearch();
     }
   }, [searchQuery, closeSearch]);
-
-  const onConnect = useCallback(
-    (connection: Connection) => setEdges((eds) => addEdge(connection, eds)),
-    [setEdges],
-  );
 
   const animateLayoutUpdate = useCallback((nextNodes: Node<NodeData>[]) => {
     setNodes((current) => {
@@ -746,7 +741,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
+        nodesConnectable={false}
         onSelectionChange={onSelectionChange}
         onPaneClick={onPaneClick}
         multiSelectionKeyCode="Shift"
