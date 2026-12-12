@@ -27,7 +27,7 @@ User drops .xlsx files
   FilePanel (React)
         |  File API (ArrayBuffer)
         v
-   parser.ts  -->  filenameSanitizer.ts (validation, collision resolution)
+   parser.ts  -->  importUtils.ts (unique name per loaded copy)
         |  WorkbookFile[]
         v
    graph.ts
@@ -47,7 +47,7 @@ User drops .xlsx files
 
 The user drops or selects one or more `.xlsx` files. `FilePanel` reads each file as an `ArrayBuffer` using the browser `File` API and calls `parseWorkbook()`.
 
-Before parsing, `handleFiles` runs **collision resolution** using `resolveStorageName()` from `filenameSanitizer.ts` to ensure every loaded file has a unique, sanitized internal name (`WorkbookFile.name`). The raw file name is preserved in `WorkbookFile.originalName` for display purposes.
+After parsing, `resolveImportedWorkbooks()` in `importUtils.ts` gives every loaded file a unique `WorkbookFile.name`: the filename, or `File (2).xlsx` for a second copy. The filename as uploaded stays in `WorkbookFile.originalName`, which the file list shows and which formula references are matched against.
 
 ### Step 2 — Excel parsing (`parser.ts`)
 
@@ -115,14 +115,6 @@ Graph construction is **pure** — same inputs produce the same output. Nodes an
 
 Both run on the edges `buildGraph` produced, so the IDs they return are the IDs on the canvas. Cycles therefore follow what is drawn: hidden files and the overview mode change them.
 
-### Filename sanitization — `src/lib/filenameSanitizer.ts`
-
-| Responsibility | Key export |
-|---------------|-----------|
-| Sanitize a raw filename for safe internal use | `sanitizeFilename(name)` |
-| Resolve a storage name and avoid collisions | `resolveStorageName(name, existing)` |
-| NFC-normalize Unicode, strip illegal characters, protect reserved names | (internal) |
-
 ### Shared types — `src/types.ts`
 
 Single source of truth for all shared interfaces:
@@ -167,15 +159,15 @@ src/components/
 ```ts
 interface WorkbookFile {
   id: string;           // Stable UUID assigned on import
-  name: string;         // Canonical internal identifier (sanitized, collision-resolved)
-  originalName: string; // Raw filename as uploaded (for UI display)
+  name: string;         // Unique among loaded files: filename, or "File (2).xlsx" for a copy
+  originalName: string; // Filename as uploaded (file list; matched against formula references)
   sheets: ExcelSheet[];
   namedRanges: NamedRange[];
   tables: ExcelTable[];
 }
 ```
 
-`name` is used as the key for node IDs, hidden-file sets, and reference resolution. It must remain stable for the lifetime of a session.
+`name` is the key for node IDs and hidden-file sets and is the workbook label in the graph. It must remain stable for the lifetime of a session. Names are never written to disk (saved files are keyed by `id`), so they are not sanitized for any file system.
 
 ### `SheetReference`
 

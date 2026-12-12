@@ -35,12 +35,13 @@ export interface ParsedSheet {
 
 export interface WorkbookFile {
   id: string;
-  /** Canonical internal identifier (collision-resolved, OS-safe). Equals `storageName` after import. Used for graph IDs and hide/highlight state. */
+  /**
+   * Unique among loaded workbooks: the filename, or `File (2).xlsx` for a
+   * second copy. Used for graph node IDs, graph labels and hide/highlight state.
+   */
   name: string;
-  /** Original filename as provided by the user / OS (used for UI display only). */
+  /** The filename as uploaded. Shown in the file list and matched against formula references. */
   originalName: string;
-  /** OS-safe, sanitized storage name derived from `originalName`. Collision-resolved on import. */
-  storageName: string;
   sheets: ParsedSheet[];
   namedRanges: NamedRange[];
   tables: ExcelTable[];

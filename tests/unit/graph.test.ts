@@ -14,13 +14,12 @@ const zeroWorkload: SheetWorkload = {
 function makeWorkbook(
   name: string,
   sheets: { sheetName: string; refs?: SheetReference[] }[],
-  options?: { originalName?: string; storageName?: string },
+  options?: { originalName?: string },
 ): WorkbookFile {
   return {
     id: name,
     name,
     originalName: options?.originalName ?? name,
-    storageName: options?.storageName ?? name,
     namedRanges: [],
     tables: [],
     sheets: sheets.map(({ sheetName, refs = [] }) => ({
@@ -180,15 +179,37 @@ describe('GRAPH-03B: duplicate original filenames still resolve as uploaded', ()
       { originalName: 'Actuals-2026.xlsx' },
     )
     const actualsB = makeWorkbook(
-      'actuals-2026_a1b2c3.xlsx',
+      'Actuals-2026 (2).xlsx',
       [{ sheetName: 'Q1 Actuals' }],
-      { originalName: 'Actuals-2026.xlsx', storageName: 'actuals-2026_a1b2c3.xlsx' },
+      { originalName: 'Actuals-2026.xlsx' },
     )
 
     const { nodes, edges } = buildGraph([budget, actualsA, actualsB])
 
     expect(nodes.some((node) => node.data.isExternal && node.data.workbookName === 'Actuals-2026.xlsx')).toBe(false)
     expect(edges.filter((edge) => edge.data?.edgeKind === 'cross-file')).toHaveLength(2)
+  })
+})
+
+describe('GRAPH-03C: workbook matching', () => {
+  const ref = (targetWorkbook: string): SheetReference => ({
+    targetWorkbook, targetSheet: 'Data', cells: ['A1'], formula: `[${targetWorkbook}]Data!A1`, sourceCell: 'A1',
+  })
+
+  it('matches an uploaded filename in decomposed Unicode (as macOS may supply it)', () => {
+    const consumer = makeWorkbook('Report.xlsx', [{ sheetName: 'Sheet1', refs: [ref('Caf\u00e9.xlsx')] }])
+    const source = makeWorkbook('Caf\u00e9.xlsx', [{ sheetName: 'Data' }], { originalName: 'Cafe\u0301.xlsx' })
+    const { edges } = buildGraph([consumer, source])
+    expect(edges.map((e) => e.data?.edgeKind)).toEqual(['cross-file'])
+  })
+
+  it('does not match a numbered copy by its display name', () => {
+    // "Budget (2).xlsx" is how Tangle labels a second copy of Budget.xlsx; a
+    // formula naming a real file called "Budget (2).xlsx" must not resolve to it.
+    const consumer = makeWorkbook('Report.xlsx', [{ sheetName: 'Sheet1', refs: [ref('Budget (2).xlsx')] }])
+    const copy = makeWorkbook('Budget (2).xlsx', [{ sheetName: 'Data' }], { originalName: 'Budget.xlsx' })
+    const { edges } = buildGraph([consumer, copy])
+    expect(edges.map((e) => e.data?.edgeKind)).toEqual(['external'])
   })
 })
 

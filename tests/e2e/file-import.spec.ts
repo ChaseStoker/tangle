@@ -33,6 +33,9 @@ test('E2E-29: uploading the same file twice adds two sidebar entries', async ({ 
   // Both entries should appear (the app appends without deduplication)
   const items = page.getByTestId('file-list-item').filter({ hasText: 'cross-sheet.xlsx' })
   await expect(items).toHaveCount(2)
+
+  // In the graph the second copy is told apart by a number, not a hash
+  await expect(page.getByTestId('sheet-node').filter({ hasText: 'cross-sheet (2)' }).first()).toBeVisible()
 })
 
 // E2E-30: Removing one duplicate still leaves the other in the sidebar

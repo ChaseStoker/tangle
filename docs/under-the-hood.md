@@ -66,7 +66,7 @@ Trace this path in the code so you see how one click flows through the app.
 4. **Resolving names (collisions / duplicates)**  
    - **File:** `src/components/FilePanel/importUtils.ts`  
    - **Function:** `resolveImportedWorkbooks(existingWorkbooks, parsed)`.  
-   - Takes the list you already have and the newly parsed list, and resolves **storage names** so every workbook has a unique internal name (collision handling uses `src/lib/filenameSanitizer.ts`).  
+   - Takes the list you already have and the newly parsed list, and gives every workbook a unique `name`: the filename, or `File (2).xlsx` for a further copy.  
    - Returns `{ workbooks: resolved, duplicateOriginalNames }`. The “added another copy of X” message comes from `formatDuplicateImportNotice(duplicateOriginalNames)`.
 
 5. **Updating the app state**  
@@ -106,7 +106,7 @@ Use this to know where to open the code and add logs or breakpoints.
 |--------|----------------------|
 | **Upload does nothing / wrong files** | `FilePanel.tsx`: `handleFiles`, filter by `EXCEL_EXTENSIONS`. Check `inputRef` and the file input `accept`. |
 | **“Failed to parse” or wrong sheets/refs** | `src/lib/parser.ts`: `parseWorkbook`, formula regexes, and how `SheetReference` / `ParsedSheet` are built. |
-| **Duplicate file names / weird names** | `src/lib/filenameSanitizer.ts` (sanitize/collision) and `src/components/FilePanel/importUtils.ts` (`resolveImportedWorkbooks`). |
+| **Duplicate file names** | `src/components/FilePanel/importUtils.ts` (`resolveImportedWorkbooks`). |
 | **Graph empty or missing nodes** | `src/lib/graph.ts`: `buildGraph` (who gets a node, who’s filtered by `hiddenFiles`). Also check that `workbooks` in App actually has the file (e.g. log in App or in the effect in GraphView). |
 | **Graph layout looks wrong** | `src/lib/graph.ts`: `applyLayoutAlgorithm`, and the Dagre options (direction, rank, etc.). Layout mode and direction come from GraphView state (toolbar). |
 | **Wrong or missing edges** | Parsing: `parser.ts` (are references extracted?). Graph: `graph.ts` (how edges are built from `references`). |
@@ -163,7 +163,7 @@ Use this to know where to open the code and add logs or breakpoints.
 - **Data shape:** `src/types.ts`.  
 - **Excel → our data:** `src/lib/parser.ts`.  
 - **Our data → graph:** `src/lib/graph.ts`.  
-- **Names / collisions:** `src/lib/filenameSanitizer.ts`; **paths / cycles:** `src/lib/pathfinder.ts`.  
+- **Names / duplicates:** `src/components/FilePanel/importUtils.ts`; **paths / cycles:** `src/lib/pathfinder.ts`.  
 - **Build/tooling:** `vite.config.ts`, `package.json`; **desktop:** `src-tauri/`.
 
 When something feels foreign, pick one of the “follow one action” steps or one row in the debugging map and open that file; then add a log or breakpoint and run the app. That will make the code much more concrete.

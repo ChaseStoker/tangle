@@ -55,16 +55,17 @@ const NODE_H = 88;
 // - Strip .xlsx extension
 // - Lowercase for case-insensitive comparison
 function normWb(name: string): string {
-  let n = name;
+  let n = name.normalize('NFC');
   // Extract from bracket notation if present
   const bracketMatch = n.match(/\[([^\]]+)\]/);
   if (bracketMatch) n = bracketMatch[1];
   return stripExcelExt(n.toLowerCase());
 }
 
-function registerWorkbookAlias(map: Map<string, WorkbookFile[]>, alias: string | undefined, workbook: WorkbookFile) {
-  if (!alias) return;
-  const key = normWb(alias);
+// Formulas name the file as it was saved, so match on the uploaded filename.
+// Every loaded copy of that file is a match.
+function registerWorkbookAlias(map: Map<string, WorkbookFile[]>, workbook: WorkbookFile) {
+  const key = normWb(workbook.originalName);
   const existing = map.get(key) ?? [];
   if (!existing.some((candidate) => candidate.name === workbook.name)) {
     existing.push(workbook);
@@ -95,12 +96,10 @@ export function buildGraph(
   const edgesMap: EdgeMap = new Map();
 
   for (const wb of workbooks) {
-    registerWorkbookAlias(uploadedWorkbookAliases, wb.name, wb);
-    registerWorkbookAlias(uploadedWorkbookAliases, wb.originalName, wb);
+    registerWorkbookAlias(uploadedWorkbookAliases, wb);
   }
   for (const wb of visibleWorkbooks) {
-    registerWorkbookAlias(visibleWorkbookAliases, wb.name, wb);
-    registerWorkbookAlias(visibleWorkbookAliases, wb.originalName, wb);
+    registerWorkbookAlias(visibleWorkbookAliases, wb);
   }
 
   // Build workload lookup from all workbooks (including hidden, for resolution)
@@ -328,8 +327,7 @@ function buildOverviewGraph(
 ): { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[] } {
   const uploadedWorkbookAliases = new Map<string, WorkbookFile[]>();
   for (const wb of workbooks) {
-    registerWorkbookAlias(uploadedWorkbookAliases, wb.name, wb);
-    registerWorkbookAlias(uploadedWorkbookAliases, wb.originalName, wb);
+    registerWorkbookAlias(uploadedWorkbookAliases, wb);
   }
 
   const nodesMap = new Map<string, Node<NodeData>>();

@@ -1,6 +1,5 @@
 import * as XLSX from 'xlsx';
 import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, ExcelTable } from '../types';
-import { sanitizeFilename } from './filenameSanitizer';
 
 // ── Supported Excel file types ───────────────────────────────────────────────
 export const EXCEL_EXTENSIONS = ['.xlsx', '.xls', '.xlsm', '.xlsb'];
@@ -409,7 +408,5 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
     const { references, workload } = extractReferences(wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap);
     return { workbookName: fileName, sheetName, references, workload };
   });
-  const originalName = fileName;
-  const storageName = sanitizeFilename(originalName);
-  return { id: fileId, name: originalName, storageName, originalName, sheets, namedRanges, tables };
+  return { id: fileId, name: fileName, originalName: fileName, sheets, namedRanges, tables };
 }
