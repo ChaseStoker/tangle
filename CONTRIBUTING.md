@@ -71,7 +71,7 @@ src/
   lib/
     parser.ts                   # Excel parsing — sheets, tables, references, formulas
     graph.ts                    # Graph construction and Dagre layout
-    resolver.ts                 # Formula reference resolution, cycle detection
+    pathfinder.ts               # Path finding and cycle detection over graph edges
     filenameSanitizer.ts        # Filename sanitization and collision resolution
   components/
     FilePanel/                  # Sidebar: upload zone, file list, sheet list

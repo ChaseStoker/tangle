@@ -43,15 +43,11 @@ export function StatsPanel({ workbooks, nodes, edges, onClose }: StatsPanelProps
     }
 
     // Most-referenced sheet (most incoming edges)
-    const incomingCounts = new Map<string, number>();
-    for (const edge of edges) {
-      incomingCounts.set(edge.target, (incomingCounts.get(edge.target) ?? 0) + 1);
-    }
     let mostReferenced: { name: string; workbook: string; count: number } | null = null;
     for (const node of nodes) {
       const d = node.data;
       if (d.isFileNode || d.isNamedRange || d.isTable) continue;
-      const inc = incomingCounts.get(node.id) ?? 0;
+      const inc = d.incomingCount;
       if (inc > 0 && (!mostReferenced || inc > mostReferenced.count)) {
         mostReferenced = {
           name: d.sheetName,

@@ -106,12 +106,14 @@ The parser makes **no assumptions about the React layer**. It is a pure function
 
 Graph construction is **pure** — same inputs produce the same output. Nodes and edges are sorted before layout to guarantee determinism.
 
-### Reference resolution layer — `src/lib/resolver.ts`
+### Graph search — `src/lib/pathfinder.ts`
 
 | Responsibility | Key export |
 |---------------|-----------|
-| Build the sheet-to-sheet dependency graph | `buildDependencyGraph()` |
-| Detect reference cycles | `detectCycles()` |
+| Find the paths between two selected nodes | `findAllPaths(start, end, edges)` |
+| Detect reference cycles in the built graph | `detectCycles(edges)` |
+
+Both run on the edges `buildGraph` produced, so the IDs they return are the IDs on the canvas. Cycles therefore follow what is drawn: hidden files and the overview mode change them.
 
 ### Filename sanitization — `src/lib/filenameSanitizer.ts`
 

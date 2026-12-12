@@ -163,7 +163,7 @@ Use this to know where to open the code and add logs or breakpoints.
 - **Data shape:** `src/types.ts`.  
 - **Excel → our data:** `src/lib/parser.ts`.  
 - **Our data → graph:** `src/lib/graph.ts`.  
-- **Names / collisions:** `src/lib/filenameSanitizer.ts`; **structured refs / cycles:** `src/lib/resolver.ts`.  
+- **Names / collisions:** `src/lib/filenameSanitizer.ts`; **paths / cycles:** `src/lib/pathfinder.ts`.  
 - **Build/tooling:** `vite.config.ts`, `package.json`; **desktop:** `src-tauri/`.
 
 When something feels foreign, pick one of the “follow one action” steps or one row in the debugging map and open that file; then add a log or breakpoint and run the app. That will make the code much more concrete.

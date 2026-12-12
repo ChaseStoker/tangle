@@ -92,7 +92,7 @@ export function buildGraph(
   const uploadedWorkbookAliases = new Map<string, WorkbookFile[]>();
   const visibleWorkbookAliases = new Map<string, WorkbookFile[]>();
   const nodesMap = new Map<string, Node<NodeData>>();
-  const edgesMap = new Map<string, EdgeData>();
+  const edgesMap: EdgeMap = new Map();
 
   for (const wb of workbooks) {
     registerWorkbookAlias(uploadedWorkbookAliases, wb.name, wb);
@@ -191,25 +191,9 @@ export function buildGraph(
             const nrMeta = namedRangeMap.get(`${wb.name}::${ref.namedRangeName}`);
             nodesMap.set(nrId, makeNamedRangeNode(nrId, wb.name, ref.namedRangeName, ref.cells.join(', '), ref.targetSheet, nrMeta?.scope, nrMeta?.scopeSheet));
           }
-          for (const dataSourceId of dataSourceIds) {
-            // Edge 1: data source → NR node (named-range kind)
-            const eid1 = edgeId(dataSourceId, nrId);
-            if (!edgesMap.has(eid1)) {
-              edgesMap.set(eid1, { references: [], refCount: 0, edgeKind: 'named-range' });
-            }
-            const ed1 = edgesMap.get(eid1)!;
-            ed1.references.push(edgeRef);
-            ed1.refCount = ed1.references.length;
-          }
-
-          // Edge 2: NR node → consumer (named-range kind)
-          const eid2 = edgeId(nrId, consumerId);
-          if (!edgesMap.has(eid2)) {
-            edgesMap.set(eid2, { references: [], refCount: 0, edgeKind: 'named-range' });
-          }
-          const ed2 = edgesMap.get(eid2)!;
-          ed2.references.push(edgeRef);
-          ed2.refCount = ed2.references.length;
+          // data source → NR node → consumer
+          for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, nrId, 'named-range', edgeRef);
+          addRef(edgesMap, nrId, consumerId, 'named-range', edgeRef);
         } else if (showTables && ref.tableName) {
           // Table: when toggle is ON, create intermediate table node + two edges
           const tableId = `[table]${wb.name}::${ref.tableName}`;
@@ -217,36 +201,12 @@ export function buildGraph(
             const cols = tableColumnsMap.get(`${wb.name}::${ref.tableName}`);
             nodesMap.set(tableId, makeTableNode(tableId, wb.name, ref.tableName, ref.cells.join(', '), ref.targetSheet, cols));
           }
-          for (const dataSourceId of dataSourceIds) {
-            // Edge 1: data source → table node (table kind)
-            const eid1 = edgeId(dataSourceId, tableId);
-            if (!edgesMap.has(eid1)) {
-              edgesMap.set(eid1, { references: [], refCount: 0, edgeKind: 'table' });
-            }
-            const ed1 = edgesMap.get(eid1)!;
-            ed1.references.push(edgeRef);
-            ed1.refCount = ed1.references.length;
-          }
-
-          // Edge 2: table node → consumer (table kind)
-          const eid2 = edgeId(tableId, consumerId);
-          if (!edgesMap.has(eid2)) {
-            edgesMap.set(eid2, { references: [], refCount: 0, edgeKind: 'table' });
-          }
-          const ed2 = edgesMap.get(eid2)!;
-          ed2.references.push(edgeRef);
-          ed2.refCount = ed2.references.length;
+          // data source → table node → consumer
+          for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, tableId, 'table', edgeRef);
+          addRef(edgesMap, tableId, consumerId, 'table', edgeRef);
         } else {
-          for (const dataSourceId of dataSourceIds) {
-            // Standard direct edge: data SOURCE → data CONSUMER
-            const eid = edgeId(dataSourceId, consumerId);
-            if (!edgesMap.has(eid)) {
-              edgesMap.set(eid, { references: [], refCount: 0, edgeKind });
-            }
-            const ed = edgesMap.get(eid)!;
-            ed.references.push(edgeRef);
-            ed.refCount = ed.references.length;
-          }
+          // Standard direct edge: data SOURCE → data CONSUMER
+          for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, consumerId, edgeKind, edgeRef);
         }
       }
     }
@@ -257,40 +217,7 @@ export function buildGraph(
     node.data.isExternal = !uploadedSheetIds.has(id);
   }
 
-  // Compute out/in degree
-  const outCounts = new Map<string, number>();
-  const inCounts = new Map<string, number>();
-  for (const eid of edgesMap.keys()) {
-    const sep = eid.indexOf('->');
-    const src = eid.slice(0, sep);
-    const tgt = eid.slice(sep + 2);
-    outCounts.set(src, (outCounts.get(src) ?? 0) + 1);
-    inCounts.set(tgt, (inCounts.get(tgt) ?? 0) + 1);
-  }
-  for (const [id, node] of nodesMap.entries()) {
-    node.data.outgoingCount = outCounts.get(id) ?? 0;
-    node.data.incomingCount = inCounts.get(id) ?? 0;
-  }
-
-  const edges: Edge<EdgeData>[] = Array.from(edgesMap.entries()).map(([eid, data]) => {
-    const sep = eid.indexOf('->');
-    const source = eid.slice(0, sep);
-    const target = eid.slice(sep + 2);
-    return {
-      id: eid,
-      source,
-      target,
-      data,
-      type: 'weighted',
-      markerEnd: { type: MarkerType.ArrowClosed, width: 7, height: 7 },
-    };
-  });
-
-  const nodeList = dagreLayout(Array.from(nodesMap.values()), edges, layoutDirection, {
-    preserveInputOrder: false,
-    compactRanks: true,
-  });
-  return { nodes: nodeList, edges };
+  return finalize(nodesMap, edgesMap, layoutDirection);
 }
 
 // ── Layout strategies ─────────────────────────────────────────────────────────
@@ -406,32 +333,12 @@ function buildOverviewGraph(
   }
 
   const nodesMap = new Map<string, Node<NodeData>>();
-  const edgesMap = new Map<string, EdgeData>();
+  const edgesMap: EdgeMap = new Map();
 
   // Create one file node per uploaded workbook
   for (const wb of workbooks) {
     const id = fileNodeId(wb.name);
-    if (!nodesMap.has(id)) {
-      const displayName = stripExcelExt(wb.name);
-      nodesMap.set(id, {
-        id,
-        type: 'sheet',
-        position: { x: 0, y: 0 },
-        data: {
-          label: displayName,
-          workbookName: wb.name,
-          sheetName: displayName,
-          sheetCount: wb.sheets.length,
-          isExternal: false,
-          isFileNode: true,
-          isNamedRange: false,
-          isTable: false,
-          outgoingCount: 0,
-          incomingCount: 0,
-          workload: null,
-        },
-      });
-    }
+    if (!nodesMap.has(id)) nodesMap.set(id, makeFileNode(id, wb.name, false, wb.sheets.length));
   }
 
   // Build inter-file edges only
@@ -442,88 +349,24 @@ function buildOverviewGraph(
         if (!ref.targetWorkbook) continue; // skip internal refs
 
         const targetWorkbooks = getMatchedWorkbooks(uploadedWorkbookAliases, ref.targetWorkbook);
-        const targetFileIds = targetWorkbooks.length > 0
-          ? targetWorkbooks.map((targetWorkbook) => ({
-              id: fileNodeId(targetWorkbook.name),
-              workbookName: targetWorkbook.name,
-              isExternal: false,
-            }))
-          : [{
-              id: fileNodeId(ref.targetWorkbook),
-              workbookName: ref.targetWorkbook,
-              isExternal: true,
-            }];
+        const targets = targetWorkbooks.length > 0
+          ? targetWorkbooks.map((targetWorkbook) => ({ workbookName: targetWorkbook.name, isExternal: false }))
+          : [{ workbookName: ref.targetWorkbook, isExternal: true }];
 
-        for (const target of targetFileIds) {
-          if (!nodesMap.has(target.id)) {
-            const displayName = stripExcelExt(target.workbookName);
-            nodesMap.set(target.id, {
-              id: target.id,
-              type: 'sheet',
-              position: { x: 0, y: 0 },
-              data: {
-                label: displayName,
-                workbookName: target.workbookName,
-                sheetName: displayName,
-                isExternal: target.isExternal,
-                isFileNode: true,
-                isNamedRange: false,
-                isTable: false,
-                outgoingCount: 0,
-                incomingCount: 0,
-                workload: null,
-              },
-            });
-          }
-
-          const edgeKind: EdgeKind = target.isExternal ? 'external' : 'cross-file';
-          const eid = edgeId(target.id, sourceFileId);
-          if (!edgesMap.has(eid)) {
-            edgesMap.set(eid, { references: [], refCount: 0, edgeKind });
-          }
-          const ed = edgesMap.get(eid)!;
-          ed.references.push({
+        for (const target of targets) {
+          const targetId = fileNodeId(target.workbookName);
+          if (!nodesMap.has(targetId)) nodesMap.set(targetId, makeFileNode(targetId, target.workbookName, target.isExternal));
+          addRef(edgesMap, targetId, sourceFileId, target.isExternal ? 'external' : 'cross-file', {
             sourceCell: ref.sourceCell,
             targetCells: ref.cells,
             formula: ref.formula,
           });
-          ed.refCount = ed.references.length;
         }
       }
     }
   }
 
-  // Compute degrees
-  const outCounts = new Map<string, number>();
-  const inCounts = new Map<string, number>();
-  for (const eid of edgesMap.keys()) {
-    const sep = eid.indexOf('->');
-    const src = eid.slice(0, sep);
-    const tgt = eid.slice(sep + 2);
-    outCounts.set(src, (outCounts.get(src) ?? 0) + 1);
-    inCounts.set(tgt, (inCounts.get(tgt) ?? 0) + 1);
-  }
-  for (const [id, node] of nodesMap.entries()) {
-    node.data.outgoingCount = outCounts.get(id) ?? 0;
-    node.data.incomingCount = inCounts.get(id) ?? 0;
-  }
-
-  const edges: Edge<EdgeData>[] = Array.from(edgesMap.entries()).map(([eid, data]) => {
-    const sep = eid.indexOf('->');
-    const source = eid.slice(0, sep);
-    const target = eid.slice(sep + 2);
-    return {
-      id: eid,
-      source,
-      target,
-      data,
-      type: 'weighted',
-      markerEnd: { type: MarkerType.ArrowClosed, width: 7, height: 7 },
-    };
-  });
-
-  const nodeList = dagreLayout(Array.from(nodesMap.values()), edges, 'LR');
-  return { nodes: nodeList, edges };
+  return finalize(nodesMap, edgesMap, 'LR');
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -540,6 +383,48 @@ function edgeId(source: string, target: string): string {
   return `${source}->${target}`;
 }
 
+type EdgeMap = Map<string, { source: string; target: string; data: EdgeData }>;
+
+/** Record one reference on the source → target edge, creating the edge on first use. */
+function addRef(edges: EdgeMap, source: string, target: string, edgeKind: EdgeKind, ref: EdgeReference) {
+  const id = edgeId(source, target);
+  let edge = edges.get(id);
+  if (!edge) {
+    edge = { source, target, data: { references: [], refCount: 0, edgeKind } };
+    edges.set(id, edge);
+  }
+  edge.data.references.push(ref);
+  edge.data.refCount = edge.data.references.length;
+}
+
+/** Count each node's edges, materialize the edges and lay the graph out. */
+function finalize(
+  nodesMap: Map<string, Node<NodeData>>,
+  edgesMap: EdgeMap,
+  direction: LayoutDirection,
+): { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[] } {
+  const edges: Edge<EdgeData>[] = [];
+  for (const [id, { source, target, data }] of edgesMap) {
+    const from = nodesMap.get(source);
+    const to = nodesMap.get(target);
+    if (from) from.data.outgoingCount++;
+    if (to) to.data.incomingCount++;
+    edges.push({
+      id,
+      source,
+      target,
+      data,
+      type: 'weighted',
+      markerEnd: { type: MarkerType.ArrowClosed, width: 7, height: 7 },
+    });
+  }
+  const nodes = dagreLayout(Array.from(nodesMap.values()), edges, direction, {
+    preserveInputOrder: false,
+    compactRanks: true,
+  });
+  return { nodes, edges };
+}
+
 function makeSheetNode(id: string, workbookName: string, sheetName: string, workload: SheetWorkload | null): Node<NodeData> {
   return {
     id,
@@ -549,13 +434,13 @@ function makeSheetNode(id: string, workbookName: string, sheetName: string, work
   };
 }
 
-function makeFileNode(id: string, workbookName: string): Node<NodeData> {
+function makeFileNode(id: string, workbookName: string, isExternal = true, sheetCount?: number): Node<NodeData> {
   const displayName = stripExcelExt(workbookName);
   return {
     id,
     type: 'sheet',
     position: { x: 0, y: 0 },
-    data: { label: displayName, workbookName, sheetName: displayName, isExternal: true, isFileNode: true, isNamedRange: false, isTable: false, outgoingCount: 0, incomingCount: 0, workload: null },
+    data: { label: displayName, workbookName, sheetName: displayName, sheetCount, isExternal, isFileNode: true, isNamedRange: false, isTable: false, outgoingCount: 0, incomingCount: 0, workload: null },
   };
 }
 

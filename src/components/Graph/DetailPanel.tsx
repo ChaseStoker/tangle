@@ -47,32 +47,6 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
     return counts;
   }, [node, allEdges]);
 
-  // Compute connected sheets for named range / table nodes (with node IDs for navigation)
-  const connectedSheets = useMemo(() => {
-    if (!node || (!node.data.isNamedRange && !node.data.isTable)) return null;
-    const incomingSeen = new Set<string>();
-    const outgoingSeen = new Set<string>();
-    const incoming: { id: string; label: string }[] = [];
-    const outgoing: { id: string; label: string }[] = [];
-    for (const edge of allEdges) {
-      if (edge.target === node.id && edge.source !== node.id) {
-        if (!incomingSeen.has(edge.source)) {
-          incomingSeen.add(edge.source);
-          const label = edge.source.replace(/^\[(?:nr|table)\]/, '').replace(/::/g, ' \u203A ');
-          incoming.push({ id: edge.source, label });
-        }
-      }
-      if (edge.source === node.id && edge.target !== node.id) {
-        if (!outgoingSeen.has(edge.target)) {
-          outgoingSeen.add(edge.target);
-          const label = edge.target.replace(/^\[(?:nr|table)\]/, '').replace(/::/g, ' \u203A ');
-          outgoing.push({ id: edge.target, label });
-        }
-      }
-    }
-    return { incoming, outgoing };
-  }, [node, allEdges]);
-
   // Build a lookup map from node ID to display info
   const nodeDisplayMap = useMemo(() => {
     const map = new Map<string, { sheetName: string; workbookName: string }>();
@@ -81,6 +55,34 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
     }
     return map;
   }, [allNodes]);
+
+  // Compute connected sheets for named range / table nodes (with node IDs for navigation)
+  const connectedSheets = useMemo(() => {
+    if (!node || (!node.data.isNamedRange && !node.data.isTable)) return null;
+    const incomingSeen = new Set<string>();
+    const outgoingSeen = new Set<string>();
+    const incoming: { id: string; label: string }[] = [];
+    const outgoing: { id: string; label: string }[] = [];
+    const labelFor = (id: string) => {
+      const info = nodeDisplayMap.get(id);
+      return info ? `${info.workbookName} \u203A ${info.sheetName}` : id;
+    };
+    for (const edge of allEdges) {
+      if (edge.target === node.id && edge.source !== node.id) {
+        if (!incomingSeen.has(edge.source)) {
+          incomingSeen.add(edge.source);
+          incoming.push({ id: edge.source, label: labelFor(edge.source) });
+        }
+      }
+      if (edge.source === node.id && edge.target !== node.id) {
+        if (!outgoingSeen.has(edge.target)) {
+          outgoingSeen.add(edge.target);
+          outgoing.push({ id: edge.target, label: labelFor(edge.target) });
+        }
+      }
+    }
+    return { incoming, outgoing };
+  }, [node, allEdges, nodeDisplayMap]);
 
   if (selectedNodes.length === 0 && !selectedEdge) return null;
   const isMulti = selectedNodes.length > 1;

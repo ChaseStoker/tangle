@@ -21,8 +21,7 @@ import { toPng } from 'html-to-image';
 
 import type { WorkbookFile } from '../../types';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
-import { buildDependencyGraph, detectCycles } from '../../lib/resolver';
-import { findAllPaths, type PathResult } from '../../lib/pathfinder';
+import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha, nodeAccent } from './constants';
 import { useTheme } from '../../themes/useTheme';
 import { edgeStrokeWidth, edgeAccentColor, edgeRestColor, kindRecord } from './edge-helpers';
@@ -196,25 +195,23 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const hasTables = useMemo(() => workbooks.some((wb) => wb.tables.length > 0), [workbooks]);
 
   // ── Cycle detection ─────────────────────────────────────────────────────────
-  const cycles = useMemo(() => {
-    if (workbooks.length === 0) return [];
-    const depGraph = buildDependencyGraph(workbooks);
-    return detectCycles(depGraph);
-  }, [workbooks]);
+  // Cycles in the graph as drawn, so their IDs always match nodes on the canvas.
+  const cycles = useMemo(() => detectCycles(base.edges), [base]);
+  const cycleLabels = useMemo(() => {
+    const labelById = new Map(base.nodes.map((n) => [n.id, n.data.label]));
+    return cycles.map((cycle) => cycle.map((id) => labelById.get(id) ?? id));
+  }, [base, cycles]);
 
-  // Reset selected cycle when workbooks change — intentional synchronization
+  // A new graph has new cycles — intentional synchronization
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedCycleIndex(null);
-  }, [workbooks]);
+  }, [cycles]);
 
   // Compute the set of node IDs in the currently selected cycle for highlighting
   const cycleHighlightIds = useMemo<Set<string> | null>(() => {
     if (selectedCycleIndex === null || !cycles[selectedCycleIndex]) return null;
-    const cycle = cycles[selectedCycleIndex];
-    // Cycle node IDs are "Workbook::Sheet" from resolver — need to match graph node IDs
-    // Graph node IDs use the same "Workbook::Sheet" format
-    return new Set(cycle);
+    return new Set(cycles[selectedCycleIndex]);
   }, [selectedCycleIndex, cycles]);
 
   const handleSelectCycle = useCallback((index: number | null) => {
@@ -710,7 +707,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
           onResetLayout={handleResetLayout}
           onRandomizeLayout={handleRandomizeLayout}
           onExportPng={handleExportPng}
-          cycles={cycles}
+          cycles={cycleLabels}
           onSelectCycle={handleSelectCycle}
           selectedCycleIndex={selectedCycleIndex}
           statsOpen={statsOpen}

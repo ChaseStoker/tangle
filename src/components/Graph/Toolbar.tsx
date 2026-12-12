@@ -11,6 +11,7 @@ function CycleWarningBadge({
   onSelectCycle,
   selectedCycleIndex,
 }: {
+  /** Each cycle as node labels, in order. */
   cycles: string[][];
   onSelectCycle: (index: number | null) => void;
   selectedCycleIndex: number | null;
@@ -89,14 +90,8 @@ function CycleWarningBadge({
             </div>
             {cycles.map((cycle, i) => {
               const isActive = selectedCycleIndex === i;
-              // Format: "Sheet1 -> Sheet2 -> Sheet3 -> Sheet1"
-              const chain = [...cycle, cycle[0]]
-                .map((id) => {
-                  // Node IDs are "Workbook::Sheet" — show just the sheet part for brevity
-                  const parts = id.split('::');
-                  return parts.length > 1 ? parts[1] : id;
-                })
-                .join(' \u2192 ');
+              // Format: "Sheet1 → Sheet2 → Sheet3 → Sheet1"
+              const chain = [...cycle, cycle[0]].join(' \u2192 ');
 
               return (
                 <button
@@ -232,6 +227,7 @@ export function Toolbar({
   onResetLayout?: () => void;
   onRandomizeLayout?: () => void;
   onExportPng?: () => void;
+  /** Each cycle as node labels, in order. */
   cycles?: string[][];
   onSelectCycle?: (index: number | null) => void;
   selectedCycleIndex?: number | null;
