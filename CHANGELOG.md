@@ -16,8 +16,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- E2E-31 / E2E-32 multi-select tests flaked on Linux runners because separate `keyboard.down('Shift')` / `keyboard.up()` actions could race the click. Now uses Playwright's `modifiers: ['Shift']` for atomic shift-click.
+- **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.
+- **Removing or clearing files is reliable.** A stale file list could delete saved files you hadn't removed, and an upload made while files were restoring could be overwritten.
+- **Storage problems are shown, not swallowed.** If a file can't be saved, removed or restored (for example, storage is full), the file panel says which one. One unreadable saved file no longer blocks the others.
+- **Clicking a node keeps your zoom.** Auto-fit used to rerun on every selection, snapping the view back to fit-all and moving nodes under the pointer. This was also the root cause of the intermittent E2E-31/32 failures.
+- **No more user-drawn edges.** Dragging between node handles could add an edge with no reference behind it.
+- **Reference counts are no longer inflated.** Structured table references (`Table[[#Headers],[Col]]`) and spill references (`Sheet!A1#`) were each counted twice per formula; a 3D reference and a plain reference to the same sheet were counted separately.
+- E2E-31 / E2E-32 use Playwright's `modifiers: ['Shift']` for an atomic shift-click.
 - Dense theme's `MiniMap` and `Legend` overlays now lift above the bottom hotkey strip instead of overlapping it.
+
+### Security
+
+- SheetJS upgraded from 0.18.5 to 0.20.3 (prototype pollution CVE-2023-30533, ReDoS CVE-2024-22363). Fixed releases are only published on the SheetJS CDN, so the dependency is pinned to that tarball by integrity hash.
+- Development and build dependencies updated within their ranges; `npm audit` reports no vulnerabilities.
+
+### Removed
+
+- Unused code paths with no UI: the grouped/by-table layouts and cluster nodes, layout reorganize/randomize helpers, the standalone structured-reference resolver, rename and topological-sort helpers. The README no longer mentions a "Grouped" layout.
 
 ## [2.0.0] - 2026-04-25
 
