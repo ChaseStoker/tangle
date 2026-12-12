@@ -41,9 +41,9 @@ function makeExternalRef(targetWorkbook: string, targetSheet: string): SheetRefe
   }
 }
 
-// ── HELPER-01: stripExcelExt (file naming sanitizer) ─────────────────────────
+// ── HELPER-01: stripExcelExt ─────────────────────────────────────────────────
 
-describe('HELPER-01: stripExcelExt — file naming sanitizer', () => {
+describe('HELPER-01: stripExcelExt removes the Excel extension', () => {
   it('strips .xlsx extension', () => {
     expect(stripExcelExt('Report.xlsx')).toBe('Report')
   })

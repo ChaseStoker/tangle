@@ -17,7 +17,8 @@ A guide for when the codebase feels foreign. It explains how the app is wired, w
 - **State** = data that, when it changes, causes the UI to update. Example: `const [workbooks, setWorkbooks] = useState<WorkbookFile[]>([])` in `App.tsx`. Updating with `setWorkbooks(...)` triggers a re-render.
 - **Props** = arguments passed into a component. Example: `<FilePanel workbooks={workbooks} onAddWorkbooks={handleAddWorkbooks} />`. The parent owns the data and passes down what the child needs.
 - **Callback** = a function passed as a prop so the child can tell the parent “something happened.” Example: `onAddWorkbooks` / `onRemoveWorkbook` — FilePanel says *what* happened (these files were added, this one was removed) and App updates `workbooks` and the saved copies in IndexedDB.
-- **Effect** (`useEffect`) = “after render, do something (often when a dependency changes).” Example: in GraphView, when `workbooks` or `hiddenFiles` changes, an effect calls `buildGraph(...)` and updates nodes/edges.
+- **Effect** (`useEffect`) = “after render, do something (often when a dependency changes).” Example: in GraphView, when the built graph changes, an effect lays it out and hands the nodes and edges to React Flow.
+- **Memo** (`useMemo`) = “compute this again only when its inputs change.” Example: GraphView builds the graph with `buildGraph(...)` in a `useMemo`, so it is rebuilt only when `workbooks`, `hiddenFiles` or a view option changes.
 
 If you’re new to React, the main mental model: **state lives in one place (often the parent); children receive it via props and report back via callbacks.**
 
@@ -84,17 +85,17 @@ Trace this path in the code so you see how one click flows through the app.
 
 8. **GraphView**  
    - **File:** `src/components/Graph/GraphView.tsx`  
-   - It has a **useEffect** that depends on `workbooks` (and `layoutMode`, `hiddenFiles`, etc.). When `workbooks` changes, the effect runs:  
-     - Calls `buildGraph(workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection)` from `src/lib/graph.ts`.  
-     - Then `computeLayoutNodes(...)` (which uses `applyLayoutAlgorithm`) to position nodes.  
-     - Then `setNodes(...)` and `setEdges(...)` (React Flow state).  
+   - A **useMemo** builds the graph: `base = buildGraph(workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection)` from `src/lib/graph.ts`. It runs again only when one of those inputs changes.  
+   - A **useEffect** that depends on `base` then:  
+     - positions the nodes with `applyLayoutAlgorithm(...)` (the layout picked under **Reorganize**);  
+     - calls `setNodes(...)` and `setEdges(...)` (React Flow state).  
    - React Flow re-renders the canvas, so you see the new nodes and edges.
 
 So for **“upload a file”** the chain is:
 
-**FilePanel (handleFiles)** → **parser.parseWorkbookFromBuffer** → **App.handleAddWorkbooks** (→ **importUtils.resolveImportedWorkbooks**, **storage.saveFile**) → **GraphView useEffect** → **graph.buildGraph** → **setNodes / setEdges**.
+**FilePanel (handleFiles)** → **parser.parseWorkbookFromBuffer** → **App.handleAddWorkbooks** (→ **importUtils.resolveImportedWorkbooks**, **storage.saveFile**) → **GraphView useMemo** → **graph.buildGraph** → **GraphView useEffect** → **setNodes / setEdges**.
 
-If “upload” is broken, the bug is somewhere on that path (often parsing or name resolution). If the graph is wrong, it’s usually in `buildGraph` or the effect that calls it.
+If “upload” is broken, the bug is somewhere on that path (often parsing or name resolution). If the graph is wrong, it’s usually in `buildGraph` or the effect that lays it out.
 
 ---
 
@@ -139,8 +140,8 @@ Use this to know where to open the code and add logs or breakpoints.
 
 - **App.tsx:** Log when workbooks change:  
   `useEffect(() => { console.log('App workbooks', workbooks.length, workbooks.map(w => w.name)); }, [workbooks]);`
-- **GraphView:** In the effect that calls `buildGraph`, log inputs and output:  
-  `const { nodes, edges } = buildGraph(...); console.log('buildGraph', { nodes: nodes.length, edges: edges.length });`
+- **GraphView:** After the `base` memo, log what was built:  
+  `console.log('buildGraph', { nodes: base.nodes.length, edges: base.edges.length });`
 - **FilePanel:** At the start of `handleFiles`:  
   `console.log('handleFiles', files?.length, Array.from(files || []).map(f => f.name));`
 
