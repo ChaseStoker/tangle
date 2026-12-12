@@ -572,25 +572,9 @@ export function extractReferences(
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
-export function parseWorkbook(file: File, fileId: string): Promise<WorkbookFile> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = e.target?.result as ArrayBuffer;
-        resolve(parseWorkbookFromBuffer(data, file.name, fileId));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
 /**
- * Parse a workbook from a raw ArrayBuffer.
- * Used both by the File-based parseWorkbook and for restoring files from IndexedDB.
+ * Parse a workbook from a raw ArrayBuffer (a fresh upload or a copy restored
+ * from IndexedDB).
  */
 export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fileId: string): WorkbookFile {
   const wb = XLSX.read(data, { type: 'array', cellFormula: true, bookFiles: true });

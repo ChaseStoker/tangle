@@ -28,7 +28,6 @@ import { useTheme } from '../../themes/useTheme';
 import { edgeStrokeWidth, edgeAccentColor, edgeRestColor } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
-import { ClusterNode } from './ClusterNode';
 import { DetailPanel } from './DetailPanel';
 import { Toolbar, type ViewMode } from './Toolbar';
 import { EdgeKindFilterBar, type EdgeKindFilterState } from './EdgeKindFilterBar';
@@ -59,7 +58,7 @@ function writeUrlParams(viewMode: ViewMode, dir: LayoutDirection, fit: boolean) 
 
 // ── Node & edge type registries ──────────────────────────────────────────────
 
-const nodeTypes = { sheet: SheetNode, cluster: ClusterNode };
+const nodeTypes = { sheet: SheetNode };
 const edgeTypes = { weighted: WeightedEdge };
 
 // React Flow background variant per non-stars theme pattern.
@@ -261,7 +260,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     baseEdges: Edge<EdgeData>[],
     algorithm: LayoutAlgorithm,
     seed: number,
-  ) => applyLayoutAlgorithm(baseNodes, baseEdges, algorithm, layoutMode, layoutDirection, seed), [layoutDirection, layoutMode]);
+  ) => applyLayoutAlgorithm(baseNodes, baseEdges, algorithm, layoutDirection, seed), [layoutDirection]);
 
   const clearSelection = useCallback(() => {
     setSelectedNodes([]);

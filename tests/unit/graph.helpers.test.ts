@@ -1,11 +1,10 @@
 // tests/unit/graph.helpers.test.ts
 // Environment: node (default from vitest.config.ts — no override needed)
-// Covers: stripExcelExt, computeClusterNodes, groupedLayout external-nodes path,
-//         buildOverviewGraph external file path
+// Covers: stripExcelExt, buildOverviewGraph external file path, layout algorithms
 import { describe, it, expect } from 'vitest'
 import type { Node } from '@xyflow/react'
 import type { SheetReference, WorkbookFile, SheetWorkload } from '../../src/types'
-import { applyLayoutAlgorithm, stripExcelExt, computeClusterNodes, buildGraph, radialLayout, randomizeLayout, type NodeData } from '../../src/lib/graph'
+import { applyLayoutAlgorithm, stripExcelExt, buildGraph, radialLayout, type NodeData } from '../../src/lib/graph'
 
 // ── Shared factory ────────────────────────────────────────────────────────────
 
@@ -75,125 +74,6 @@ describe('HELPER-01: stripExcelExt — file naming sanitizer', () => {
   })
 })
 
-// ── HELPER-02: computeClusterNodes — layout helper ───────────────────────────
-
-describe('HELPER-02: computeClusterNodes — layout helper', () => {
-  // Build a real positioned node set via buildGraph so positions are valid
-  const crossFileRef: SheetReference = makeExternalRef('FileB.xlsx', 'Sheet1')
-  const wbA = makeWorkbook('FileA.xlsx', [{ sheetName: 'Sheet1', refs: [crossFileRef] }])
-  const wbB = makeWorkbook('FileB.xlsx', [{ sheetName: 'Sheet1' }])
-
-  it('returns one cluster per uploaded workbook in grouped mode', () => {
-    const { nodes } = buildGraph([wbA, wbB], 'grouped')
-    const internalNodes = nodes.filter(n => !n.data.isExternal)
-    const clusters = computeClusterNodes(internalNodes)
-    // Should produce one cluster per unique workbook name
-    expect(clusters.length).toBeGreaterThanOrEqual(2)
-    const clusterWorkbooks = clusters.map(c => c.data.workbookName)
-    expect(clusterWorkbooks).toContain('FileA.xlsx')
-    expect(clusterWorkbooks).toContain('FileB.xlsx')
-  })
-
-  it('cluster id has [cluster] prefix', () => {
-    const { nodes } = buildGraph([wbA, wbB], 'grouped')
-    const internalNodes = nodes.filter(n => !n.data.isExternal)
-    const clusters = computeClusterNodes(internalNodes)
-    for (const cluster of clusters) {
-      expect(cluster.id).toMatch(/^\[cluster\]/)
-    }
-  })
-
-  it('cluster type is "cluster"', () => {
-    const { nodes } = buildGraph([wbA, wbB], 'grouped')
-    const internalNodes = nodes.filter(n => !n.data.isExternal)
-    const clusters = computeClusterNodes(internalNodes)
-    for (const cluster of clusters) {
-      expect(cluster.type).toBe('cluster')
-    }
-  })
-
-  it('cluster width and height are positive', () => {
-    const { nodes } = buildGraph([wbA, wbB], 'grouped')
-    const internalNodes = nodes.filter(n => !n.data.isExternal)
-    const clusters = computeClusterNodes(internalNodes)
-    for (const cluster of clusters) {
-      expect(cluster.data.width).toBeGreaterThan(0)
-      expect(cluster.data.height).toBeGreaterThan(0)
-    }
-  })
-
-  it('cluster label matches stripped workbook name', () => {
-    const { nodes } = buildGraph([wbA, wbB], 'grouped')
-    const internalNodes = nodes.filter(n => !n.data.isExternal)
-    const clusters = computeClusterNodes(internalNodes)
-    const clusterA = clusters.find(c => c.data.workbookName === 'FileA.xlsx')
-    expect(clusterA?.data.label).toBe('FileA')
-  })
-
-  it('returns empty array when given an empty node list', () => {
-    const clusters = computeClusterNodes([])
-    expect(clusters).toHaveLength(0)
-  })
-
-  it('external cluster appears when more than one external node exists', () => {
-    // Two distinct external refs → two external file nodes
-    const ref1 = makeExternalRef('ExtA.xlsx', 'Sheet1')
-    const ref2 = makeExternalRef('ExtB.xlsx', 'Sheet1')
-    const wbSrc = makeWorkbook('Source.xlsx', [
-      { sheetName: 'Sheet1', refs: [ref1, ref2] },
-    ])
-    const { nodes } = buildGraph([wbSrc], 'grouped')
-    const externalNodes = nodes.filter(n => n.data.isExternal)
-    // This setup should deterministically produce two external nodes
-    expect(externalNodes).toHaveLength(2)
-    const clusters = computeClusterNodes(nodes)
-    const extCluster = clusters.find(c => c.id === '[cluster]__external__')
-    expect(extCluster).toBeDefined()
-    expect(extCluster?.data.isExternal).toBe(true)
-    expect(extCluster?.data.label).toBe('External Files')
-  })
-
-  it('external cluster is not produced for a single external node', () => {
-    // Only one external ref → only one external node → no external cluster
-    const { nodes } = buildGraph([wbA], 'grouped') // wbA refs External.xlsx, not uploaded
-    const clusters = computeClusterNodes(nodes)
-    const extCluster = clusters.find(c => c.id === '[cluster]__external__')
-    expect(extCluster).toBeUndefined()
-  })
-})
-
-// ── HELPER-03: grouped layout handles external file nodes ─────────────────────
-
-describe('HELPER-03: grouped layout — external nodes path', () => {
-  it('grouped layout includes external file node when ref target is not uploaded', () => {
-    const ref = makeExternalRef('NotUploaded.xlsx', 'Data')
-    const wbA = makeWorkbook('FileA.xlsx', [{ sheetName: 'Sheet1', refs: [ref] }])
-    const { nodes } = buildGraph([wbA], 'grouped')
-    const externalNode = nodes.find(n => n.data.isExternal)
-    expect(externalNode).toBeDefined()
-    expect(externalNode?.data.workbookName).toBe('NotUploaded.xlsx')
-  })
-
-  it('grouped layout: external node has valid position', () => {
-    const ref = makeExternalRef('NotUploaded.xlsx', 'Data')
-    const wbA = makeWorkbook('FileA.xlsx', [{ sheetName: 'Sheet1', refs: [ref] }])
-    const { nodes } = buildGraph([wbA], 'grouped')
-    const externalNode = nodes.find(n => n.data.isExternal)
-    expect(externalNode?.position.x).toBeGreaterThanOrEqual(0)
-    expect(externalNode?.position.y).toBeGreaterThanOrEqual(0)
-  })
-
-  it('grouped layout TB direction: external node present and positioned', () => {
-    const ref = makeExternalRef('External.xlsx', 'Sheet1')
-    const wbA = makeWorkbook('FileA.xlsx', [{ sheetName: 'Sheet1', refs: [ref] }])
-    const { nodes } = buildGraph([wbA], 'grouped', new Set(), false, false, 'TB')
-    const externalNode = nodes.find(n => n.data.isExternal)
-    expect(externalNode).toBeDefined()
-    expect(externalNode?.position.x).toBeGreaterThanOrEqual(0)
-    expect(externalNode?.position.y).toBeGreaterThanOrEqual(0)
-  })
-})
-
 // ── HELPER-04: overview mode handles external file refs ───────────────────────
 
 describe('HELPER-04: overview mode — external file reference', () => {
@@ -225,51 +105,6 @@ describe('HELPER-04: overview mode — external file reference', () => {
   })
 })
 
-// ── HELPER-05: computeClusterNodes with manually positioned nodes ─────────────
-
-describe('HELPER-05: computeClusterNodes — bounding box geometry', () => {
-  function makeNode(id: string, workbookName: string, x: number, y: number, isExternal = false): Node<NodeData> {
-    return {
-      id,
-      type: 'sheet',
-      position: { x, y },
-      data: {
-        label: id,
-        workbookName,
-        sheetName: id,
-        isExternal,
-        isFileNode: false,
-        isNamedRange: false,
-        isTable: false,
-        outgoingCount: 0,
-        incomingCount: 0,
-        workload: null,
-      },
-    }
-  }
-
-  it('cluster x is less than the leftmost node position', () => {
-    const nodes = [makeNode('n1', 'File.xlsx', 100, 200), makeNode('n2', 'File.xlsx', 300, 400)]
-    const clusters = computeClusterNodes(nodes)
-    expect(clusters[0].position.x).toBeLessThan(100)
-  })
-
-  it('cluster y is less than the topmost node position', () => {
-    const nodes = [makeNode('n1', 'File.xlsx', 100, 200), makeNode('n2', 'File.xlsx', 300, 400)]
-    const clusters = computeClusterNodes(nodes)
-    expect(clusters[0].position.y).toBeLessThan(200)
-  })
-
-  it('two workbooks produce two non-external clusters', () => {
-    const nodes = [
-      makeNode('a1', 'FileA.xlsx', 50, 50),
-      makeNode('b1', 'FileB.xlsx', 400, 50),
-    ]
-    const clusters = computeClusterNodes(nodes)
-    expect(clusters.filter(c => !c.data.isExternal)).toHaveLength(2)
-  })
-})
-
 // ── HELPER-06: cross-file ref to non-existent sheet in uploaded workbook ───────
 
 describe('HELPER-06: cross-file ref to unregistered sheet in uploaded workbook', () => {
@@ -293,7 +128,7 @@ describe('HELPER-06: cross-file ref to unregistered sheet in uploaded workbook',
   })
 })
 
-describe('HELPER-07: randomizeLayout', () => {
+describe('HELPER-07: classic and organic layouts', () => {
   function makeNode(id: string, workbookName: string, x: number, y: number): Node<NodeData> {
     return {
       id,
@@ -329,8 +164,8 @@ describe('HELPER-07: randomizeLayout', () => {
       { id: 'n1->n5', source: 'n1', target: 'n5', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
     ]
 
-    const first = randomizeLayout(nodes, edges, 'graph', 'LR', 42)
-    const second = randomizeLayout(nodes, edges, 'graph', 'LR', 42)
+    const first = applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', 42)
+    const second = applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', 42)
 
     expect(first.map((node) => node.position)).toEqual(second.map((node) => node.position))
   })
@@ -350,8 +185,8 @@ describe('HELPER-07: randomizeLayout', () => {
       { id: 'n1->n5', source: 'n1', target: 'n5', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
     ]
 
-    const first = randomizeLayout(nodes, edges, 'graph', 'LR', 1)
-    const alternatives = [2, 3, 4, 5].map((seed) => randomizeLayout(nodes, edges, 'graph', 'LR', seed))
+    const first = applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', 1)
+    const alternatives = [2, 3, 4, 5].map((seed) => applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', seed))
 
     expect(alternatives.some((candidate) =>
       first.some((node, index) => {
@@ -372,7 +207,7 @@ describe('HELPER-07: randomizeLayout', () => {
       }]),
     ], 'graph', new Set(), false, false, 'LR')
 
-    const randomized = randomizeLayout(nodes, edges, 'graph', 'LR', 7)
+    const randomized = applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', 7)
     const byId = new Map(randomized.map((node) => [node.id, node.position]))
 
     expect(byId.get('FileA.xlsx::Source1')!.x).toBeLessThan(byId.get('FileB.xlsx::Consumer')!.x)
@@ -391,7 +226,7 @@ describe('HELPER-07: randomizeLayout', () => {
       }]),
     ], 'graph', new Set(), false, false, 'LR')
 
-    const organic = applyLayoutAlgorithm(nodes, edges, 'organic', 'graph', 'LR', 11)
+    const organic = applyLayoutAlgorithm(nodes, edges, 'organic', 'LR', 11)
     const byId = new Map(organic.map((node) => [node.id, node.position]))
     expect(byId.get('FileA.xlsx::Source1')!.x).toBeLessThan(byId.get('FileB.xlsx::Consumer')!.x)
   })

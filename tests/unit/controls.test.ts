@@ -37,34 +37,10 @@ const crossFileRef: SheetReference = {
 const wbA = makeWorkbook('FileA.xlsx', [{ sheetName: 'Sheet1', refs: [crossFileRef] }])
 const wbB = makeWorkbook('FileB.xlsx', [{ sheetName: 'Sheet1' }])
 
-describe('CTRL-01: default graph layout remains flat dagre', () => {
-  it("explicit groupingMode 'off' matches the default graph layout", () => {
-    const { nodes: graphNodes } = buildGraph([wbA, wbB], 'graph')
-    const { nodes: offNodes } = buildGraph([wbA, wbB], 'graph', new Set(), false, false, 'LR', 'off')
-
-    expect(offNodes.length).toBe(graphNodes.length)
-
-    const graphById = new Map(graphNodes.map((n) => [n.id, n.position]))
-    for (const node of offNodes) {
-      expect(graphById.get(node.id)).toEqual(node.position)
-    }
-  })
-})
-
 describe('CTRL-02: layout stays deterministic', () => {
   it('graph mode produces identical positions across runs', () => {
     const { nodes: first } = buildGraph([wbA, wbB], 'graph')
     const { nodes: second } = buildGraph([wbA, wbB], 'graph')
-    const secondById = new Map(second.map((n) => [n.id, n.position]))
-
-    for (const node of first) {
-      expect(secondById.get(node.id)).toEqual(node.position)
-    }
-  })
-
-  it('grouped layout mode stays deterministic for helper/overview logic', () => {
-    const { nodes: first } = buildGraph([wbA, wbB], 'grouped')
-    const { nodes: second } = buildGraph([wbA, wbB], 'grouped')
     const secondById = new Map(second.map((n) => [n.id, n.position]))
 
     for (const node of first) {

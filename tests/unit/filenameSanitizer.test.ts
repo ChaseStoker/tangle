@@ -4,7 +4,6 @@ import { describe, it, expect } from 'vitest'
 import {
   sanitizeFilename,
   resolveCollision,
-  createFileNameEntry,
   splitExt,
   shortHash,
 } from '../../src/lib/filenameSanitizer'
@@ -260,67 +259,5 @@ describe('resolveCollision', () => {
     expect(result).not.toBe(sanitized)
     const { ext } = splitExt(sanitized)
     expect(result.endsWith(ext)).toBe(true)
-  })
-})
-
-// ── createFileNameEntry ───────────────────────────────────────────────────────
-
-describe('createFileNameEntry', () => {
-  it('creates an entry with all required fields', () => {
-    const used = new Set<string>()
-    const entry = createFileNameEntry('My Report.xlsx', 'id-001', used)
-    expect(entry.originalName).toBe('My Report.xlsx')
-    expect(entry.sanitizedName).toBe('My Report.xlsx')
-    expect(entry.internalId).toBe('id-001')
-    expect(entry.createdAt).toBeTruthy()
-    // ISO timestamp
-    expect(() => new Date(entry.createdAt)).not.toThrow()
-  })
-
-  it('registers the sanitized name in usedNames', () => {
-    const used = new Set<string>()
-    createFileNameEntry('budget.xlsx', 'id-001', used)
-    expect(used.has('budget.xlsx')).toBe(true)
-  })
-
-  it('resolves collision when same sanitized name already used', () => {
-    const used = new Set<string>()
-    const e1 = createFileNameEntry('budget.xlsx', 'id-001', used)
-    const e2 = createFileNameEntry('budget.xlsx', 'id-002', used)
-
-    expect(e1.sanitizedName).toBe('budget.xlsx')
-    expect(e2.sanitizedName).not.toBe('budget.xlsx')
-    expect(e2.sanitizedName).toMatch(/^budget_[0-9a-f]{6}\.xlsx$/)
-    // Both entries still show the original name
-    expect(e1.originalName).toBe('budget.xlsx')
-    expect(e2.originalName).toBe('budget.xlsx')
-  })
-
-  it('three identical filenames all get unique sanitized names', () => {
-    const used = new Set<string>()
-    const e1 = createFileNameEntry('data.xlsx', 'id-001', used)
-    const e2 = createFileNameEntry('data.xlsx', 'id-002', used)
-    const e3 = createFileNameEntry('data.xlsx', 'id-003', used)
-
-    const names = [e1.sanitizedName, e2.sanitizedName, e3.sanitizedName]
-    const unique = new Set(names)
-    // Collision resolution must guarantee all three are distinct.
-    expect(unique.size).toBe(3)
-  })
-
-  it('sanitizes illegal characters and stores originalName unchanged', () => {
-    const used = new Set<string>()
-    const entry = createFileNameEntry('fi*le?.xlsx', 'id-001', used)
-    expect(entry.originalName).toBe('fi*le?.xlsx')
-    expect(entry.sanitizedName).toBe('file.xlsx')
-  })
-
-  it('handles Unicode filename — originalName is preserved, sanitized is NFC', () => {
-    const nfd = 'cafe\u0301.xlsx'
-    const nfc = 'caf\u00E9.xlsx'
-    const used = new Set<string>()
-    const entry = createFileNameEntry(nfd, 'id-001', used)
-    expect(entry.originalName).toBe(nfd)
-    expect(entry.sanitizedName).toBe(nfc)
   })
 })

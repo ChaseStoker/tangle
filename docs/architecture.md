@@ -65,7 +65,6 @@ All work is synchronous and runs on the main thread (Web Worker migration is a f
 `buildGraph(workbooks, options)` translates `WorkbookFile[]` into React Flow nodes and edges:
 
 - One **SheetNode** per worksheet.
-- One **ClusterNode** per workbook (used in `grouped` layout mode).
 - One **WeightedEdge** per unique (`source`, `target`, `kind`) triple; the edge weight reflects how many cell references share that connection.
 - Layout positions are computed by **Dagre** (`@dagrejs/dagre`). Inputs are sorted lexicographically to ensure deterministic output.
 
@@ -91,7 +90,6 @@ React Flow renders the nodes and edges. `GraphView` manages:
 | Decode an `ArrayBuffer` into a `WorkbookFile` | `parseWorkbook(buffer, name)` |
 | Extract cross-sheet and cross-file formula references | (internal) |
 | Resolve external workbook links from the `xl/externalLinks/` part | (internal) |
-| Parse structured references (`Table[Column]`, `[@Column]`) | `parseStructuredRefsCached()` |
 | Extract named range definitions | (internal) |
 | Extract Excel table definitions | (internal) |
 
@@ -112,10 +110,8 @@ Graph construction is **pure** — same inputs produce the same output. Nodes an
 
 | Responsibility | Key export |
 |---------------|-----------|
-| Resolve which sheet a formula reference points to | `resolveReference()` |
+| Build the sheet-to-sheet dependency graph | `buildDependencyGraph()` |
 | Detect reference cycles | `detectCycles()` |
-| Topological sort of sheets | `topoSort()` |
-| Propagate renames across references | `propagateRename()` |
 
 ### Filename sanitization — `src/lib/filenameSanitizer.ts`
 
@@ -149,7 +145,6 @@ src/components/
     EdgeKindFilterBar.tsx  # Per-kind edge visibility toggles
     DetailPanel.tsx        # Node/edge inspector: formula list, workload grid
     SheetNode.tsx          # Custom React Flow node for a worksheet
-    ClusterNode.tsx        # Custom React Flow node for a workbook group boundary
     WeightedEdge.tsx       # Custom React Flow edge with weight badge
     Legend.tsx             # Color legend for edge kinds
     EmptyState.tsx         # Placeholder when no files are loaded
@@ -201,12 +196,11 @@ Sheet node IDs follow the pattern `<workbookName>::<sheetName>`. This guarantees
 
 ## Graph modes
 
-The toolbar lets the user switch between three layout modes:
+The toolbar lets the user switch between two views:
 
 | Mode | Node per | Edges shown | Dagre graph type |
 |------|----------|-------------|-----------------|
 | **Graph** | Worksheet | All reference kinds | `digraph` with `LR` or `TB` direction |
-| **Grouped** | Worksheet + cluster bounds per workbook | All reference kinds | `digraph` with compound nodes |
 | **Overview** | Uploaded file | Cross-file only | `digraph` |
 
 The **direction** toggle (`LR` / `TB`) controls Dagre's `rankdir` setting.
@@ -229,13 +223,13 @@ Key state in `GraphView.tsx`:
 
 | State | Purpose |
 |-------|---------|
-| `viewMode` | `'graph' \| 'grouped' \| 'overview'` |
+| `viewMode` | `'graph' \| 'overview'` |
 | `direction` | Dagre `rankdir`: `'LR' \| 'TB'` |
 | `focusNodeId` | Node in focus mode (`null` = no focus) |
 | `focusDepth` | Hop depth for focus mode neighborhood (1–3) |
 | `edgeKindFilter` | Which `ReferenceKind` values are visible |
 
-Toolbar state (`viewMode`, `direction`, `groupMode`) is persisted in URL query parameters so it survives page reloads.
+Toolbar state (`viewMode`, `direction`, `fit`) is persisted in URL query parameters so it survives page reloads.
 
 ---
 

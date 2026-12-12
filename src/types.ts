@@ -30,23 +30,6 @@ export interface ExcelTable {
   columns?: string[];   // column header names extracted from table metadata
 }
 
-// ── Formula reference error taxonomy ─────────────────────────────────────────
-
-export type FormulaRefErrorKind =
-  | 'MISSING_TABLE'
-  | 'MISSING_COLUMN'
-  | 'AMBIGUOUS_NAME'
-  | 'CIRCULAR_DEP'
-  | 'INVALID_REF';
-
-export interface FormulaRefError {
-  kind: FormulaRefErrorKind;
-  message: string;    // user-friendly description
-  detail?: string;    // structured internal detail
-  formula?: string;   // the formula containing the bad reference
-  ref?: string;       // the specific reference token that failed
-}
-
 // ── Structured reference types ────────────────────────────────────────────────
 
 /** Kind of structured reference found in a formula */

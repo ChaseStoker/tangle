@@ -39,9 +39,8 @@ export type EdgeData = {
   [key: string]: unknown;
 };
 
-export type LayoutMode = 'graph' | 'grouped' | 'overview';
+export type LayoutMode = 'graph' | 'overview';
 export type LayoutDirection = 'LR' | 'TB';
-export type GroupingMode = 'off' | 'by-type' | 'by-table';
 export type LayoutAlgorithm = 'structured' | 'classic' | 'organic' | 'radial';
 type LayoutOptions = {
   preserveInputOrder?: boolean;
@@ -84,7 +83,6 @@ export function buildGraph(
   showNamedRanges: boolean = false,
   showTables: boolean = false,
   layoutDirection: LayoutDirection = 'LR',
-  groupingMode?: GroupingMode,
 ): { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[] } {
   const visibleWorkbooks = hiddenFiles.size > 0
     ? workbooks.filter((wb) => !hiddenFiles.has(wb.name))
@@ -288,7 +286,7 @@ export function buildGraph(
     };
   });
 
-  const nodeList = applyLayout(Array.from(nodesMap.values()), edges, layoutMode, layoutDirection, groupingMode, {
+  const nodeList = dagreLayout(Array.from(nodesMap.values()), edges, layoutDirection, {
     preserveInputOrder: false,
     compactRanks: true,
   });
@@ -296,22 +294,6 @@ export function buildGraph(
 }
 
 // ── Layout strategies ─────────────────────────────────────────────────────────
-
-function applyLayout(
-  nodes: Node<NodeData>[],
-  edges: Edge<EdgeData>[],
-  mode: LayoutMode,
-  direction: LayoutDirection = 'LR',
-  groupingMode?: GroupingMode,
-  options: LayoutOptions = {},
-): Node<NodeData>[] {
-  // groupingMode takes precedence over legacy layoutMode when provided
-  if (groupingMode === 'by-type') return groupedLayout(nodes, edges, direction);
-  if (groupingMode === 'by-table') return byTableLayout(nodes, edges, direction);
-  if (groupingMode === 'off') return dagreLayout(nodes, edges, direction, options);
-  if (mode === 'grouped') return groupedLayout(nodes, edges, direction);
-  return dagreLayout(nodes, edges, direction, options);
-}
 
 function dagreLayout(
   nodes: Node<NodeData>[],
@@ -410,211 +392,6 @@ function compactVerticalRanks(nodes: Node<NodeData>[]): Node<NodeData>[] {
     ...node,
     position: positionedById.get(node.id) ?? node.position,
   }));
-}
-
-function groupedLayout(nodes: Node<NodeData>[], edges: Edge<EdgeData>[], direction: LayoutDirection = 'LR'): Node<NodeData>[] {
-  const INTRA_VGAP = 100;
-  const INTRA_PAD_X = 40;
-  const INTRA_PAD_Y = 56; // top padding (room for cluster label)
-  const INTRA_PAD_BOTTOM = 30;
-
-  // Group nodes by workbook; collect external file nodes separately
-  const wbGroups = new Map<string, Node<NodeData>[]>();
-  const externalNodes: Node<NodeData>[] = [];
-
-  for (const node of nodes) {
-    if (node.data.isExternal) {
-      externalNodes.push(node);
-    } else {
-      const wb = node.data.workbookName;
-      if (!wbGroups.has(wb)) wbGroups.set(wb, []);
-      wbGroups.get(wb)!.push(node);
-    }
-  }
-
-  // Compute bounding box size per group
-  const groupSizes = new Map<string, { w: number; h: number }>();
-  for (const [wb, sheets] of wbGroups.entries()) {
-    const w = NODE_W + INTRA_PAD_X * 2;
-    const h = INTRA_PAD_Y + sheets.length * NODE_H + (sheets.length - 1) * (INTRA_VGAP - NODE_H) + INTRA_PAD_BOTTOM;
-    groupSizes.set(wb, { w, h });
-  }
-
-  // Build a file-level Dagre graph to position groups based on inter-file edges
-  const g = new Dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: direction, ranksep: 130, nodesep: 80, marginx: 60, marginy: 60 });
-
-  for (const [wb, size] of groupSizes.entries()) {
-    g.setNode(wb, { width: size.w, height: size.h });
-  }
-
-  // External nodes as a single group for layout purposes
-  if (externalNodes.length > 0) {
-    const extH = INTRA_PAD_Y + externalNodes.length * NODE_H + (externalNodes.length - 1) * (INTRA_VGAP - NODE_H) + INTRA_PAD_BOTTOM;
-    g.setNode('__external__', { width: NODE_W + INTRA_PAD_X * 2, height: extH });
-  }
-
-  // Add inter-file edges to the group-level graph
-  const nodeToWb = new Map<string, string>();
-  for (const [wb, sheets] of wbGroups.entries()) {
-    for (const n of sheets) nodeToWb.set(n.id, wb);
-  }
-  for (const n of externalNodes) nodeToWb.set(n.id, '__external__');
-
-  const addedGroupEdges = new Set<string>();
-  for (const edge of edges) {
-    const srcWb = nodeToWb.get(edge.source);
-    const tgtWb = nodeToWb.get(edge.target);
-    if (srcWb && tgtWb && srcWb !== tgtWb) {
-      const key = `${srcWb}->${tgtWb}`;
-      if (!addedGroupEdges.has(key)) {
-        addedGroupEdges.add(key);
-        g.setEdge(srcWb, tgtWb);
-      }
-    }
-  }
-
-  Dagre.layout(g);
-
-  // Position individual nodes inside each group's bounding area
-  const result: Node<NodeData>[] = [];
-
-  for (const [wb, sheets] of wbGroups.entries()) {
-    const pos = g.node(wb);
-    const size = groupSizes.get(wb)!;
-    const groupX = pos.x - size.w / 2;
-    const groupY = pos.y - size.h / 2;
-
-    sheets.forEach((node, row) => {
-      result.push({
-        ...node,
-        position: {
-          x: groupX + INTRA_PAD_X,
-          y: groupY + INTRA_PAD_Y + row * INTRA_VGAP,
-        },
-      });
-    });
-  }
-
-  // Position external nodes
-  if (externalNodes.length > 0) {
-    const pos = g.node('__external__');
-    const extSize = g.node('__external__');
-    const groupX = pos.x - extSize.width / 2;
-    const groupY = pos.y - extSize.height / 2;
-
-    externalNodes.forEach((node, row) => {
-      result.push({
-        ...node,
-        position: {
-          x: groupX + INTRA_PAD_X,
-          y: groupY + INTRA_PAD_Y + row * INTRA_VGAP,
-        },
-      });
-    });
-  }
-
-  return result;
-}
-
-// ── By-Table grouping layout ──────────────────────────────────────────────────
-// Groups nodes by their table membership: nodes that reference the same Excel
-// table (via tableName) are placed in the same cluster. Nodes without a table
-// reference fall into a group keyed by their workbook name.
-
-function byTableLayout(nodes: Node<NodeData>[], edges: Edge<EdgeData>[], direction: LayoutDirection = 'LR'): Node<NodeData>[] {
-  const INTRA_VGAP = 100;
-  const INTRA_PAD_X = 40;
-  const INTRA_PAD_Y = 56;
-  const INTRA_PAD_BOTTOM = 30;
-
-  // Assign each node to a group key: prefer tableName, fall back to workbookName
-  const groups = new Map<string, Node<NodeData>[]>();
-  const externalNodes: Node<NodeData>[] = [];
-
-  for (const node of nodes) {
-    if (node.data.isExternal) {
-      externalNodes.push(node);
-      continue;
-    }
-    const key = node.data.tableName
-      ? `[tbl]${node.data.workbookName}::${node.data.tableName}`
-      : `[wb]${node.data.workbookName}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(node);
-  }
-
-  // Compute bounding sizes per group
-  const groupSizes = new Map<string, { w: number; h: number }>();
-  for (const [key, members] of groups.entries()) {
-    const w = NODE_W + INTRA_PAD_X * 2;
-    const h = INTRA_PAD_Y + members.length * NODE_H + (members.length - 1) * (INTRA_VGAP - NODE_H) + INTRA_PAD_BOTTOM;
-    groupSizes.set(key, { w, h });
-  }
-
-  // Dagre graph to position groups
-  const g = new Dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: direction, ranksep: 130, nodesep: 80, marginx: 60, marginy: 60 });
-
-  for (const [key, size] of groupSizes.entries()) {
-    g.setNode(key, { width: size.w, height: size.h });
-  }
-  if (externalNodes.length > 0) {
-    const extH = INTRA_PAD_Y + externalNodes.length * NODE_H + (externalNodes.length - 1) * (INTRA_VGAP - NODE_H) + INTRA_PAD_BOTTOM;
-    g.setNode('__external__', { width: NODE_W + INTRA_PAD_X * 2, height: extH });
-  }
-
-  // Map each node to its group key
-  const nodeToGroup = new Map<string, string>();
-  for (const [key, members] of groups.entries()) {
-    for (const n of members) nodeToGroup.set(n.id, key);
-  }
-  for (const n of externalNodes) nodeToGroup.set(n.id, '__external__');
-
-  const addedGroupEdges = new Set<string>();
-  for (const edge of edges) {
-    const srcGrp = nodeToGroup.get(edge.source);
-    const tgtGrp = nodeToGroup.get(edge.target);
-    if (srcGrp && tgtGrp && srcGrp !== tgtGrp) {
-      const key = `${srcGrp}->${tgtGrp}`;
-      if (!addedGroupEdges.has(key)) {
-        addedGroupEdges.add(key);
-        g.setEdge(srcGrp, tgtGrp);
-      }
-    }
-  }
-
-  Dagre.layout(g);
-
-  const result: Node<NodeData>[] = [];
-
-  for (const [key, members] of groups.entries()) {
-    const pos = g.node(key);
-    const size = groupSizes.get(key)!;
-    const groupX = pos.x - size.w / 2;
-    const groupY = pos.y - size.h / 2;
-    members.forEach((node, row) => {
-      result.push({
-        ...node,
-        position: { x: groupX + INTRA_PAD_X, y: groupY + INTRA_PAD_Y + row * INTRA_VGAP },
-      });
-    });
-  }
-
-  if (externalNodes.length > 0) {
-    const pos = g.node('__external__');
-    const extSize = g.node('__external__');
-    const groupX = pos.x - extSize.width / 2;
-    const groupY = pos.y - extSize.height / 2;
-    externalNodes.forEach((node, row) => {
-      result.push({
-        ...node,
-        position: { x: groupX + INTRA_PAD_X, y: groupY + INTRA_PAD_Y + row * INTRA_VGAP },
-      });
-    });
-  }
-
-  return result;
 }
 
 // ── Overview graph (file-level) ───────────────────────────────────────────────
@@ -749,97 +526,6 @@ function buildOverviewGraph(
   return { nodes: nodeList, edges };
 }
 
-// ── Cluster computation ──────────────────────────────────────────────────────
-
-export type ClusterData = {
-  label: string;
-  workbookName: string;
-  width: number;
-  height: number;
-  isExternal: boolean;
-  [key: string]: unknown;
-};
-
-const CLUSTER_PAD = 24;
-const CLUSTER_LABEL_H = 28;
-
-export function computeClusterNodes(nodes: Node<NodeData>[]): Node<ClusterData>[] {
-  const groups = new Map<string, Node<NodeData>[]>();
-  const externalNodes: Node<NodeData>[] = [];
-
-  for (const n of nodes) {
-    if (n.data.isExternal) {
-      externalNodes.push(n);
-    } else {
-      const wb = n.data.workbookName;
-      if (!groups.has(wb)) groups.set(wb, []);
-      groups.get(wb)!.push(n);
-    }
-  }
-
-  const clusters: Node<ClusterData>[] = [];
-
-  for (const [wb, group] of groups.entries()) {
-    if (group.length < 1) continue;
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const n of group) {
-      minX = Math.min(minX, n.position.x);
-      minY = Math.min(minY, n.position.y);
-      maxX = Math.max(maxX, n.position.x + NODE_W);
-      maxY = Math.max(maxY, n.position.y + NODE_H);
-    }
-    const x = minX - CLUSTER_PAD;
-    const y = minY - CLUSTER_PAD - CLUSTER_LABEL_H;
-    const w = maxX - minX + CLUSTER_PAD * 2;
-    const h = maxY - minY + CLUSTER_PAD * 2 + CLUSTER_LABEL_H;
-    clusters.push({
-      id: `[cluster]${wb}`,
-      type: 'cluster',
-      position: { x, y },
-      selectable: false,
-      draggable: false,
-      data: {
-        label: stripExcelExt(wb),
-        workbookName: wb,
-        width: w,
-        height: h,
-        isExternal: false,
-      },
-    });
-  }
-
-  // External nodes cluster (if more than 1)
-  if (externalNodes.length > 1) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const n of externalNodes) {
-      minX = Math.min(minX, n.position.x);
-      minY = Math.min(minY, n.position.y);
-      maxX = Math.max(maxX, n.position.x + NODE_W);
-      maxY = Math.max(maxY, n.position.y + NODE_H);
-    }
-    const x = minX - CLUSTER_PAD;
-    const y = minY - CLUSTER_PAD - CLUSTER_LABEL_H;
-    const w = maxX - minX + CLUSTER_PAD * 2;
-    const h = maxY - minY + CLUSTER_PAD * 2 + CLUSTER_LABEL_H;
-    clusters.push({
-      id: '[cluster]__external__',
-      type: 'cluster',
-      position: { x, y },
-      selectable: false,
-      draggable: false,
-      data: {
-        label: 'External Files',
-        workbookName: '__external__',
-        width: w,
-        height: h,
-        isExternal: true,
-      },
-    });
-  }
-
-  return clusters;
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function sheetNodeId(workbook: string, sheet: string): string {
@@ -931,101 +617,28 @@ function seededPrng(seed: number): () => number {
   };
 }
 
-/**
- * Re-compute layout positions for the current node/edge set without rebuilding
- * the graph from source data. Useful for reflowing a messy graph on demand.
- *
- * - Pinned nodes (ids in `pinnedIds`) keep their existing positions unchanged.
- * - The numeric `seed` controls node ordering fed to the layout engine so that
- *   the same graph + seed always produces the same output (deterministic).
- * - Falls back to the input positions if the layout engine throws.
- */
-export function reorganizeLayout(
-  nodes: Node<NodeData>[],
-  edges: Edge<EdgeData>[],
-  mode: LayoutMode,
-  direction: LayoutDirection = 'LR',
-  pinnedIds: Set<string> = new Set(),
-  seed: number = 1,
-): Node<NodeData>[] {
-  if (nodes.length === 0) return nodes;
-
-  // Separate pinned nodes (keep position) from free nodes (recompute position).
-  // Laying out only free nodes avoids the layout engine placing free nodes on top
-  // of pinned anchors and prevents grouped-mode group boundaries from shifting
-  // to include pinned positions.
-  const freeNodes = nodes.filter((n) => !pinnedIds.has(n.id));
-  if (freeNodes.length === 0) return nodes; // all pinned — nothing to reflow
-
-  // Seeded Fisher-Yates shuffle to vary Dagre's tie-breaking for equal-rank nodes
-  const rng = seededPrng(seed);
-  const shuffled = [...freeNodes];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-
-  // Only include edges where both endpoints are free to avoid Dagre errors on
-  // missing nodes. (Edges to/from pinned nodes are excluded from the layout graph.)
-  const freeIds = new Set(freeNodes.map((n) => n.id));
-  const freeEdges = edges.filter((e) => freeIds.has(e.source) && freeIds.has(e.target));
-
-  let laid: Node<NodeData>[];
-  try {
-    laid = applyLayout(shuffled, freeEdges, mode, direction, undefined, {
-      preserveInputOrder: true,
-      compactRanks: true,
-    });
-  } catch {
-    return nodes; // fall back to current positions on error
-  }
-
-  // Build a fast id→position map
-  const posMap = new Map(laid.map((n) => [n.id, n.position]));
-
-  // Pinned nodes keep their original positions; free nodes get the new layout
-  return nodes.map((n) => ({
-    ...n,
-    position: pinnedIds.has(n.id) ? n.position : (posMap.get(n.id) ?? n.position),
-  }));
-}
-
-export function randomizeLayout(
-  nodes: Node<NodeData>[],
-  edges: Edge<EdgeData>[],
-  mode: LayoutMode = 'graph',
-  direction: LayoutDirection = 'LR',
-  seed: number = Date.now(),
-): Node<NodeData>[] {
-  if (nodes.length === 0) return nodes;
-
-  return classicLayout(nodes, edges, mode, direction, seed);
-}
-
 export function applyLayoutAlgorithm(
   nodes: Node<NodeData>[],
   edges: Edge<EdgeData>[],
   algorithm: LayoutAlgorithm,
-  mode: LayoutMode = 'graph',
   direction: LayoutDirection = 'LR',
   seed: number = 1,
 ): Node<NodeData>[] {
   if (algorithm === 'structured') return nodes;
-  if (algorithm === 'classic') return classicLayout(nodes, edges, mode, direction, seed);
+  if (algorithm === 'classic') return classicLayout(nodes, edges, direction, seed);
   if (algorithm === 'radial') return radialLayout(nodes, edges, direction, seed);
-  return organicLayout(nodes, edges, mode, direction, seed);
+  return organicLayout(nodes, edges, direction, seed);
 }
 
 function classicLayout(
   nodes: Node<NodeData>[],
   edges: Edge<EdgeData>[],
-  mode: LayoutMode,
   direction: LayoutDirection,
   seed: number,
 ): Node<NodeData>[] {
   let baseLayout: Node<NodeData>[];
   try {
-    baseLayout = applyLayout(nodes, edges, mode, direction, undefined, {
+    baseLayout = dagreLayout(nodes, edges, direction, {
       preserveInputOrder: false,
       compactRanks: true,
     });
@@ -1040,13 +653,12 @@ function classicLayout(
 function organicLayout(
   nodes: Node<NodeData>[],
   edges: Edge<EdgeData>[],
-  mode: LayoutMode,
   direction: LayoutDirection,
   seed: number,
 ): Node<NodeData>[] {
   let baseLayout: Node<NodeData>[];
   try {
-    baseLayout = applyLayout(nodes, edges, mode, direction, undefined, {
+    baseLayout = dagreLayout(nodes, edges, direction, {
       preserveInputOrder: false,
       compactRanks: true,
     });
@@ -1054,7 +666,6 @@ function organicLayout(
     return nodes;
   }
 
-  const positionedById = new Map<string, { x: number; y: number }>();
   const positions = new Map<string, { x: number; y: number }>(
     baseLayout.map((node) => [node.id, { x: node.position.x, y: node.position.y }]),
   );
@@ -1068,10 +679,9 @@ function organicLayout(
     weight: computeEdgeWeight(edge),
   }));
 
-  for (const [id, pos] of positions.entries()) {
+  for (const pos of positions.values()) {
     pos[axis] += Math.round((rng() - 0.5) * 40);
     pos[crossAxis] += Math.round((rng() - 0.5) * 120);
-    positionedById.set(id, pos);
   }
 
   const area = Math.max(nodes.length, 1) * 90000;
