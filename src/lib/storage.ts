@@ -2,9 +2,12 @@
  * IndexedDB persistence for uploaded Excel files.
  *
  * Stores raw ArrayBuffers so we can re-parse on load without schema versioning.
- * IDB unavailability (private browsing in some browsers, locked DB, quota
- * exceeded) is logged via console.warn so issues can be diagnosed in DevTools
- * — but never throws, so the app keeps working without persistence.
+ *
+ * IndexedDB runs connection requests and overlapping readwrite transactions in
+ * the order they were made, so a remove issued after a save always wins.
+ * Failures (including aborts such as quota exceeded) are logged and rethrown so
+ * callers can tell the user. If IndexedDB is unavailable (some private-browsing
+ * modes), operations are no-ops: nothing is persisted.
  */
 
 const DB_NAME = 'tangle-files';
@@ -25,105 +28,58 @@ function isAvailable(): boolean {
   }
 }
 
-function openDB(): Promise<IDBDatabase | null> {
-  if (!isAvailable()) return Promise.resolve(null);
-
+function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
-
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
     };
-
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-function warn(op: string, err: unknown): void {
-  console.warn(`[tangle/storage] ${op} failed — file persistence may be degraded:`, err);
+/** Run one transaction on the files store; resolves when it commits. */
+async function run<T>(
+  op: string,
+  mode: IDBTransactionMode,
+  body: (store: IDBObjectStore) => IDBRequest<T> | void,
+): Promise<T | undefined> {
+  if (!isAvailable()) return undefined;
+  try {
+    const db = await openDB();
+    try {
+      return await new Promise<T | undefined>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, mode);
+        const request = body(tx.objectStore(STORE_NAME));
+        tx.oncomplete = () => resolve(request ? request.result : undefined);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new DOMException('Transaction aborted', 'AbortError'));
+      });
+    } finally {
+      db.close();
+    }
+  } catch (err) {
+    console.warn(`[tangle/storage] ${op} failed:`, err);
+    throw err;
+  }
 }
 
 export async function saveFile(id: string, name: string, data: ArrayBuffer): Promise<void> {
-  let db: IDBDatabase | null = null;
-  try {
-    db = await openDB();
-    if (!db) return;
-
-    return await new Promise<void>((resolve, reject) => {
-      const tx = db!.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.put({ id, name, data });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch (err) {
-    warn('saveFile', err);
-  } finally {
-    db?.close();
-  }
+  await run('saveFile', 'readwrite', (store) => { store.put({ id, name, data }); });
 }
 
 export async function loadAllFiles(): Promise<StoredFile[]> {
-  let db: IDBDatabase | null = null;
-  try {
-    db = await openDB();
-    if (!db) return [];
-
-    return await new Promise<StoredFile[]>((resolve, reject) => {
-      const tx = db!.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const request = store.getAll();
-      request.onsuccess = () => resolve(request.result as StoredFile[]);
-      request.onerror = () => reject(request.error);
-    });
-  } catch (err) {
-    warn('loadAllFiles', err);
-    return [];
-  } finally {
-    db?.close();
-  }
+  return (await run<StoredFile[]>('loadAllFiles', 'readonly', (store) => store.getAll())) ?? [];
 }
 
 export async function removeFile(id: string): Promise<void> {
-  let db: IDBDatabase | null = null;
-  try {
-    db = await openDB();
-    if (!db) return;
-
-    return await new Promise<void>((resolve, reject) => {
-      const tx = db!.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch (err) {
-    warn('removeFile', err);
-  } finally {
-    db?.close();
-  }
+  await run('removeFile', 'readwrite', (store) => { store.delete(id); });
 }
 
 export async function clearAllFiles(): Promise<void> {
-  let db: IDBDatabase | null = null;
-  try {
-    db = await openDB();
-    if (!db) return;
-
-    return await new Promise<void>((resolve, reject) => {
-      const tx = db!.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch (err) {
-    warn('clearAllFiles', err);
-  } finally {
-    db?.close();
-  }
+  await run('clearAllFiles', 'readwrite', (store) => { store.clear(); });
 }

@@ -1,5 +1,5 @@
 // tests/unit/parser.extra.test.ts
-// Environment: node / jsdom (jsdom only where parseWorkbook is tested)
+// Environment: node
 // Covers additional branches not hit by parser.test.ts:
 //   - extractNamedRanges: sheet-scoped named range (scope='sheet' path)
 //   - extractNamedRanges: built-in name filter (_xlnm.)

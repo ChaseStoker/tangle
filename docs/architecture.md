@@ -27,7 +27,7 @@ User drops .xlsx files
   FilePanel (React)
         |  File API (ArrayBuffer)
         v
-   parser.ts  -->  filenameSanitizer.ts (validation, collision resolution)
+   parser.ts  -->  importUtils.ts (unique name per loaded copy)
         |  WorkbookFile[]
         v
    graph.ts
@@ -47,7 +47,7 @@ User drops .xlsx files
 
 The user drops or selects one or more `.xlsx` files. `FilePanel` reads each file as an `ArrayBuffer` using the browser `File` API and calls `parseWorkbook()`.
 
-Before parsing, `handleFiles` runs **collision resolution** using `resolveStorageName()` from `filenameSanitizer.ts` to ensure every loaded file has a unique, sanitized internal name (`WorkbookFile.name`). The raw file name is preserved in `WorkbookFile.originalName` for display purposes.
+After parsing, `resolveImportedWorkbooks()` in `importUtils.ts` gives every loaded file a unique `WorkbookFile.name`: the filename, or `File (2).xlsx` for a second copy. The filename as uploaded stays in `WorkbookFile.originalName`, which the file list shows and which formula references are matched against.
 
 ### Step 2 — Excel parsing (`parser.ts`)
 
@@ -65,7 +65,6 @@ All work is synchronous and runs on the main thread (Web Worker migration is a f
 `buildGraph(workbooks, options)` translates `WorkbookFile[]` into React Flow nodes and edges:
 
 - One **SheetNode** per worksheet.
-- One **ClusterNode** per workbook (used in `grouped` layout mode).
 - One **WeightedEdge** per unique (`source`, `target`, `kind`) triple; the edge weight reflects how many cell references share that connection.
 - Layout positions are computed by **Dagre** (`@dagrejs/dagre`). Inputs are sorted lexicographically to ensure deterministic output.
 
@@ -91,7 +90,6 @@ React Flow renders the nodes and edges. `GraphView` manages:
 | Decode an `ArrayBuffer` into a `WorkbookFile` | `parseWorkbook(buffer, name)` |
 | Extract cross-sheet and cross-file formula references | (internal) |
 | Resolve external workbook links from the `xl/externalLinks/` part | (internal) |
-| Parse structured references (`Table[Column]`, `[@Column]`) | `parseStructuredRefsCached()` |
 | Extract named range definitions | (internal) |
 | Extract Excel table definitions | (internal) |
 
@@ -108,22 +106,14 @@ The parser makes **no assumptions about the React layer**. It is a pure function
 
 Graph construction is **pure** — same inputs produce the same output. Nodes and edges are sorted before layout to guarantee determinism.
 
-### Reference resolution layer — `src/lib/resolver.ts`
+### Graph search — `src/lib/pathfinder.ts`
 
 | Responsibility | Key export |
 |---------------|-----------|
-| Resolve which sheet a formula reference points to | `resolveReference()` |
-| Detect reference cycles | `detectCycles()` |
-| Topological sort of sheets | `topoSort()` |
-| Propagate renames across references | `propagateRename()` |
+| Find the paths between two selected nodes | `findAllPaths(start, end, edges)` |
+| Detect reference cycles in the built graph | `detectCycles(edges)` |
 
-### Filename sanitization — `src/lib/filenameSanitizer.ts`
-
-| Responsibility | Key export |
-|---------------|-----------|
-| Sanitize a raw filename for safe internal use | `sanitizeFilename(name)` |
-| Resolve a storage name and avoid collisions | `resolveStorageName(name, existing)` |
-| NFC-normalize Unicode, strip illegal characters, protect reserved names | (internal) |
+Both run on the edges `buildGraph` produced, so the IDs they return are the IDs on the canvas. Cycles therefore follow what is drawn: hidden files and the overview mode change them.
 
 ### Shared types — `src/types.ts`
 
@@ -149,7 +139,6 @@ src/components/
     EdgeKindFilterBar.tsx  # Per-kind edge visibility toggles
     DetailPanel.tsx        # Node/edge inspector: formula list, workload grid
     SheetNode.tsx          # Custom React Flow node for a worksheet
-    ClusterNode.tsx        # Custom React Flow node for a workbook group boundary
     WeightedEdge.tsx       # Custom React Flow edge with weight badge
     Legend.tsx             # Color legend for edge kinds
     EmptyState.tsx         # Placeholder when no files are loaded
@@ -170,15 +159,15 @@ src/components/
 ```ts
 interface WorkbookFile {
   id: string;           // Stable UUID assigned on import
-  name: string;         // Canonical internal identifier (sanitized, collision-resolved)
-  originalName: string; // Raw filename as uploaded (for UI display)
+  name: string;         // Unique among loaded files: filename, or "File (2).xlsx" for a copy
+  originalName: string; // Filename as uploaded (file list; matched against formula references)
   sheets: ExcelSheet[];
   namedRanges: NamedRange[];
   tables: ExcelTable[];
 }
 ```
 
-`name` is used as the key for node IDs, hidden-file sets, and reference resolution. It must remain stable for the lifetime of a session.
+`name` is the key for node IDs and hidden-file sets and is the workbook label in the graph. It must remain stable for the lifetime of a session. Names are never written to disk (saved files are keyed by `id`), so they are not sanitized for any file system.
 
 ### `SheetReference`
 
@@ -201,12 +190,11 @@ Sheet node IDs follow the pattern `<workbookName>::<sheetName>`. This guarantees
 
 ## Graph modes
 
-The toolbar lets the user switch between three layout modes:
+The toolbar lets the user switch between two views:
 
 | Mode | Node per | Edges shown | Dagre graph type |
 |------|----------|-------------|-----------------|
 | **Graph** | Worksheet | All reference kinds | `digraph` with `LR` or `TB` direction |
-| **Grouped** | Worksheet + cluster bounds per workbook | All reference kinds | `digraph` with compound nodes |
 | **Overview** | Uploaded file | Cross-file only | `digraph` |
 
 The **direction** toggle (`LR` / `TB`) controls Dagre's `rankdir` setting.
@@ -229,13 +217,13 @@ Key state in `GraphView.tsx`:
 
 | State | Purpose |
 |-------|---------|
-| `viewMode` | `'graph' \| 'grouped' \| 'overview'` |
+| `viewMode` | `'graph' \| 'overview'` |
 | `direction` | Dagre `rankdir`: `'LR' \| 'TB'` |
 | `focusNodeId` | Node in focus mode (`null` = no focus) |
 | `focusDepth` | Hop depth for focus mode neighborhood (1–3) |
 | `edgeKindFilter` | Which `ReferenceKind` values are visible |
 
-Toolbar state (`viewMode`, `direction`, `groupMode`) is persisted in URL query parameters so it survives page reloads.
+Toolbar state (`viewMode`, `direction`, `fit`) is persisted in URL query parameters so it survives page reloads.
 
 ---
 

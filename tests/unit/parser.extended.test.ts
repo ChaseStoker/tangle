@@ -1,140 +1,95 @@
 // tests/unit/parser.extended.test.ts
-// Covers: PARSE-19 (3D refs), PARSE-20 (spill refs), PARSE-21 (enhanced structured table refs)
+// Covers: PARSE-19 (3D refs), PARSE-20 (spill refs), PARSE-21 (structured table refs)
+// Each form must produce at most one reference per formula and target.
 import * as XLSX from 'xlsx'
 import { describe, it, expect } from 'vitest'
 import { extractReferences } from '../../src/lib/parser'
 import type { ExcelTable } from '../../src/types'
 
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function refsFor(formula: string, sourceSheet: string, tableMap: Map<string, ExcelTable> = new Map()) {
+  const sheet: XLSX.WorkSheet = { A1: { t: 'n', v: 0, f: formula }, '!ref': 'A1:A1' }
+  return extractReferences(sheet, sourceSheet, 'test.xlsx', new Map(), new Map(), tableMap)
+}
+
+/** Every (workbook, sheet, table) target appears at most once per formula. */
+function expectOneRefPerTarget(references: { targetWorkbook: string | null; targetSheet: string; tableName?: string; namedRangeName?: string }[]) {
+  const keys = references.map((r) => `${r.targetWorkbook ?? ''}|${r.targetSheet}|${r.tableName ?? ''}|${r.namedRangeName ?? ''}`)
+  expect(keys).toEqual([...new Set(keys)])
+}
+
 // ── PARSE-19: 3D References (Sheet1:Sheet3!A1) ──────────────────────────────
+// Only the two end sheets are recorded for now; expanding to the sheets in
+// between needs the workbook's sheet order (tracked as deferred bug B1).
 
 describe('extractReferences — 3D references (PARSE-19)', () => {
-  it('PARSE-19a: detects unquoted 3D reference Sheet1:Sheet3!A1', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SUM(Sheet1:Sheet3!A1)' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(),
-    )
-    const ref = references.find(r => r.is3DRef)
-    expect(ref).toBeDefined()
-    expect(ref?.targetSheet).toBe('Sheet1')
-    expect(ref?.sheetRangeEnd).toBe('Sheet3')
-    expect(ref?.cells).toContain('A1')
+  it('PARSE-19a: unquoted Sheet1:Sheet3!A1 references both end sheets once each', () => {
+    const { references } = refsFor('SUM(Sheet1:Sheet3!A1)', 'Summary')
+    expect(references.map((r) => r.targetSheet).sort()).toEqual(['Sheet1', 'Sheet3'])
+    expect(references.every((r) => r.cells.includes('A1'))).toBe(true)
   })
 
-  it('PARSE-19b: detects quoted 3D reference \'Jan\':\'Mar\'!B2:B100', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: "SUM('Jan':'Mar'!B2:B100)" }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(),
-    )
-    const ref = references.find(r => r.is3DRef)
-    expect(ref).toBeDefined()
-    expect(ref?.targetSheet).toBe('Jan')
-    expect(ref?.sheetRangeEnd).toBe('Mar')
-    expect(ref?.cells).toContain('B2:B100')
+  it('PARSE-19b: quoted \'Jan\':\'Mar\'!B2:B100 references Jan with its range', () => {
+    const { references } = refsFor("SUM('Jan':'Mar'!B2:B100)", 'Summary')
+    const jan = references.find((r) => r.targetSheet === 'Jan')
+    expect(jan?.cells).toContain('B2:B100')
+    expectOneRefPerTarget(references)
   })
 
   it('PARSE-19c: 3D ref with spaces in sheet names', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: "SUM('Sheet 1':'Sheet 3'!A1:A10)" }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(),
-    )
-    const ref = references.find(r => r.is3DRef)
-    expect(ref).toBeDefined()
-    expect(ref?.targetSheet).toBe('Sheet 1')
-    expect(ref?.sheetRangeEnd).toBe('Sheet 3')
+    const { references } = refsFor("SUM('Sheet 1':'Sheet 3'!A1:A10)", 'Summary')
+    expect(references.map((r) => r.targetSheet)).toContain('Sheet 1')
+    expectOneRefPerTarget(references)
   })
 
   it('PARSE-19d: 3D ref counted as cross-sheet ref in workload', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SUM(Sheet1:Sheet3!A1)' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { workload } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(),
-    )
+    const { workload } = refsFor('SUM(Sheet1:Sheet3!A1)', 'Summary')
     expect(workload.crossSheetRefs).toBeGreaterThanOrEqual(1)
     expect(workload.totalFormulas).toBe(1)
   })
 
   it('PARSE-19e: 3D ref where both sheets equal source sheet is within-sheet', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SUM(Sheet1:Sheet1!A1)' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references, workload } = extractReferences(
-      sheet, 'Sheet1', 'test.xlsx', new Map(), new Map(),
-    )
-    // Self-ref via 3D (same start and end sheet) should be within-sheet
-    const ref3d = references.find(r => r.is3DRef)
-    expect(ref3d).toBeUndefined()
+    const { references, workload } = refsFor('SUM(Sheet1:Sheet1!A1)', 'Sheet1')
+    expect(references).toHaveLength(0)
     expect(workload.withinSheetRefs).toBeGreaterThanOrEqual(1)
+  })
+
+  it('PARSE-19f: a 3D ref and a plain ref to the same sheet make one reference', () => {
+    const { references, workload } = refsFor('SUM(Jan:Mar!B5)+Jan!C1', 'Summary')
+    expectOneRefPerTarget(references)
+    expect(references.find((r) => r.targetSheet === 'Jan')?.cells.sort()).toEqual(['B5', 'C1'])
+    expect(workload.crossSheetRefs).toBe(references.length)
   })
 })
 
 // ── PARSE-20: Spill References (A1#) ────────────────────────────────────────
 
 describe('extractReferences — spill references (PARSE-20)', () => {
-  it('PARSE-20a: detects cross-sheet spill reference Sheet2!A1#', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'FILTER(Sheet2!A1#,Sheet2!B1#>0)' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Sheet1', 'test.xlsx', new Map(), new Map(),
-    )
-    const spillRef = references.find(r => r.isSpill)
-    expect(spillRef).toBeDefined()
-    expect(spillRef?.targetSheet).toBe('Sheet2')
-    expect(spillRef?.cells.some(c => c.includes('#'))).toBe(true)
+  it('PARSE-20a: Sheet2!A1# makes exactly one reference to Sheet2', () => {
+    const { references, workload } = refsFor('FILTER(Sheet2!A1#,Sheet2!B1#>0)', 'Sheet1')
+    expect(references).toHaveLength(1)
+    expect(references[0].targetSheet).toBe('Sheet2')
+    expect(references[0].cells).toEqual(['A1', 'B1'])
+    expect(workload.crossSheetRefs).toBe(1)
   })
 
   it('PARSE-20b: spill ref on same-sheet reference is within-sheet', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['B1'] = { t: 'n', v: 0, f: 'SORT(Sheet1!A1#)' }
-    sheet['!ref'] = 'B1:B1'
-
-    const { references, workload } = extractReferences(
-      sheet, 'Sheet1', 'test.xlsx', new Map(), new Map(),
-    )
-    // Same-sheet spill ref should not be emitted as cross-sheet
-    const spillRef = references.find(r => r.isSpill && r.targetSheet === 'Sheet1')
-    expect(spillRef).toBeUndefined()
-    expect(workload.withinSheetRefs).toBeGreaterThanOrEqual(1)
+    const { references, workload } = refsFor('SORT(Sheet1!A1#)', 'Sheet1')
+    expect(references).toHaveLength(0)
+    expect(workload.withinSheetRefs).toBe(1)
   })
 
-  it('PARSE-20c: bare spill ref without sheet prefix is within-sheet', () => {
-    const sheet: XLSX.WorkSheet = {}
-    // A formula that uses A1# without a sheet prefix — pure local ref
-    sheet['B1'] = { t: 'n', v: 0, f: 'SORT(A1#)' }
-    sheet['!ref'] = 'B1:B1'
-
-    const { references, workload } = extractReferences(
-      sheet, 'Sheet1', 'test.xlsx', new Map(), new Map(),
-    )
-    expect(references.filter(r => r.isSpill)).toHaveLength(0)
-    expect(workload.withinSheetRefs).toBeGreaterThanOrEqual(1)
+  it('PARSE-20c: bare spill ref without sheet prefix makes no reference', () => {
+    const { references } = refsFor('SORT(A1#)', 'Sheet1')
+    expect(references).toHaveLength(0)
   })
 
-  it('PARSE-20d: quoted sheet spill ref \'Data Sheet\'!C5#', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: "SORT('Data Sheet'!C5#)" }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Sheet1', 'test.xlsx', new Map(), new Map(),
-    )
-    const spillRef = references.find(r => r.isSpill)
-    expect(spillRef).toBeDefined()
-    expect(spillRef?.targetSheet).toBe('Data Sheet')
-    expect(spillRef?.cells.some(c => c.includes('#'))).toBe(true)
+  it('PARSE-20d: quoted sheet spill ref \'Data Sheet\'!C5# makes one reference', () => {
+    const { references } = refsFor("SORT('Data Sheet'!C5#)", 'Sheet1')
+    expect(references).toHaveLength(1)
+    expect(references[0].targetSheet).toBe('Data Sheet')
+    expect(references[0].cells).toEqual(['C5'])
   })
 })
 
@@ -151,88 +106,28 @@ describe('extractReferences — enhanced structured table refs (PARSE-21)', () =
     }],
   ])
 
-  it('PARSE-21a: Table1[[#Headers],[Name]] parsed with headers kind', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SalesTable[[#Headers],[Name]]' }
-    sheet['!ref'] = 'A1:A1'
+  for (const formula of [
+    'SalesTable[[#Headers],[Name]]',
+    'SalesTable[[#All]]',
+    'SalesTable[[#This Row],[Amount]]',
+    'SalesTable[[#Totals]]',
+    'SalesTable[[#Data]]',
+    'SUM(SalesTable[Amount])',
+    'SUM(SalesTable.Result[Amount])',
+    'SalesTable[[#Headers],[Name]]&SalesTable[Amount]',
+  ]) {
+    it(`PARSE-21: ${formula} makes exactly one reference to the table`, () => {
+      const { references, workload } = refsFor(formula, 'Summary', tableMap)
+      expect(references).toHaveLength(1)
+      expect(references[0].tableName).toBe('SalesTable')
+      expect(references[0].targetSheet).toBe('Data')
+      expect(workload.crossSheetRefs).toBe(1)
+    })
+  }
 
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(), tableMap,
-    )
-    const ref = references.find(r => r.structuredRef?.kind === 'headers')
-    expect(ref).toBeDefined()
-    expect(ref?.tableName).toBe('SalesTable')
-    expect(ref?.structuredRef?.specifier).toBe('#Headers')
-    expect(ref?.structuredRef?.columnName).toBe('Name')
-    expect(ref?.targetSheet).toBe('Data')
-  })
-
-  it('PARSE-21b: Table1[[#All]] full table with specifier', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SalesTable[[#All]]' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(), tableMap,
-    )
-    const ref = references.find(r => r.structuredRef?.kind === 'all')
-    expect(ref).toBeDefined()
-    expect(ref?.tableName).toBe('SalesTable')
-    expect(ref?.structuredRef?.specifier).toBe('#All')
-    expect(ref?.structuredRef?.columnName).toBeUndefined()
-  })
-
-  it('PARSE-21c: Table1[[#This Row],[Amount]] relative row with column', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SalesTable[[#This Row],[Amount]]' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(), tableMap,
-    )
-    const ref = references.find(r => r.structuredRef?.kind === 'this-row')
-    expect(ref).toBeDefined()
-    expect(ref?.structuredRef?.specifier).toBe('#This Row')
-    expect(ref?.structuredRef?.columnName).toBe('Amount')
-  })
-
-  it('PARSE-21d: Table1[[#Totals]] parsed with totals kind', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SalesTable[[#Totals]]' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(), tableMap,
-    )
-    const ref = references.find(r => r.structuredRef?.kind === 'totals')
-    expect(ref).toBeDefined()
-    expect(ref?.structuredRef?.specifier).toBe('#Totals')
-  })
-
-  it('PARSE-21e: structured ref on same sheet is within-sheet', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SalesTable[[#Headers],[Name]]' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references, workload } = extractReferences(
-      sheet, 'Data', 'test.xlsx', new Map(), new Map(), tableMap,
-    )
-    // Table is on 'Data' sheet, source is 'Data' → within-sheet
-    const ref = references.find(r => r.structuredRef)
-    expect(ref).toBeUndefined()
-    expect(workload.withinSheetRefs).toBeGreaterThanOrEqual(1)
-  })
-
-  it('PARSE-21f: Table1[[#Data]] parsed with data kind', () => {
-    const sheet: XLSX.WorkSheet = {}
-    sheet['A1'] = { t: 'n', v: 0, f: 'SalesTable[[#Data]]' }
-    sheet['!ref'] = 'A1:A1'
-
-    const { references } = extractReferences(
-      sheet, 'Summary', 'test.xlsx', new Map(), new Map(), tableMap,
-    )
-    const ref = references.find(r => r.structuredRef?.kind === 'data')
-    expect(ref).toBeDefined()
-    expect(ref?.structuredRef?.specifier).toBe('#Data')
+  it('PARSE-21e: structured ref on same sheet is counted once as within-sheet', () => {
+    const { references, workload } = refsFor('SalesTable[[#Headers],[Name]]', 'Data', tableMap)
+    expect(references).toHaveLength(0)
+    expect(workload.withinSheetRefs).toBe(1)
   })
 })

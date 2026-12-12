@@ -1,6 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, ExcelTable, StructuredRef, StructuredRefKind } from '../types';
-import { sanitizeFilename } from './filenameSanitizer';
+import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, ExcelTable } from '../types';
 
 // ── Supported Excel file types ───────────────────────────────────────────────
 export const EXCEL_EXTENSIONS = ['.xlsx', '.xls', '.xlsm', '.xlsb'];
@@ -25,16 +24,6 @@ const MALFORMED_EXT_QUOTED_RE = new RegExp(
 //           [4] endSheet unquoted, [5] cell range
 const REF_3D_RE = new RegExp(
   `(?:'([^']*(?:''[^']*)*)':'([^']*(?:''[^']*)*)'|(${UNQUOTED_SHEET}):(${UNQUOTED_SHEET}))!(${CELL_RE})`,
-  'g',
-);
-
-// Enhanced structured table reference: Table1[[#Specifier],[Column]] or Table1[[#Specifier]]
-// Captures: [1] table name, [2] inner bracket content (e.g. "#Headers],[Col" or "#All")
-const STRUCTURED_REF_RE = /\b([A-Za-z_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F]*)\[\[([^\]]*(?:\],[^\]]*)*)\]\]/g;
-
-// Spill reference suffix: detects # after cell references (A1#, Sheet1!B2#)
-const SPILL_SUFFIX_RE = new RegExp(
-  `(?:(?:'(?:\\[([^\\]]+)\\])?([^']*(?:''[^']*)*)'|(?:\\[([^\\]]+)\\])?(${UNQUOTED_SHEET}))!)?(${CELL_RE})#`,
   'g',
 );
 
@@ -335,7 +324,8 @@ export function extractReferences(
       }
     }
 
-    // Third pass: detect Excel table structured references in this formula
+    // Third pass: Excel table references. Matching the table name covers every
+    // form (Table[Col], Table[[#Headers],[Col]], Query.Result[Col]) with one entry.
     if (tableRe) {
       tableRe.lastIndex = 0;
       let tMatch: RegExpExecArray | null;
@@ -371,190 +361,13 @@ export function extractReferences(
       }
     }
 
-    // Fifth pass: detect QueryName.Result[ColumnName] — Power Query result table refs.
-    // Treat the query name as a table name and look it up in tableMap.
-    if (tableMap.size > 0) {
-      const queryResultRe = /\b([A-Za-z_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F]*)\.Result\[([^\]]*)\]/g;
-      let qMatch: RegExpExecArray | null;
-      while ((qMatch = queryResultRe.exec(maskedFormula)) !== null) {
-        const queryName = qMatch[1];
-        const normName = queryName.toLowerCase();
-        const table = tableMap.get(normName);
-        if (!table) continue;
-        if (table.targetSheet.toLowerCase() === selfSheet) {
-          // For QueryName.Result[...] on the same sheet, the base query/table
-          // name will already have been counted in the earlier table pass.
-          // Avoid double-counting within-sheet references here.
-          continue;
-        }
-        const key = `TBL|${table.name}|${table.targetSheet}`;
-        if (!byTarget.has(key)) {
-          byTarget.set(key, {
-            targetWorkbook: null,
-            targetSheet: table.targetSheet,
-            cells: [table.cells],
-            formula: formulaText,
-            sourceCell: cellAddr,
-            tableName: table.name,
-          });
-        }
-      }
-    }
-
-    // Sixth pass: detect 3D references (Sheet1:Sheet3!A1)
-    {
-      REF_3D_RE.lastIndex = 0;
-      let m3d: RegExpExecArray | null;
-      while ((m3d = REF_3D_RE.exec(maskedFormula)) !== null) {
-        const [, startQuoted, endQuoted, startUnquoted, endUnquoted, cellRange] = m3d;
-        const startSheet = startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted;
-        const endSheet = endQuoted ? unescapeQuotedSheetName(endQuoted) : endUnquoted;
-        if (!startSheet || !endSheet) continue;
-
-        const tgtSheet = startSheet.toLowerCase();
-        // Skip self-sheet 3D refs where both ends are the same sheet as source
-        if (tgtSheet === selfSheet && endSheet.toLowerCase() === selfSheet) {
-          workload.withinSheetRefs++;
-          continue;
-        }
-
-        const key = `3D|${startSheet}|${endSheet}`;
-        if (!byTarget.has(key)) {
-          byTarget.set(key, {
-            targetWorkbook: null,
-            targetSheet: startSheet,
-            cells: [cellRange],
-            formula: formulaText,
-            sourceCell: cellAddr,
-            is3DRef: true,
-            sheetRangeEnd: endSheet,
-          });
-        } else {
-          byTarget.get(key)!.cells.push(cellRange);
-        }
-      }
-    }
-
-    // Seventh pass: detect spill references (A1#, Sheet1!B2#)
-    {
-      SPILL_SUFFIX_RE.lastIndex = 0;
-      let sMatch: RegExpExecArray | null;
-      while ((sMatch = SPILL_SUFFIX_RE.exec(maskedFormula)) !== null) {
-        const [, wbQuotedS, sheetQuotedS, wbUnquotedS, sheetUnquotedS, cellRangeS] = sMatch;
-        let targetWorkbookS = wbQuotedS ?? wbUnquotedS ?? null;
-        const targetSheetS = sheetQuotedS ? unescapeQuotedSheetName(sheetQuotedS) : sheetUnquotedS ?? null;
-
-        // Resolve numeric external link indices
-        if (targetWorkbookS && linkMap.has(targetWorkbookS)) {
-          targetWorkbookS = linkMap.get(targetWorkbookS)!;
-        }
-
-        if (targetSheetS) {
-          const tgtSheet = targetSheetS.toLowerCase();
-          // Skip self-sheet spill refs
-          if (!targetWorkbookS && tgtSheet === selfSheet) {
-            workload.withinSheetRefs++;
-            continue;
-          }
-          if (targetWorkbookS) {
-            const tgtWb = targetWorkbookS.toLowerCase().replace(EXCEL_EXT_RE, '');
-            if (tgtWb === selfWb && tgtSheet === selfSheet) {
-              workload.withinSheetRefs++;
-              continue;
-            }
-          }
-
-          const key = `SPILL|${targetWorkbookS ?? ''}|${targetSheetS}`;
-          if (!byTarget.has(key)) {
-            byTarget.set(key, {
-              targetWorkbook: targetWorkbookS,
-              targetSheet: targetSheetS,
-              cells: [`${cellRangeS}#`],
-              formula: formulaText,
-              sourceCell: cellAddr,
-              isSpill: true,
-            });
-          } else {
-            byTarget.get(key)!.cells.push(`${cellRangeS}#`);
-          }
-        } else {
-          // No sheet prefix — local spill ref (within-sheet). Mark existing refs if found,
-          // otherwise just note it as within-sheet.
-          // Check if this cell ref was already captured by the first pass with a sheet prefix
-          let found = false;
-          for (const ref of byTarget.values()) {
-            if (ref.cells.includes(cellRangeS)) {
-              ref.isSpill = true;
-              // Replace the cell entry with the spill variant
-              const idx = ref.cells.indexOf(cellRangeS);
-              if (idx !== -1) ref.cells[idx] = `${cellRangeS}#`;
-              found = true;
-              break;
-            }
-          }
-          if (!found) {
-            // Bare spill ref without sheet prefix — within-sheet
-            workload.withinSheetRefs++;
-          }
-        }
-      }
-    }
-
-    // Eighth pass: detect enhanced structured table references (Table1[[#Headers],[Col]])
-    if (tableMap.size > 0) {
-      STRUCTURED_REF_RE.lastIndex = 0;
-      let srMatch: RegExpExecArray | null;
-      while ((srMatch = STRUCTURED_REF_RE.exec(maskedFormula)) !== null) {
-        const [rawRef, tableName, innerContent] = srMatch;
-        const table = tableMap.get(tableName.toLowerCase());
-        if (!table) continue;
-
-        // Parse the inner content: could be "#Headers],[Col" or "#All" etc.
-        // Strip inner brackets from each part: "[#Headers]" → "#Headers", "[Name]" → "Name"
-        const parts = innerContent.split(',').map(p => p.trim().replace(/^\[|\]$/g, ''));
-        let specifier: string | undefined;
-        let columnName: string | undefined;
-        let kind: StructuredRefKind = 'table-column';
-
-        for (const part of parts) {
-          if (part.startsWith('#')) {
-            specifier = part;
-            const specLower = part.toLowerCase();
-            if (specLower === '#headers') kind = 'headers';
-            else if (specLower === '#all') kind = 'all';
-            else if (specLower === '#totals') kind = 'totals';
-            else if (specLower === '#this row') kind = 'this-row';
-            else if (specLower === '#data') kind = 'data';
-          } else if (part.length > 0) {
-            columnName = part;
-          }
-        }
-
-        const structuredRef: StructuredRef = {
-          kind,
-          tableName: table.name,
-          ...(columnName ? { columnName } : {}),
-          ...(specifier ? { specifier } : {}),
-          rawRef,
-        };
-
-        if (table.targetSheet.toLowerCase() === selfSheet) {
-          workload.withinSheetRefs++;
-          continue;
-        }
-        const key = `SREF|${table.name}|${table.targetSheet}|${kind}`;
-        if (!byTarget.has(key)) {
-          byTarget.set(key, {
-            targetWorkbook: null,
-            targetSheet: table.targetSheet,
-            cells: [table.cells],
-            formula: formulaText,
-            sourceCell: cellAddr,
-            tableName: table.name,
-            structuredRef,
-          });
-        }
-      }
+    // 3D references (Jan:Mar!A1) record their start sheet through the same
+    // target-keyed path as plain refs; the first pass already records the end
+    // sheet. Sheets in between are not expanded yet.
+    REF_3D_RE.lastIndex = 0;
+    while ((match = REF_3D_RE.exec(maskedFormula)) !== null) {
+      const [, startQuoted, , startUnquoted, , cellRange] = match;
+      addFormulaReference(null, startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted, cellRange);
     }
 
     for (const ref of byTarget.values()) {
@@ -572,25 +385,9 @@ export function extractReferences(
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
-export function parseWorkbook(file: File, fileId: string): Promise<WorkbookFile> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = e.target?.result as ArrayBuffer;
-        resolve(parseWorkbookFromBuffer(data, file.name, fileId));
-      } catch (err) {
-        reject(err);
-      }
-    };
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
-    reader.readAsArrayBuffer(file);
-  });
-}
-
 /**
- * Parse a workbook from a raw ArrayBuffer.
- * Used both by the File-based parseWorkbook and for restoring files from IndexedDB.
+ * Parse a workbook from a raw ArrayBuffer (a fresh upload or a copy restored
+ * from IndexedDB).
  */
 export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fileId: string): WorkbookFile {
   const wb = XLSX.read(data, { type: 'array', cellFormula: true, bookFiles: true });
@@ -611,7 +408,5 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
     const { references, workload } = extractReferences(wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap);
     return { workbookName: fileName, sheetName, references, workload };
   });
-  const originalName = fileName;
-  const storageName = sanitizeFilename(originalName);
-  return { id: fileId, name: originalName, storageName, originalName, sheets, namedRanges, tables };
+  return { id: fileId, name: fileName, originalName: fileName, sheets, namedRanges, tables };
 }

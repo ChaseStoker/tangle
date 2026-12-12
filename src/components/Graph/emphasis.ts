@@ -1,0 +1,27 @@
+import type { PathResult } from '../../lib/pathfinder';
+
+/** The nodes (and, for paths, the exact edges) to keep at full strength. */
+export interface Emphasis {
+  nodeIds: Set<string>;
+  edgeIds?: Set<string>;
+}
+
+/**
+ * The one highlight in effect, by priority: path, then search, then cycle,
+ * then focus. Null when none is active. Nodes and edges both read this, so
+ * they never disagree about what is dimmed.
+ */
+export function emphasisFor(
+  path: PathResult | null,
+  search: Set<string> | null,
+  cycle: Set<string> | null,
+  focus: Set<string> | null,
+): Emphasis | null {
+  if (path) return { nodeIds: path.pathNodeIds, edgeIds: path.pathEdgeIds };
+  const nodeIds = search ?? cycle ?? focus;
+  return nodeIds ? { nodeIds } : null;
+}
+
+export function isEdgeEmphasized(e: Emphasis, edge: { id: string; source: string; target: string }): boolean {
+  return e.edgeIds ? e.edgeIds.has(edge.id) : e.nodeIds.has(edge.source) && e.nodeIds.has(edge.target);
+}

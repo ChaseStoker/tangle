@@ -7,7 +7,7 @@ import {
 } from '@xyflow/react';
 import type { EdgeData, NodeData } from '../../lib/graph';
 import { C, alpha } from './constants';
-import { getNodeIntersection, getEdgePosition, edgeAccentColor } from './edge-helpers';
+import { EDGE_KINDS, getNodeIntersection, getEdgePosition, edgeAccentColor } from './edge-helpers';
 
 const FLOW_STYLE_ID = 'tangle-edge-flow';
 
@@ -205,11 +205,7 @@ function EdgeTooltip({
     ? firstFormula.slice(0, 57) + '...'
     : firstFormula;
 
-  const kindLabel =
-    edgeData.edgeKind === 'internal' ? 'Internal' :
-    edgeData.edgeKind === 'cross-file' ? 'Cross-File' :
-    edgeData.edgeKind === 'named-range' ? 'Named Range' :
-    edgeData.edgeKind === 'table' ? 'Table' : 'External';
+  const kindLabel = EDGE_KINDS[edgeData.edgeKind].label;
 
   return (
     <div

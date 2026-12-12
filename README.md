@@ -42,7 +42,7 @@
 - 📊 Visualize sheet-to-sheet and file-to-file references as an interactive graph
 - 🔍 Click any node or edge to see formula details
 - 📁 Drag-and-drop multiple `.xlsx` files
-- 🔀 Multiple layout modes (left-right, top-bottom, grouped by workbook)
+- 🔀 Sheet and file-level views, left-right or top-bottom, with several layout styles
 - 🎯 Focus mode — isolate a sheet and its neighbors
 - 🙈 Hide/show workbooks to reduce clutter
 - 🎨 Three themes (Refined / Dense / Cinematic) — cycle with `Ctrl+\`
@@ -81,11 +81,12 @@ Drop `.xlsx` files into Tangle and instantly see how sheets reference each other
 
 ### Layout modes
 
-Switch between three layouts using the toolbar at the top of the graph canvas:
+Switch between two views using the toolbar at the top of the graph canvas:
 
-- **Graph** — free-form dagre layout with all sheets as individual nodes. Good for exploring a single workbook or a small multi-file set.
-- **Grouped** — sheets are clustered by workbook with a bounding box drawn around each file. Useful when you have multiple workbooks and want to see intra-file structure alongside inter-file connections.
+- **Graph** — every sheet is its own node. Good for exploring a single workbook or a small multi-file set.
 - **Overview** — one node per uploaded file; only cross-file edges are shown. Use this when you have many sheets and want the high-level picture first.
+
+Either view can run left → right or top → bottom. **⟳ Reorganize** switches the layout style: Layered (the default), Classic, Fruchterman-Reingold (force-directed) or Radial.
 
 ### Edge colors
 

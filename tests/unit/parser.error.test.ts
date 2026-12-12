@@ -1,12 +1,12 @@
-// @vitest-environment jsdom
 // tests/unit/parser.error.test.ts
-// Environment: jsdom (per-file directive — required for FileReader in parseWorkbook() tests)
 // Covers: PARSE-09 (empty workbook), PARSE-10 (corrupt file rejection), PARSE-11 (circular refs)
 import * as XLSX from 'xlsx'
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { FIXTURES } from '../fixtures/index'
-import { parseWorkbook, extractReferences } from '../../src/lib/parser'
+import { parseWorkbookFromBuffer, extractReferences } from '../../src/lib/parser'
+
+const toArrayBuffer = (buf: Buffer) => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
 
 // ── PARSE-09: Empty workbook ─────────────────────────────────────────────────
 describe('extractReferences — empty workbook (PARSE-09)', () => {
@@ -34,28 +34,12 @@ describe('extractReferences — empty workbook (PARSE-09)', () => {
 })
 
 // ── PARSE-10: Corrupt file rejection ─────────────────────────────────────────
-describe('parseWorkbook — malformed file (PARSE-10)', () => {
-  it('rejects with an error (not a crash) when given a corrupt .xlsx file', async () => {
-    // malformed.xlsx: PK header + garbage bytes — XLSX.read() throws on parse
-    // parseWorkbook() wraps XLSX.read() in try/catch and calls reject(err)
-    // jsdom provides File and FileReader globals needed by parseWorkbook()
-    const buf = readFileSync(FIXTURES.malformed)
-    const file = new File([buf], 'malformed.xlsx')
+describe('parseWorkbookFromBuffer — malformed file (PARSE-10)', () => {
+  it('throws an Error (not a crash or a silent result) for a corrupt .xlsx file', () => {
+    // malformed.xlsx: PK header + garbage bytes — XLSX.read() throws on parse.
     // Do NOT assert on error message text — SheetJS error messages vary by version
-    await expect(parseWorkbook(file, 'test-id')).rejects.toThrow()
-  })
-
-  it('promise is rejected, not undefined and not hanging', async () => {
     const buf = readFileSync(FIXTURES.malformed)
-    const file = new File([buf], 'malformed.xlsx')
-    let caught: unknown = null
-    try {
-      await parseWorkbook(file, 'test-id')
-    } catch (err) {
-      caught = err
-    }
-    // The error must be an Error instance (not null, not undefined)
-    expect(caught).toBeInstanceOf(Error)
+    expect(() => parseWorkbookFromBuffer(toArrayBuffer(buf), 'malformed.xlsx', 'test-id')).toThrow(Error)
   })
 })
 
@@ -104,31 +88,28 @@ describe('extractReferences — circular references (PARSE-11)', () => {
   })
 })
 
-// ── PARSE-19: parseWorkbook success path ──────────────────────────────────────
+// ── PARSE-19: parseWorkbookFromBuffer success path ──────────────────────────────────────
 
-describe('parseWorkbook — success path (PARSE-19)', () => {
-  it('PARSE-19: resolves with a WorkbookFile containing the correct id and name', async () => {
+describe('parseWorkbookFromBuffer — success path (PARSE-19)', () => {
+  it('PARSE-19: resolves with a WorkbookFile containing the correct id and name', () => {
     const buf = readFileSync(FIXTURES.crossSheet)
-    const file = new File([buf], 'cross-sheet.xlsx')
-    const result = await parseWorkbook(file, 'test-id-123')
+    const result = parseWorkbookFromBuffer(toArrayBuffer(buf), 'cross-sheet.xlsx', 'test-id-123')
     expect(result.id).toBe('test-id-123')
     expect(result.name).toBe('cross-sheet.xlsx')
   })
 
-  it('PARSE-19: resolved WorkbookFile has sheets, namedRanges, and tables arrays', async () => {
+  it('PARSE-19: resolved WorkbookFile has sheets, namedRanges, and tables arrays', () => {
     const buf = readFileSync(FIXTURES.crossSheet)
-    const file = new File([buf], 'cross-sheet.xlsx')
-    const result = await parseWorkbook(file, 'test-id')
+    const result = parseWorkbookFromBuffer(toArrayBuffer(buf), 'cross-sheet.xlsx', 'test-id')
     expect(result.sheets.length).toBeGreaterThan(0)
     expect(Array.isArray(result.namedRanges)).toBe(true)
     expect(Array.isArray(result.tables)).toBe(true)
   })
 
-  it('PARSE-19: resolved sheets contain references detected from formulas', async () => {
+  it('PARSE-19: resolved sheets contain references detected from formulas', () => {
     // cross-sheet.xlsx has Sheet1.A1.f = 'Sheet2!A1' — should detect one cross-sheet ref
     const buf = readFileSync(FIXTURES.crossSheet)
-    const file = new File([buf], 'cross-sheet.xlsx')
-    const result = await parseWorkbook(file, 'test-id')
+    const result = parseWorkbookFromBuffer(toArrayBuffer(buf), 'cross-sheet.xlsx', 'test-id')
     const sheet1 = result.sheets.find(s => s.sheetName === 'Sheet1')
     expect(sheet1).toBeDefined()
     expect(sheet1!.references).toHaveLength(1)

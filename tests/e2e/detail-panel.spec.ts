@@ -58,13 +58,13 @@ test('E2E-31: multi-select panel close button dismisses reliably', async ({ page
   await waitForNodes(page)
 
   const nodes = page.getByTestId('sheet-node')
-  await nodes.first().click({ force: true })
+  await nodes.first().click()
   // Apply Shift atomically with the click — separate keyboard.down/up races
   // on Linux runners where the Shift release lands before the click registers.
-  await nodes.nth(1).click({ force: true, modifiers: ['Shift'] })
+  await nodes.nth(1).click({ modifiers: ['Shift'] })
 
   await expect(page.getByTestId('detail-panel-title')).toContainText('selected')
-  await page.getByTestId('detail-panel-close').click({ force: true })
+  await page.getByTestId('detail-panel-close').click()
   await expect(page.getByTestId('detail-panel')).toBeHidden()
 })
 
@@ -73,10 +73,10 @@ test('E2E-32: pane click clears multi-select panel', async ({ page }) => {
   await waitForNodes(page)
 
   const nodes = page.getByTestId('sheet-node')
-  await nodes.first().click({ force: true })
-  await nodes.nth(1).click({ force: true, modifiers: ['Shift'] })
+  await nodes.first().click()
+  await nodes.nth(1).click({ modifiers: ['Shift'] })
 
   await expect(page.getByTestId('detail-panel-title')).toContainText('selected')
-  await page.locator('.react-flow__pane').click({ position: { x: 50, y: 50 }, force: true })
+  await page.locator('.react-flow__pane').click({ position: { x: 50, y: 50 } })
   await expect(page.getByTestId('detail-panel')).toBeHidden()
 })

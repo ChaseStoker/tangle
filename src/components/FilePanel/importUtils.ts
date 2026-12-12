@@ -1,15 +1,26 @@
 import type { WorkbookFile } from '../../types'
-import { resolveCollision } from '../../lib/filenameSanitizer'
 
 function normalizeImportedName(name: string): string {
   return name.normalize('NFC').toLowerCase()
+}
+
+/** `File.xlsx`, or for a further copy `File (2).xlsx`, `File (3).xlsx`, … */
+function uniqueName(fileName: string, used: Set<string>): string {
+  const name = fileName.normalize('NFC')
+  if (!used.has(name)) return name
+  const dot = name.lastIndexOf('.')
+  const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+  for (let n = 2; ; n++) {
+    const candidate = `${base} (${n})${ext}`
+    if (!used.has(candidate)) return candidate
+  }
 }
 
 export function resolveImportedWorkbooks(
   existingWorkbooks: WorkbookFile[],
   parsedWorkbooks: WorkbookFile[],
 ): { workbooks: WorkbookFile[]; duplicateOriginalNames: string[] } {
-  const usedStorageNames = new Set(existingWorkbooks.map((wb) => wb.storageName))
+  const usedNames = new Set(existingWorkbooks.map((wb) => wb.name))
   const seenOriginalNames = new Set(existingWorkbooks.map((wb) => normalizeImportedName(wb.originalName)))
   const duplicateOriginalNames = new Set<string>()
 
@@ -19,11 +30,11 @@ export function resolveImportedWorkbooks(
       duplicateOriginalNames.add(wb.originalName)
     }
 
-    const unique = resolveCollision(wb.storageName, usedStorageNames, wb.originalName)
-    usedStorageNames.add(unique)
+    const name = uniqueName(wb.originalName, usedNames)
+    usedNames.add(name)
     seenOriginalNames.add(normalizedOriginalName)
 
-    return { ...wb, storageName: unique, name: unique }
+    return { ...wb, name }
   })
 
   return {
@@ -36,7 +47,7 @@ export function formatDuplicateImportNotice(duplicateOriginalNames: string[]): s
   if (duplicateOriginalNames.length === 0) return null
 
   if (duplicateOriginalNames.length === 1) {
-    return `Added another copy of ${duplicateOriginalNames[0]}. It stays loaded and was renamed internally so both copies can coexist.`
+    return `Added another copy of ${duplicateOriginalNames[0]}. Both stay loaded; the graph numbers the copy, e.g. (2).`
   }
 
   const quoted = duplicateOriginalNames.map((name) => `"${name}"`)
@@ -44,5 +55,5 @@ export function formatDuplicateImportNotice(duplicateOriginalNames: string[]): s
     ? quoted.join(' and ')
     : `${quoted.slice(0, -1).join(', ')}, and ${quoted.at(-1)}`
 
-  return `Added duplicate files ${list}. They stay loaded and were renamed internally so each copy can coexist.`
+  return `Added duplicate files ${list}. All stay loaded; the graph numbers each copy, e.g. (2).`
 }

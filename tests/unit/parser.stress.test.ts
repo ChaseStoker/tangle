@@ -145,7 +145,7 @@ describe('extractReferences — mixed ref types in single formula (STRESS-03)', 
       wb.Sheets['Sheet1'], 'Sheet1', 'mixed-refs.xlsx', new Map(), namedRangeMap,
     )
     const b1Refs = references.filter(r => r.sourceCell === 'B1')
-    const ref3d = b1Refs.find(r => r.is3DRef)
+    const ref3d = b1Refs.find(r => r.targetSheet === 'Sheet2' && !r.namedRangeName)
     const nrRef = b1Refs.find(r => r.namedRangeName === 'TaxRate')
     expect(ref3d).toBeDefined()
     expect(nrRef).toBeDefined()

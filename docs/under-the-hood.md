@@ -15,8 +15,8 @@ A guide for when the codebase feels foreign. It explains how the app is wired, w
 ### A few React ideas you’ll see everywhere
 
 - **State** = data that, when it changes, causes the UI to update. Example: `const [workbooks, setWorkbooks] = useState<WorkbookFile[]>([])` in `App.tsx`. Updating with `setWorkbooks(...)` triggers a re-render.
-- **Props** = arguments passed into a component. Example: `<FilePanel workbooks={workbooks} onWorkbooksChange={handleWorkbooksChange} />`. The parent owns the data and passes down what the child needs.
-- **Callback** = a function passed as a prop so the child can tell the parent “something happened.” Example: `onWorkbooksChange` — when the user adds/removes files, FilePanel calls `onWorkbooksChange(newList)` and App updates `workbooks`.
+- **Props** = arguments passed into a component. Example: `<FilePanel workbooks={workbooks} onAddWorkbooks={handleAddWorkbooks} />`. The parent owns the data and passes down what the child needs.
+- **Callback** = a function passed as a prop so the child can tell the parent “something happened.” Example: `onAddWorkbooks` / `onRemoveWorkbook` — FilePanel says *what* happened (these files were added, this one was removed) and App updates `workbooks` and the saved copies in IndexedDB.
 - **Effect** (`useEffect`) = “after render, do something (often when a dependency changes).” Example: in GraphView, when `workbooks` or `hiddenFiles` changes, an effect calls `buildGraph(...)` and updates nodes/edges.
 
 If you’re new to React, the main mental model: **state lives in one place (often the parent); children receive it via props and report back via callbacks.**
@@ -66,14 +66,14 @@ Trace this path in the code so you see how one click flows through the app.
 4. **Resolving names (collisions / duplicates)**  
    - **File:** `src/components/FilePanel/importUtils.ts`  
    - **Function:** `resolveImportedWorkbooks(existingWorkbooks, parsed)`.  
-   - Takes the list you already have and the newly parsed list, and resolves **storage names** so every workbook has a unique internal name (collision handling uses `src/lib/filenameSanitizer.ts`).  
+   - Takes the list you already have and the newly parsed list, and gives every workbook a unique `name`: the filename, or `File (2).xlsx` for a further copy.  
    - Returns `{ workbooks: resolved, duplicateOriginalNames }`. The “added another copy of X” message comes from `formatDuplicateImportNotice(duplicateOriginalNames)`.
 
 5. **Updating the app state**  
    - **File:** `FilePanel.tsx` again.  
-   - It calls `onWorkbooksChange([...workbooks, ...resolved])`.  
+   - It calls `onAddWorkbooks(added)` with each parsed workbook and its raw bytes.  
    - **File:** `src/App.tsx`  
-   - `onWorkbooksChange` is `handleWorkbooksChange`, which does `setWorkbooks(next)`. So **App’s `workbooks` state** is now the old list plus the new ones.
+   - `handleAddWorkbooks` resolves names against the *current* list (`setWorkbooks((prev) => …)`, so two uploads in a row can't overwrite each other), then saves the bytes to IndexedDB. So **App’s `workbooks` state** is now the old list plus the new ones.
 
 6. **React re-renders**  
    - `App` re-renders with the new `workbooks`.  
@@ -92,7 +92,7 @@ Trace this path in the code so you see how one click flows through the app.
 
 So for **“upload a file”** the chain is:
 
-**FilePanel (handleFiles)** → **parser.parseWorkbook** → **importUtils.resolveImportedWorkbooks** → **App.setWorkbooks** → **GraphView useEffect** → **graph.buildGraph** → **setNodes / setEdges**.
+**FilePanel (handleFiles)** → **parser.parseWorkbookFromBuffer** → **App.handleAddWorkbooks** (→ **importUtils.resolveImportedWorkbooks**, **storage.saveFile**) → **GraphView useEffect** → **graph.buildGraph** → **setNodes / setEdges**.
 
 If “upload” is broken, the bug is somewhere on that path (often parsing or name resolution). If the graph is wrong, it’s usually in `buildGraph` or the effect that calls it.
 
@@ -106,7 +106,7 @@ Use this to know where to open the code and add logs or breakpoints.
 |--------|----------------------|
 | **Upload does nothing / wrong files** | `FilePanel.tsx`: `handleFiles`, filter by `EXCEL_EXTENSIONS`. Check `inputRef` and the file input `accept`. |
 | **“Failed to parse” or wrong sheets/refs** | `src/lib/parser.ts`: `parseWorkbook`, formula regexes, and how `SheetReference` / `ParsedSheet` are built. |
-| **Duplicate file names / weird names** | `src/lib/filenameSanitizer.ts` (sanitize/collision) and `src/components/FilePanel/importUtils.ts` (`resolveImportedWorkbooks`). |
+| **Duplicate file names** | `src/components/FilePanel/importUtils.ts` (`resolveImportedWorkbooks`). |
 | **Graph empty or missing nodes** | `src/lib/graph.ts`: `buildGraph` (who gets a node, who’s filtered by `hiddenFiles`). Also check that `workbooks` in App actually has the file (e.g. log in App or in the effect in GraphView). |
 | **Graph layout looks wrong** | `src/lib/graph.ts`: `applyLayoutAlgorithm`, and the Dagre options (direction, rank, etc.). Layout mode and direction come from GraphView state (toolbar). |
 | **Wrong or missing edges** | Parsing: `parser.ts` (are references extracted?). Graph: `graph.ts` (how edges are built from `references`). |
@@ -163,7 +163,7 @@ Use this to know where to open the code and add logs or breakpoints.
 - **Data shape:** `src/types.ts`.  
 - **Excel → our data:** `src/lib/parser.ts`.  
 - **Our data → graph:** `src/lib/graph.ts`.  
-- **Names / collisions:** `src/lib/filenameSanitizer.ts`; **structured refs / cycles:** `src/lib/resolver.ts`.  
+- **Names / duplicates:** `src/components/FilePanel/importUtils.ts`; **paths / cycles:** `src/lib/pathfinder.ts`.  
 - **Build/tooling:** `vite.config.ts`, `package.json`; **desktop:** `src-tauri/`.
 
 When something feels foreign, pick one of the “follow one action” steps or one row in the debugging map and open that file; then add a log or breakpoint and run the app. That will make the code much more concrete.

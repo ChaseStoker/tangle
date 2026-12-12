@@ -11,7 +11,6 @@ function makeWorkbook(name: string, originalName = name): WorkbookFile {
     id: `${name}-id`,
     name,
     originalName,
-    storageName: name,
     namedRanges: [],
     tables: [],
     sheets: [{
@@ -24,17 +23,28 @@ function makeWorkbook(name: string, originalName = name): WorkbookFile {
 }
 
 describe('file import helpers', () => {
-  it('keeps duplicate uploads and renames the new copy internally', () => {
+  it('keeps duplicate uploads and numbers each further copy', () => {
     const existing = [makeWorkbook('actuals-2026.xlsx')]
-    const parsed = [makeWorkbook('actuals-2026.xlsx')]
+    const parsed = [makeWorkbook('actuals-2026.xlsx'), makeWorkbook('actuals-2026.xlsx')]
 
     const result = resolveImportedWorkbooks(existing, parsed)
 
-    expect(result.workbooks).toHaveLength(1)
-    expect(result.workbooks[0].originalName).toBe('actuals-2026.xlsx')
-    expect(result.workbooks[0].name).not.toBe('actuals-2026.xlsx')
-    expect(result.workbooks[0].storageName).toBe(result.workbooks[0].name)
+    expect(result.workbooks.map((wb) => wb.name)).toEqual(['actuals-2026 (2).xlsx', 'actuals-2026 (3).xlsx'])
+    expect(result.workbooks.every((wb) => wb.originalName === 'actuals-2026.xlsx')).toBe(true)
     expect(result.duplicateOriginalNames).toEqual(['actuals-2026.xlsx'])
+  })
+
+  it('numbers a copy without an extension and skips names already taken', () => {
+    const existing = [makeWorkbook('report'), makeWorkbook('report (2)')]
+    const result = resolveImportedWorkbooks(existing, [makeWorkbook('report')])
+    expect(result.workbooks[0].name).toBe('report (3)')
+  })
+
+  it('uses the NFC form of the filename as the name', () => {
+    const decomposed = 'Cafe\u0301.xlsx' // é as e + combining accent, as macOS may supply it
+    const result = resolveImportedWorkbooks([], [makeWorkbook(decomposed)])
+    expect(result.workbooks[0].name).toBe('Caf\u00e9.xlsx')
+    expect(result.workbooks[0].originalName).toBe(decomposed)
   })
 
   it('treats selecting the same filename again as a duplicate even with case changes', () => {

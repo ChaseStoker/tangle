@@ -7,19 +7,26 @@ export function edgeStrokeWidth(refCount: number): number {
   return Math.min(1.2 + Math.log2(refCount + 1) * 0.8, 4.5);
 }
 
-// Per-edge-kind highlight color, themed via CSS variables defined in
-// :root[data-theme="..."]. Exhaustive Record so adding an EdgeKind fails to
-// compile until a token is wired up here.
-const EDGE_ACCENT: Record<EdgeKind, string> = {
-  internal:      'var(--tg-edge-cross-sheet)',
-  'cross-file':  'var(--tg-edge-cross-file)',
-  'named-range': 'var(--tg-edge-named)',
-  table:         'var(--tg-edge-table)',
-  external:      'var(--tg-edge-external)',
+// One row per edge kind, in display order. Colors are themed via CSS variables
+// defined in :root[data-theme="..."]. Exhaustive Record so adding an EdgeKind
+// fails to compile until it has a label and a color here.
+export const EDGE_KINDS: Record<EdgeKind, { label: string; color: string }> = {
+  internal:      { label: 'Cross-sheet', color: 'var(--tg-edge-cross-sheet)' },
+  'cross-file':  { label: 'Cross-file',  color: 'var(--tg-edge-cross-file)' },
+  external:      { label: 'External',    color: 'var(--tg-edge-external)' },
+  'named-range': { label: 'Named range', color: 'var(--tg-edge-named)' },
+  table:         { label: 'Table',       color: 'var(--tg-edge-table)' },
 };
 
+export const EDGE_KIND_ORDER = Object.keys(EDGE_KINDS) as EdgeKind[];
+
+/** A record with the same value for every edge kind. */
+export function kindRecord<T>(value: T): Record<EdgeKind, T> {
+  return Object.fromEntries(EDGE_KIND_ORDER.map((k) => [k, value])) as Record<EdgeKind, T>;
+}
+
 export function edgeAccentColor(kind: EdgeKind): string {
-  return EDGE_ACCENT[kind];
+  return EDGE_KINDS[kind].color;
 }
 
 // Resting color: subtle tint of the kind's accent, scaled by ref count.

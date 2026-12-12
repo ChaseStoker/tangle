@@ -1,3 +1,5 @@
+import type { NodeData } from '../../lib/graph';
+
 // Design tokens — CSS custom properties defined in src/index.css and swapped
 // per theme via `:root[data-theme="..."]`. Values are var() strings (not hex)
 // so consumers re-theme automatically when the data-theme attribute flips, with
@@ -48,6 +50,27 @@ export const C = {
   edgeNamed: 'var(--tg-edge-named)',
   edgeTable: 'var(--tg-edge-table)',
 } as const;
+
+export type NodeKind = 'sheet' | 'table' | 'named-range' | 'file';
+
+/** What a node is drawn as. The canvas, detail panel and minimap all use this. */
+export function nodeKind(data: NodeData): NodeKind {
+  if (data.isTable) return 'table';
+  if (data.isNamedRange) return 'named-range';
+  if (data.isFileNode) return 'file';
+  return 'sheet';
+}
+
+const NODE_ACCENTS: Record<NodeKind, { color: string; dim: string; glow: string; glowFaint: string }> = {
+  sheet:         { color: C.accent,  dim: C.accentDim,  glow: C.accentGlow,  glowFaint: C.accentGlowFaint  },
+  table:         { color: C.violet,  dim: C.violetDim,  glow: C.violetGlow,  glowFaint: C.violetGlowFaint  },
+  'named-range': { color: C.emerald, dim: C.emeraldDim, glow: C.emeraldGlow, glowFaint: C.emeraldGlowFaint },
+  file:          { color: C.amber,   dim: C.amberDim,   glow: C.amberGlow,   glowFaint: C.amberGlowFaint   },
+};
+
+export function nodeAccent(data: NodeData) {
+  return NODE_ACCENTS[nodeKind(data)];
+}
 
 /**
  * Mix `color` with transparent at `pct`%. Uses `color-mix` because rgb()/hsla

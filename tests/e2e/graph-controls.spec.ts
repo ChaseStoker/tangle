@@ -141,3 +141,73 @@ test('E2E-36: URL state is preserved after page reload', async ({ page }) => {
   const urlWithState = page.url()
   expect(urlWithState).toContain('view=overview')
 })
+
+// E2E-37: Selecting a node must not refit the canvas. Regression: auto-fit
+// reran on every node change, so after zooming in, a click snapped the view
+// back to fit-all (and moved nodes under the pointer mid multi-select).
+test('E2E-37: selecting a node keeps the user\'s zoom', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+
+  const viewport = page.locator('.react-flow__viewport')
+  const transform = () => viewport.evaluate((el) => getComputedStyle(el).transform)
+  const settle = async () => {
+    let last = ''
+    await expect.poll(async () => {
+      const before = await transform()
+      await page.waitForTimeout(150)
+      last = await transform()
+      return before === last
+    }).toBe(true)
+    return last
+  }
+
+  const fitted = await settle()
+  const pane = await page.locator('.react-flow__pane').boundingBox()
+  await page.mouse.move(pane!.x + pane!.width / 2, pane!.y + pane!.height / 2)
+  await page.mouse.wheel(0, -400)
+  const zoomed = await settle()
+  expect(zoomed).not.toBe(fitted)
+
+  await page.getByTestId('sheet-node').first().click()
+  await expect(page.getByTestId('detail-panel')).toBeVisible()
+  await page.waitForTimeout(500) // longer than the 300 ms fit animation
+  expect(await transform()).toBe(zoomed)
+})
+
+// E2E-38: The graph is read-only; dragging between handles must not invent an edge.
+test('E2E-38: dragging from a node handle does not create an edge', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+
+  const edges = page.locator('.react-flow__edge')
+  await expect(edges.first()).toBeAttached()
+  const before = await edges.count()
+
+  const source = page.locator('.react-flow__node').nth(0).locator('.react-flow__handle').last()
+  const target = page.locator('.react-flow__node').nth(1).locator('.react-flow__handle').first()
+  await source.dragTo(target, { force: true })
+
+  await page.waitForTimeout(300)
+  expect(await edges.count()).toBe(before)
+})
+
+// E2E-39: Picking a layout moves nodes; it must not rebuild the graph and drop
+// the selection. Regression: changing the algorithm re-ran the graph build,
+// which snapped nodes into place and cleared the selected node.
+test('E2E-39: changing layout keeps the selected node', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+
+  const node = page.locator('.react-flow__node').first()
+  await node.click()
+  await expect(page.getByTestId('detail-panel')).toBeVisible()
+
+  await page.getByTestId('reorganize').click()
+  await page.getByTestId('layout-randomize').click()
+  await page.getByTestId('reorganize').click()
+  await expect(page.getByTestId('layout-randomize')).toHaveAttribute('aria-pressed', 'true')
+
+  await expect(node).toHaveClass(/selected/)
+  await expect(page.getByTestId('detail-panel')).toBeVisible()
+})
