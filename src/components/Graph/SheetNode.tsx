@@ -2,30 +2,7 @@ import { memo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { NodeData } from '../../lib/graph';
 import { stripExcelExt } from '../../lib/graph';
-import { C, alpha } from './constants';
-
-type NodeKind = 'sheet' | 'table' | 'named-range' | 'file';
-
-interface AccentTokens {
-  color: string;
-  dim: string;
-  glow: string;
-  glowFaint: string;
-}
-
-const ACCENT_TOKENS: Record<NodeKind, AccentTokens> = {
-  sheet:         { color: C.accent,  dim: C.accentDim,  glow: C.accentGlow,  glowFaint: C.accentGlowFaint  },
-  table:         { color: C.violet,  dim: C.violetDim,  glow: C.violetGlow,  glowFaint: C.violetGlowFaint  },
-  'named-range': { color: C.emerald, dim: C.emeraldDim, glow: C.emeraldGlow, glowFaint: C.emeraldGlowFaint },
-  file:          { color: C.amber,   dim: C.amberDim,   glow: C.amberGlow,   glowFaint: C.amberGlowFaint   },
-};
-
-function nodeKind(data: NodeData): NodeKind {
-  if (data.isTable) return 'table';
-  if (data.isNamedRange) return 'named-range';
-  if (data.isFileNode) return 'file';
-  return 'sheet';
-}
+import { C, alpha, nodeAccent, nodeKind, type NodeKind } from './constants';
 
 const TABLE_ICON = (
   <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h18M3 18h18M9 3v18M15 3v18" />
@@ -87,7 +64,7 @@ function CountBadge({ outgoing, incoming, accent, accentDim }: {
 function SheetNodeImpl({ data, selected }: NodeProps<Node<NodeData>>) {
   const [hovered, setHovered] = useState(false);
   const kind = nodeKind(data);
-  const accent = ACCENT_TOKENS[kind];
+  const accent = nodeAccent(data);
   const dashed = kind === 'file';
 
   const handleStyle: CSSProperties = {

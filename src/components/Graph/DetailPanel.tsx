@@ -2,16 +2,8 @@ import { useMemo } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeReference } from '../../types';
 import type { NodeData, EdgeData, EdgeKind } from '../../lib/graph';
-import { C, alpha } from './constants';
-import { edgeAccentColor } from './edge-helpers';
-
-const EDGE_BREAKDOWN_META: { kind: EdgeKind; label: string }[] = [
-  { kind: 'internal',    label: 'Internal' },
-  { kind: 'cross-file',  label: 'Cross-file' },
-  { kind: 'external',    label: 'External' },
-  { kind: 'named-range', label: 'Named Range' },
-  { kind: 'table',       label: 'Table' },
-];
+import { C, alpha, nodeAccent, nodeKind } from './constants';
+import { EDGE_KINDS, EDGE_KIND_ORDER, kindRecord } from './edge-helpers';
 
 interface DetailPanelProps {
   selectedNodes: Node<NodeData>[];
@@ -45,7 +37,7 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
   // Compute edge kind breakdown for single-node selection (must be before early return)
   const edgeBreakdown = useMemo(() => {
     if (!node) return null;
-    const counts: Record<EdgeKind, number> = { internal: 0, 'cross-file': 0, external: 0, 'named-range': 0, table: 0 };
+    const counts: Record<EdgeKind, number> = kindRecord(0);
     for (const edge of allEdges) {
       if (edge.source === node.id || edge.target === node.id) {
         const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
@@ -177,8 +169,8 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
               >
                 <div style={{
                   width: 6, height: 6, borderRadius: 99, flexShrink: 0,
-                  background: n.data.isTable ? C.violet : n.data.isNamedRange ? C.emerald : n.data.isExternal ? C.amber : C.accent,
-                  boxShadow: `0 0 6px ${n.data.isTable ? C.violetGlow : n.data.isNamedRange ? C.emeraldGlow : n.data.isExternal ? C.amberGlow : C.accentGlow}`,
+                  background: nodeAccent(n.data).color,
+                  boxShadow: `0 0 6px ${nodeAccent(n.data).glow}`,
                 }} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600, color: onNavigateToNode ? C.accent : C.textPrimary, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -220,10 +212,10 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
             {/* Name card */}
             <div style={{
               background: C.surface,
-              border: `1px solid ${node.data.isTable ? `${alpha(C.violet, 27)}` : node.data.isNamedRange ? `${alpha(C.emerald, 27)}` : node.data.isExternal ? `${alpha(C.amber, 27)}` : `${alpha(C.accent, 20)}`}`,
-              borderLeft: `3px solid ${node.data.isTable ? C.violet : node.data.isNamedRange ? C.emerald : node.data.isExternal ? C.amber : C.accent}`,
+              border: `1px solid ${alpha(nodeAccent(node.data).color, nodeKind(node.data) === 'sheet' ? 20 : 27)}`,
+              borderLeft: `3px solid ${nodeAccent(node.data).color}`,
               borderRadius: 10, padding: '10px 12px',
-              boxShadow: `0 0 16px ${node.data.isTable ? C.violetGlowFaint : node.data.isNamedRange ? C.emeraldGlowFaint : node.data.isExternal ? C.amberGlowFaint : C.accentGlowFaint}`,
+              boxShadow: `0 0 16px ${nodeAccent(node.data).glowFaint}`,
             }}>
               <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: C.textMuted, marginBottom: 3 }}>
                 {node.data.workbookName}
@@ -433,14 +425,14 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
             )}
 
             {/* Edge kind breakdown */}
-            {edgeBreakdown && (edgeBreakdown.internal > 0 || edgeBreakdown['cross-file'] > 0 || edgeBreakdown.external > 0 || edgeBreakdown['named-range'] > 0 || edgeBreakdown.table > 0) && (
+            {edgeBreakdown && EDGE_KIND_ORDER.some((kind) => edgeBreakdown[kind] > 0) && (
               <>
                 <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
                   Edges by kind
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {EDGE_BREAKDOWN_META.filter(({ kind }) => edgeBreakdown[kind] > 0).map(({ kind, label }) => {
-                    const color = edgeAccentColor(kind);
+                  {EDGE_KIND_ORDER.filter((kind) => edgeBreakdown[kind] > 0).map((kind) => {
+                    const { label, color } = EDGE_KINDS[kind];
                     return (
                       <div key={kind} style={{
                         display: 'flex', alignItems: 'center', gap: 5,

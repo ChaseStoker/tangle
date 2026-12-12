@@ -1,5 +1,5 @@
 import { C, alpha } from './constants';
-import { edgeAccentColor } from './edge-helpers';
+import { EDGE_KINDS, EDGE_KIND_ORDER } from './edge-helpers';
 
 function LegendRow({ color, label, isEdge = false }: { color: string; label: string; isEdge?: boolean }) {
   return (
@@ -42,11 +42,11 @@ export function Legend({ showNamedRanges, showTables }: { showNamedRanges?: bool
 
       {/* Edges */}
       <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted, marginTop: 4, marginBottom: 1 }}>Edges</div>
-      <LegendRow color={edgeAccentColor('internal')} label="Same workbook" isEdge />
-      <LegendRow color={edgeAccentColor('cross-file')} label="Cross-file" isEdge />
-      <LegendRow color={edgeAccentColor('external')} label="External" isEdge />
-      {showNamedRanges && <LegendRow color={edgeAccentColor('named-range')} label="Named range" isEdge />}
-      {showTables && <LegendRow color={edgeAccentColor('table')} label="Table ref" isEdge />}
+      {EDGE_KIND_ORDER.map((kind) => {
+        if (kind === 'named-range' && !showNamedRanges) return null;
+        if (kind === 'table' && !showTables) return null;
+        return <LegendRow key={kind} color={EDGE_KINDS[kind].color} label={EDGE_KINDS[kind].label} isEdge />;
+      })}
 
       {/* Hint */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingTop: 6, marginTop: 2, borderTop: `1px solid ${C.border}` }}>

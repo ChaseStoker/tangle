@@ -3,15 +3,7 @@ import type { Node, Edge } from '@xyflow/react';
 import type { NodeData, EdgeData, EdgeKind } from '../../lib/graph';
 import type { WorkbookFile } from '../../types';
 import { C } from './constants';
-import { edgeAccentColor } from './edge-helpers';
-
-const EDGE_KIND_META: { kind: EdgeKind; label: string; color: string }[] = [
-  { kind: 'internal',    label: 'Internal',    color: edgeAccentColor('internal') },
-  { kind: 'cross-file',  label: 'Cross-file',  color: edgeAccentColor('cross-file') },
-  { kind: 'external',    label: 'External',    color: edgeAccentColor('external') },
-  { kind: 'named-range', label: 'Named Range', color: edgeAccentColor('named-range') },
-  { kind: 'table',       label: 'Table',       color: edgeAccentColor('table') },
-];
+import { EDGE_KINDS, EDGE_KIND_ORDER, kindRecord } from './edge-helpers';
 
 interface StatsPanelProps {
   workbooks: WorkbookFile[];
@@ -30,9 +22,7 @@ export function StatsPanel({ workbooks, nodes, edges, onClose }: StatsPanelProps
     );
 
     // Edge breakdown by kind
-    const edgeCounts: Record<EdgeKind, number> = {
-      internal: 0, 'cross-file': 0, external: 0, 'named-range': 0, table: 0,
-    };
+    const edgeCounts: Record<EdgeKind, number> = kindRecord(0);
     for (const edge of edges) {
       const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
       edgeCounts[kind]++;
@@ -152,7 +142,8 @@ export function StatsPanel({ workbooks, nodes, edges, onClose }: StatsPanelProps
             Edges ({totalEdges})
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {EDGE_KIND_META.map(({ kind, label, color }) => {
+            {EDGE_KIND_ORDER.map((kind) => {
+              const { label, color } = EDGE_KINDS[kind];
               const count = stats.edgeCounts[kind];
               if (count === 0) return null;
               const pct = totalEdges > 0 ? (count / totalEdges) * 100 : 0;

@@ -1,17 +1,9 @@
 import type { EdgeKind } from '../../lib/graph';
 import { C, alpha } from './constants';
-import { edgeAccentColor } from './edge-helpers';
+import { EDGE_KINDS, EDGE_KIND_ORDER, edgeAccentColor, kindRecord } from './edge-helpers';
 import { toolbarButtonBaseStyle, toolbarDividerStyle, toolbarRowStyle } from './toolbarStyles';
 
 export type EdgeKindFilterState = Record<EdgeKind, boolean>;
-
-const EDGE_KIND_OPTIONS: { kind: EdgeKind; label: string; color: string }[] = [
-  { kind: 'internal',     label: 'Internal',     color: edgeAccentColor('internal') },
-  { kind: 'cross-file',   label: 'Cross-file',   color: edgeAccentColor('cross-file') },
-  { kind: 'external',     label: 'External',     color: edgeAccentColor('external') },
-  { kind: 'named-range',  label: 'Named Range',  color: edgeAccentColor('named-range') },
-  { kind: 'table',        label: 'Table',        color: edgeAccentColor('table') },
-];
 
 export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, showTables }: {
   filter: EdgeKindFilterState;
@@ -20,9 +12,9 @@ export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, sho
   showTables?: boolean;
 }) {
   const crossOnly = !filter.internal && filter['cross-file'] && !filter.external;
-  const visibleOptions = EDGE_KIND_OPTIONS.filter((o) => {
-    if (o.kind === 'named-range' && !showNamedRanges) return false;
-    if (o.kind === 'table' && !showTables) return false;
+  const visibleKinds = EDGE_KIND_ORDER.filter((kind) => {
+    if (kind === 'named-range' && !showNamedRanges) return false;
+    if (kind === 'table' && !showTables) return false;
     return true;
   });
 
@@ -31,17 +23,18 @@ export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, sho
   }
 
   function setCrossFileOnly() {
-    onFilterChange({ internal: false, 'cross-file': true, external: false, 'named-range': false, table: false });
+    onFilterChange({ ...kindRecord(false), 'cross-file': true });
   }
 
   function setAll() {
-    onFilterChange({ internal: true, 'cross-file': true, external: true, 'named-range': filter['named-range'], table: filter['table'] });
+    onFilterChange({ ...kindRecord(true), 'named-range': filter['named-range'], table: filter.table });
   }
 
   return (
     <div style={toolbarRowStyle}>
       {/* Per-kind toggles */}
-      {visibleOptions.map(({ kind, label, color }) => {
+      {visibleKinds.map((kind) => {
+        const { label, color } = EDGE_KINDS[kind];
         const on = filter[kind];
         return (
           <button

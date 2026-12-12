@@ -23,9 +23,9 @@ import type { WorkbookFile } from '../../types';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { buildDependencyGraph, detectCycles } from '../../lib/resolver';
 import { findAllPaths, type PathResult } from '../../lib/pathfinder';
-import { C, alpha } from './constants';
+import { C, alpha, nodeAccent } from './constants';
 import { useTheme } from '../../themes/useTheme';
-import { edgeStrokeWidth, edgeAccentColor, edgeRestColor } from './edge-helpers';
+import { edgeStrokeWidth, edgeAccentColor, edgeRestColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
 import { DetailPanel } from './DetailPanel';
@@ -191,9 +191,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // ── Derived layout mode for buildGraph ─────────────────────────────────────
   const layoutMode: LayoutMode = viewMode === 'overview' ? 'overview' : 'graph';
 
-  const [edgeKindFilter, setEdgeKindFilter] = useState<EdgeKindFilterState>({
-    internal: true, 'cross-file': true, external: true, 'named-range': true, table: true,
-  });
+  const [edgeKindFilter, setEdgeKindFilter] = useState<EdgeKindFilterState>(() => kindRecord(true));
   const [showNamedRanges, setShowNamedRanges] = useState(false);
   const [showTables, setShowTables] = useState(false);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
@@ -763,12 +761,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         )}
         <Controls />
         <MiniMap
-          nodeColor={(n) => {
-            const d = n.data as NodeData;
-            if (d.isTable) return C.violet;
-            if (d.isNamedRange) return C.emerald;
-            return d.isExternal ? C.amber : C.accent;
-          }}
+          nodeColor={(n) => nodeAccent(n.data as NodeData).color}
           maskColor={alpha(C.bg, 80)}
           nodeStrokeWidth={0}
         />
