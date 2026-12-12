@@ -1,5 +1,5 @@
 import Dagre from '@dagrejs/dagre';
-import { MarkerType, type Node, type Edge } from '@xyflow/react';
+import type { Node, Edge } from '@xyflow/react';
 import type { WorkbookFile, EdgeReference, SheetWorkload } from '../types';
 import { EXCEL_EXT_RE } from './parser';
 
@@ -413,7 +413,7 @@ function finalize(
       target,
       data,
       type: 'weighted',
-      markerEnd: { type: MarkerType.ArrowClosed, width: 7, height: 7 },
+      markerEnd: { type: 'arrowclosed', width: 7, height: 7 },
     });
   }
   const nodes = dagreLayout(Array.from(nodesMap.values()), edges, direction, {
