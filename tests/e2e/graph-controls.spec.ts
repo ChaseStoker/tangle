@@ -191,3 +191,23 @@ test('E2E-38: dragging from a node handle does not create an edge', async ({ pag
   await page.waitForTimeout(300)
   expect(await edges.count()).toBe(before)
 })
+
+// E2E-39: Picking a layout moves nodes; it must not rebuild the graph and drop
+// the selection. Regression: changing the algorithm re-ran the graph build,
+// which snapped nodes into place and cleared the selected node.
+test('E2E-39: changing layout keeps the selected node', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+
+  const node = page.locator('.react-flow__node').first()
+  await node.click()
+  await expect(page.getByTestId('detail-panel')).toBeVisible()
+
+  await page.getByTestId('reorganize').click()
+  await page.getByTestId('layout-randomize').click()
+  await page.getByTestId('reorganize').click()
+  await expect(page.getByTestId('layout-randomize')).toHaveAttribute('aria-pressed', 'true')
+
+  await expect(node).toHaveClass(/selected/)
+  await expect(page.getByTestId('detail-panel')).toBeVisible()
+})

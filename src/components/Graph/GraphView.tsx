@@ -35,28 +35,8 @@ import { Legend } from './Legend';
 import { StatsPanel } from './StatsPanel';
 import { EmptyState } from './EmptyState';
 import { toolbarButtonBaseStyle, toolbarRowStyle, toolbarStackStyle } from './toolbarStyles';
-
-// ── URL state helpers ─────────────────────────────────────────────────────────
-
-function readUrlParams(): { viewMode: ViewMode; dir: LayoutDirection; fit: boolean } {
-  const p = new URLSearchParams(window.location.search);
-  const viewMode = (p.get('view') === 'overview' ? 'overview' : 'graph') as ViewMode;
-  const dir = (p.get('dir') === 'TB' ? 'TB' : 'LR') as LayoutDirection;
-  const fit = p.get('fit') !== 'false';
-  return { viewMode, dir, fit };
-}
-
-function writeUrlParams(viewMode: ViewMode, dir: LayoutDirection, fit: boolean) {
-  const p = new URLSearchParams(window.location.search);
-  p.set('view', viewMode);
-  p.set('dir', dir);
-  p.delete('group');
-  p.set('fit', String(fit));
-  const newUrl = `${window.location.pathname}?${p.toString()}${window.location.hash}`;
-  window.history.replaceState(null, '', newUrl);
-}
-
-// ── Node & edge type registries ──────────────────────────────────────────────
+import { parseUrlState, withUrlState } from './urlState';
+import { emphasisFor, isEdgeEmphasized } from './emphasis';
 
 const nodeTypes = { sheet: SheetNode };
 const edgeTypes = { weighted: WeightedEdge };
@@ -176,17 +156,11 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const selectedNodeIds = useMemo(() => new Set(selectedNodes.map((n) => n.id)), [selectedNodes]);
 
   // ── Persistent control state (synced to URL) ────────────────────────────────
-  const initialParams = useMemo(() => readUrlParams(), []);
-  const [viewMode, setViewModeRaw] = useState<ViewMode>(initialParams.viewMode);
-  const [layoutDirection, setLayoutDirectionRaw] = useState<LayoutDirection>(initialParams.dir);
-  const [fitEnabled, setFitEnabledRaw] = useState<boolean>(initialParams.fit);
-  const [layoutAlgorithm, setLayoutAlgorithm] = useState<LayoutAlgorithm>('structured');
-
-  // URL is synced via the useEffect below — these wrappers exist only because
-  // the keyboard handler bypasses them and uses setViewModeRaw / etc directly.
-  const setViewMode = useCallback((m: ViewMode) => setViewModeRaw(m), []);
-  const setLayoutDirection = useCallback((d: LayoutDirection) => setLayoutDirectionRaw(d), []);
-  const toggleFit = useCallback(() => setFitEnabledRaw((f) => !f), []);
+  const initialParams = useMemo(() => parseUrlState(window.location.search), []);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialParams.viewMode);
+  const [layoutDirection, setLayoutDirection] = useState<LayoutDirection>(initialParams.dir);
+  const [fitEnabled, setFitEnabled] = useState<boolean>(initialParams.fit);
+  const toggleFit = useCallback(() => setFitEnabled((f) => !f), []);
 
   // ── Derived layout mode for buildGraph ─────────────────────────────────────
   const layoutMode: LayoutMode = viewMode === 'overview' ? 'overview' : 'graph';
@@ -206,7 +180,16 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const { fitView } = useReactFlow();
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reorganizeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const layoutSeedRef = useRef(1);
+  // The algorithm drives the toolbar; the ref also holds the seed so a rebuilt
+  // graph (new files, filters, direction) keeps the layout the user picked.
+  const [layoutAlgorithm, setLayoutAlgorithm] = useState<LayoutAlgorithm>('structured');
+  const layoutRef = useRef<{ algorithm: LayoutAlgorithm; seed: number }>({ algorithm: 'structured', seed: 1 });
+
+  // The graph for the current inputs, before any alternative layout.
+  const base = useMemo(
+    () => buildGraph(workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection),
+    [workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection],
+  );
 
   // Check if any loaded workbook has named ranges / Excel tables (for showing toggles)
   const hasNamedRanges = useMemo(() => workbooks.some((wb) => wb.namedRanges.length > 0), [workbooks]);
@@ -252,13 +235,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       }
     }
   }, [cycles, nodes, fitView]);
-
-  const computeLayoutNodes = useCallback((
-    baseNodes: Node<NodeData>[],
-    baseEdges: Edge<EdgeData>[],
-    algorithm: LayoutAlgorithm,
-    seed: number,
-  ) => applyLayoutAlgorithm(baseNodes, baseEdges, algorithm, layoutDirection, seed), [layoutDirection]);
 
   const clearSelection = useCallback(() => {
     setSelectedNodes([]);
@@ -345,12 +321,11 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     if (fitEnabled) fitView({ padding: 0.25, duration: 300 });
   }, [fitEnabled, fitView]);
 
+  // New graph data replaces the canvas. Picking a layout only moves nodes (applyLayout).
   useEffect(() => {
-    const { nodes: n, edges: e } = buildGraph(
-      workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection,
-    );
-    setNodes(computeLayoutNodes(n, e, layoutAlgorithm, layoutSeedRef.current));
-    setEdges(e);
+    const { algorithm, seed } = layoutRef.current;
+    setNodes(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
+    setEdges(base.edges);
     if (fitEnabledRef.current) fitView({ padding: 0.25, duration: 300 });
     // Reset selection & focus when graph data changes — intentional synchronization
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -358,10 +333,11 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     setSelectedEdge(null);
     setFocusNodeId(null);
     setPathResult(null);
-  }, [workbooks, layoutMode, layoutDirection, hiddenFiles, showNamedRanges, showTables, setNodes, setEdges, computeLayoutNodes, layoutAlgorithm, fitView]);
+  }, [base, layoutDirection, setNodes, setEdges, fitView]);
 
   useEffect(() => {
-    writeUrlParams(viewMode, layoutDirection, fitEnabled);
+    const search = withUrlState(window.location.search, { viewMode, dir: layoutDirection, fit: fitEnabled });
+    window.history.replaceState(null, '', `${window.location.pathname}?${search}${window.location.hash}`);
   }, [viewMode, layoutDirection, fitEnabled]);
 
   // Highlight file: select its nodes and fit view to them
@@ -413,10 +389,10 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
       switch (e.key) {
         case 'g': case 'G':
-          setViewModeRaw(nextView);
+          setViewMode(nextView);
           break;
         case 'l': case 'L':
-          setLayoutDirectionRaw(nextDir);
+          setLayoutDirection(nextDir);
           break;
         case 'f': case 'F':
           toggleFit();
@@ -480,6 +456,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         const next = nextById.get(node.id) ?? node;
         return {
           ...next,
+          selected: node.selected,
           style: { ...next.style, transition: 'transform 350ms ease-in-out' },
         };
       });
@@ -497,56 +474,22 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     }, 400);
   }, [fitView, setNodes]);
 
-  const handleResetLayout = useCallback(() => {
-    layoutSeedRef.current = 1;
-    setLayoutAlgorithm('structured');
-    const { nodes: resetNodes, edges: resetEdges } = buildGraph(
-      workbooks,
-      layoutMode,
-      hiddenFiles,
-      showNamedRanges,
-      showTables,
-      layoutDirection,
-    );
-    setEdges(resetEdges);
-    animateLayoutUpdate(resetNodes);
-  }, [animateLayoutUpdate, hiddenFiles, layoutDirection, layoutMode, setEdges, showNamedRanges, showTables, workbooks]);
-
-  const handleRandomizeLayout = useCallback(() => {
-    const nextAlgorithm = layoutAlgorithm === 'structured' ? 'classic' : layoutAlgorithm;
-    layoutSeedRef.current = Date.now() + layoutSeedRef.current + 1;
-    setLayoutAlgorithm(nextAlgorithm);
-    const { nodes: baseNodes, edges: baseEdges } = buildGraph(
-      workbooks,
-      layoutMode,
-      hiddenFiles,
-      showNamedRanges,
-      showTables,
-      layoutDirection,
-    );
-    setEdges(baseEdges);
-    animateLayoutUpdate(computeLayoutNodes(baseNodes, baseEdges, nextAlgorithm, layoutSeedRef.current));
-  }, [animateLayoutUpdate, computeLayoutNodes, hiddenFiles, layoutAlgorithm, layoutDirection, layoutMode, setEdges, showNamedRanges, showTables, workbooks]);
-
-  const handleApplyLayoutAlgorithm = useCallback((algorithm: LayoutAlgorithm) => {
-    if (algorithm === 'structured') {
-      handleResetLayout();
-      return;
-    }
-
-    layoutSeedRef.current = Date.now() + layoutSeedRef.current + 1;
+  const applyLayout = useCallback((algorithm: LayoutAlgorithm, seed: number) => {
+    layoutRef.current = { algorithm, seed };
     setLayoutAlgorithm(algorithm);
-    const { nodes: baseNodes, edges: baseEdges } = buildGraph(
-      workbooks,
-      layoutMode,
-      hiddenFiles,
-      showNamedRanges,
-      showTables,
-      layoutDirection,
-    );
-    setEdges(baseEdges);
-    animateLayoutUpdate(computeLayoutNodes(baseNodes, baseEdges, algorithm, layoutSeedRef.current));
-  }, [animateLayoutUpdate, computeLayoutNodes, hiddenFiles, layoutDirection, layoutMode, setEdges, showNamedRanges, showTables, workbooks, handleResetLayout]);
+    animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
+  }, [animateLayoutUpdate, base, layoutDirection]);
+
+  const nextSeed = () => Date.now() + layoutRef.current.seed + 1;
+  const handleResetLayout = useCallback(() => applyLayout('structured', 1), [applyLayout]);
+  const handleRandomizeLayout = useCallback(
+    () => applyLayout(layoutAlgorithm === 'structured' ? 'classic' : layoutAlgorithm, nextSeed()),
+    [applyLayout, layoutAlgorithm],
+  );
+  const handleApplyLayoutAlgorithm = useCallback(
+    (algorithm: LayoutAlgorithm) => applyLayout(algorithm, algorithm === 'structured' ? 1 : nextSeed()),
+    [applyLayout],
+  );
 
   // ── Export graph as PNG ──────────────────────────────────────────────────────
   const handleExportPng = useCallback(() => {
@@ -612,6 +555,11 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     return neighbors;
   }, [focusNodeId, focusDepth, focusDirection, edges]);
 
+  const emphasis = useMemo(
+    () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds),
+    [pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds],
+  );
+
   // Apply edge filter + styles
   const styledEdges = useMemo(() => {
     return edges.filter((edge) => {
@@ -622,7 +570,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       const isSelectedEdge = selectedEdge?.id === edge.id;
       const highlight = adjacent || isSelectedEdge;
       const hasSelection = selectedNodeIds.size > 0 || selectedEdge !== null;
-      const inFocus = !focusNeighborIds || (focusNeighborIds.has(edge.source) && focusNeighborIds.has(edge.target));
 
       const edgeData = edge.data as EdgeData | undefined;
       const refCount = edgeData?.refCount ?? 1;
@@ -633,12 +580,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       const arrowSize = Math.max(6, Math.min(6 + (baseWidth - 1.2) * 0.3, 8));
 
       const dimmedBySelection = hasSelection && !highlight;
-      const dimmedByFocus = !inFocus;
-      const dimmedBySearch = searchMatchIds !== null && !(searchMatchIds.has(edge.source) && searchMatchIds.has(edge.target));
-      const dimmedByCycle = cycleHighlightIds !== null && !(cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target));
+      const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, edge);
       const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
       const inPath = pathResult !== null && pathResult.pathEdgeIds.has(edge.id);
-      const dimmedByPath = pathResult !== null && !inPath;
 
       return {
         ...edge,
@@ -646,7 +590,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         style: {
           stroke: inPath ? edgeAccentColor(kind) : inCycle ? C.amber : strokeColor,
           strokeWidth: inPath ? baseWidth + 1.5 : inCycle ? baseWidth + 1.5 : highlight ? baseWidth + 1 : baseWidth,
-          opacity: dimmedByPath ? 0.06 : dimmedBySearch ? 0.06 : dimmedByCycle ? 0.06 : dimmedByFocus ? 0.04 : dimmedBySelection ? 0.12 : 1,
+          opacity: dimmed ? 0.06 : dimmedBySelection ? 0.12 : 1,
           filter: inPath ? `drop-shadow(0 0 ${baseWidth + 3}px ${alpha(glowColor, 53)})` : inCycle ? `drop-shadow(0 0 ${baseWidth + 3}px ${C.amberGlow})` : highlight ? `drop-shadow(0 0 ${baseWidth + 2}px ${alpha(glowColor, 53)})` : 'none',
           transition: 'stroke 0.2s, stroke-width 0.2s, opacity 0.2s, filter 0.2s',
         },
@@ -659,40 +603,23 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         },
       };
     });
-  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, focusNeighborIds, searchMatchIds, cycleHighlightIds, pathResult]);
+  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, cycleHighlightIds, pathResult]);
 
-  // Apply focus + search + cycle + path dimming to nodes
+  // Dim nodes outside the active emphasis
   const styledNodes = useMemo((): Node<NodeData>[] => {
-    const needsDimming = focusNeighborIds !== null || searchMatchIds !== null || cycleHighlightIds !== null || pathResult !== null;
-    if (!needsDimming) return nodes;
-
+    if (!emphasis) return nodes;
     return nodes.map((node) => {
       const existingTransition = (node.style as Record<string, unknown> | undefined)?.transition as string | undefined;
-      const composedTransition = existingTransition
-        ? `${existingTransition}, opacity 0.2s`
-        : 'opacity 0.2s';
-
-      let opacity = 1;
-      if (pathResult !== null) {
-        opacity = pathResult.pathNodeIds.has(node.id) ? 1 : 0.08;
-      } else if (searchMatchIds !== null) {
-        opacity = searchMatchIds.has(node.id) ? 1 : 0.08;
-      } else if (cycleHighlightIds !== null) {
-        opacity = cycleHighlightIds.has(node.id) ? 1 : 0.08;
-      } else if (focusNeighborIds !== null) {
-        opacity = focusNeighborIds.has(node.id) ? 1 : 0.08;
-      }
-
       return {
         ...node,
         style: {
           ...node.style,
-          opacity,
-          transition: composedTransition,
+          opacity: emphasis.nodeIds.has(node.id) ? 1 : 0.08,
+          transition: existingTransition ? `${existingTransition}, opacity 0.2s` : 'opacity 0.2s',
         },
       };
     });
-  }, [nodes, focusNeighborIds, searchMatchIds, cycleHighlightIds, pathResult]);
+  }, [nodes, emphasis]);
 
   // Skip the no-op selection events React Flow fires during hover passes —
   // saves a styledEdges/styledNodes recompute on every hovered edge.
