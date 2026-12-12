@@ -6,7 +6,8 @@
 workbook persistence. Release infrastructure, documentation, version sync and CI
 safety are covered separately by issue #44 / PR #45 and are not duplicated here.
 **Plan:** `docs/architecture-review-2026-12-12.md` (approved). This report covers
-Steps 0, 1, 2 and 6 of that plan, which are the ones targeted at 2.0.1.
+Steps 0–7 of that plan. Steps 8–9 (layouts, CSS hover, path search) were not
+started: the owner chose to keep the layouts for now, and the rest is optional.
 
 ## Summary
 
@@ -20,7 +21,12 @@ Steps 0, 1, 2 and 6 of that plan, which are the ones targeted at 2.0.1.
 | Zoom after clicking a node | Snapped back to fit-all | Kept |
 | User-drawn edges | Could be created by dragging between handles | Not possible |
 | Structured / spill references | Counted twice per formula | Counted once |
-| Production TS/TSX lines | 7,481 | 6,371 (−15%) |
+| Cross-file cycle written as `[b.XLSX]` or `[a]` | Missed | Found (B5) |
+| Picking a layout | Snapped nodes and cleared the selection | Animates; selection kept |
+| Search + cycle highlight together | Nodes and edges could disagree | One rule for both |
+| Duplicate copy in the graph | `Budget_a1b2c3` | `Budget (2)` |
+| PERSIST-04 | 9 of 30 runs failed | 150/150 (test race, not an app bug) |
+| Production TS/TSX lines | 7,481 | 5,955 (−20%) |
 
 ## Findings and fixes
 
@@ -139,15 +145,78 @@ The README no longer advertises a "Grouped" layout the UI can't reach. The
 built graph for the Acme and mixed fixture sets (node ids, positions, edges and
 cycles) is identical before and after.
 
-## Test results (final state, `5ad4f5d`)
+### 6. One table per kind — `28be4df`
+
+Edge-kind labels and colors were defined in five components with differing
+wording ("Internal" / "Same workbook", "Named Range" / "Named range"). They now
+come from one `EDGE_KINDS` table; the same-workbook kind reads "Cross-sheet"
+everywhere. Node colors were derived three ways and disagreed: an uploaded file
+in the overview was amber on the canvas but blue in the minimap, and an
+unresolved sheet the other way round. The detail panel and minimap now use the
+canvas rule (`nodeKind`/`nodeAccent` in `constants.ts`).
+
+### 7. Persistence test race — `2f0d0dc`
+
+The full suite repeated 3× failed PERSIST-04 once; repeated alone it failed
+9 of 30. After reload, one or both files were missing. Instrumenting the page
+showed the database held the same count as the UI after the reload, so restore
+was not losing files. Saves commit 35–70 ms after the file list updates, and the
+test reloaded inside that window, aborting the in-flight writes. The tests now
+poll the store's record count before reloading (the read queues behind pending
+writes). This may also explain the unidentified 52/53 run noted earlier.
+
+### 8. One base graph, one emphasis rule, URL helpers — `b20d495`
+
+- GraphView memoizes `buildGraph` for its inputs. Reset, Randomize and the
+  advanced layouts re-lay out that graph through one `applyLayout`, instead of
+  four call sites rebuilding it. Because the rebuild effect also depended on the
+  algorithm, picking a different layout rebuilt the graph: nodes snapped instead
+  of animating and the selection was cleared. E2E-39 covers it (fails on the old
+  code).
+- `emphasisFor()` picks the one active highlight (path > search > cycle > focus)
+  and nodes and edges both read it. Before, nodes used the first active source
+  but edges dimmed if any source excluded them. Unit tests EMPH-01..04.
+- URL read/write are pure functions in `urlState.ts`; CTRL-03 tests them instead
+  of a copy pasted into the test.
+
+### 9. One graph and ID scheme — `04c93c5`
+
+- `detectCycles` runs on the edges `buildGraph` produced. The separate
+  dependency-graph builder keyed nodes by the workbook name as written in the
+  formula, so `[b.XLSX]S1` and `B.xlsx::S1` were different nodes and the cycle
+  was missed (B5). CYC-03 fails on the old resolver and passes now. `resolver.ts`
+  is deleted.
+- Inside `graph.ts`, one `addRef` replaces five copies of the edge upsert, and one
+  `finalize` serves both builders, so edge IDs are no longer parsed back apart.
+- Labels come from node data instead of string-splitting IDs (cycle chains,
+  connected sheets). The stats panel reads `incomingCount`.
+- *Behavior note:* cycles follow the graph as drawn, so hiding a file or
+  switching to the overview changes the cycle list. Highlighting needed that
+  already: a cycle through a hidden file had nothing to highlight.
+
+### 10. Workbook identity — `c8c810d`
+
+`storageName` and `filenameSanitizer.ts` (222 lines) are removed. Names are
+never written to disk; saved files are keyed by id. A further copy is named
+`Budget (2).xlsx`. Formula references match `originalName` only, so a formula
+naming a real file `Budget (2).xlsx` can't resolve to a numbered copy. Matching
+normalizes to NFC, which the sanitizer used to do. See the architecture review
+for why nodes stay keyed by name rather than the UUID.
+
+**Graph output for Steps 5 and 7 was byte-compared** on the 7-workbook Acme set, a
+mixed set, and all 21 loadable top-level fixtures loaded together. That's 48 configurations: graph and overview,
+with and without named ranges and tables, LR and TB, with and without a hidden
+file. The output is identical. Fixture cycles are identical too.
+
+## Test results (final state, `c8c810d`)
 
 | Check | Result |
 |---|---|
 | `npm run lint` | pass |
 | `npx tsc -b --noEmit` | pass |
-| `npm test` (Vitest) | 17 files, **281 passed**. Down from 339 because 64 tests of deleted code were removed; 15 storage and parser regression tests were added. |
+| `npm test` (Vitest) | 19 files, **247 passed**. Down from 339: tests of deleted code were removed (resolver, sanitizer, grouped layouts); storage, parser, kind, emphasis, cycle and naming regression tests were added. |
 | `npm run build`, `VITE_PAGES=true npm run build` | pass |
-| Playwright Chromium, full suite | **53/53**. Stress: 4 repeats, 212/212; E2E-31/32 repeated 15× each, 30/30. |
+| Playwright Chromium, full suite | **54/54**. Stress: 3 repeats, 162/162; persistence 30 repeats, 150/150; E2E-39 20/20; E2E-31/32 repeated 15× each, 30/30. |
 | `npm audit` | **0 vulnerabilities** |
 
 Run e2e locally with a UTF-8 locale (`LANG=C.UTF-8`). Under a POSIX locale,
@@ -160,8 +229,8 @@ fail. That's an environment issue, not an app bug.
    environment. CI runs all three. Opening a draft PR would let CI verify them,
    along with Playwright 1.63 on Ubuntu 26.04.
 2. **One unexplained e2e failure.** A single full-suite run showed 52/53 after
-   Step 2 and its name wasn't captured. It didn't recur in 7 later full runs
-   (371 test executions). Treat as a possible residual flake.
+   Step 2 and its name wasn't captured. The PERSIST-04 race (section 7) is the
+   likely cause; nothing else has failed since that fix.
 3. **`waitForDetailPanel` still force-clicks with retries.** This was a
    workaround for the same moving-canvas bug. It's left alone because it was
    added for Firefox, which can't be tested here. Remove it once CI confirms.
@@ -176,10 +245,17 @@ fail. That's an environment issue, not an app bug.
    window is very small, so it's left as is.
 7. **Deferred parser bugs** (owner decision): B1 3D ranges don't expand to
    middle sheets; B2 formula-defined named ranges; B3 sheet-scoped name
-   resolution; B4 the 20-external-link cap; B5 cross-file cycle detection using
-   raw names (fixed by construction in plan Step 5).
+   resolution; B4 the 20-external-link cap. (B5 is fixed; see section 9.)
 8. **Type-checking of test files.** `tsconfig.test.json` isn't run anywhere and
-   reports 22 pre-existing errors (mostly missing DOM lib). Not changed.
+   reports 20 pre-existing errors (mostly missing DOM lib). One test helper was
+   missing `originalName` and only failed once matching relied on it, so
+   enabling this check in CI would catch real fixture drift.
+9. **Closing the tab right after an upload.** A save commits 35–70 ms after the
+   file appears. Closing or reloading inside that window loses that file's saved
+   copy (it's still on disk). Not worth a `beforeunload` guard.
+10. **Visible wording changes.** The same-workbook edge kind is now labelled
+   "Cross-sheet" (was "Internal" and "Same workbook"), and copies show as
+   "Name (2)". Nothing in the e2e suite matched the old labels.
 
 ## Notes for PR #45
 

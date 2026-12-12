@@ -276,6 +276,21 @@ The deferred parser bugs (B1 3D expansion, B2 formula named ranges, B3 scoped na
 | Files touched to add an edge kind | 9 | 3 | 3 |
 | Unit-test lines | 4,316 | ~3,300 (tests of deleted code go; regression tests are added) | — |
 
+### Outcome (Steps 0–7 done; 8–9 not started)
+
+| Measure | Before | Actual after Steps 0–7 |
+|---|---|---|
+| Production TS/TSX lines | 7,481 | 5,955 (−20%) |
+| Production modules | 31 | 30 (−`resolver`, −`ClusterNode`, −`filenameSanitizer`; +`urlState`, +`emphasis`) |
+| Exported lib functions | 30 | 16 |
+| Copies of edge-kind metadata | 5 | 1 (`EDGE_KINDS`) |
+| `buildGraph` call sites in GraphView | 4 | 1 |
+| Dependency-graph builders | 2 | 1 |
+| Workbook identity fields | 4 | 3 (`id`, `name`, `originalName`) |
+| Unit-test lines | 4,316 | 3,015 |
+
+**Deviation in Step 7.** Nodes stay keyed by `name`, not the UUID. Duplicate copies get a readable `File (2).xlsx` name instead of a hash. Keying by UUID would have made two copies look identical in the graph and changed every ID-based test, for no further deletion. `originalName` stays because formula references must match the uploaded filename for every copy.
+
 ## Verification (every step)
 - `npm run lint`, `npx tsc -b --noEmit`, `npm test`.
 - `LANG=C.UTF-8 npx playwright test --project=chromium --trace off`: full suite, serial and parallel. The locale is required here because Chromium drops non-ASCII upload paths under this container's POSIX locale.

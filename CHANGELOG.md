@@ -22,8 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Clicking a node keeps your zoom.** Auto-fit used to rerun on every selection, snapping the view back to fit-all and moving nodes under the pointer. This was also the root cause of the intermittent E2E-31/32 failures.
 - **No more user-drawn edges.** Dragging between node handles could add an edge with no reference behind it.
 - **Reference counts are no longer inflated.** Structured table references (`Table[[#Headers],[Col]]`) and spill references (`Sheet!A1#`) were each counted twice per formula; a 3D reference and a plain reference to the same sheet were counted separately.
+- **Circular references across files are found when a formula spells the file name differently** (case, or no extension). Cycles now follow the graph as shown, including hidden files and the overview.
+- **Choosing a layout keeps your selection.** Picking another layout used to rebuild the graph, snapping nodes into place and clearing the selected node.
+- **Highlights agree.** With search and a cycle both active, edges could stay lit while their nodes were dimmed.
+- **Colors agree.** The minimap and detail panel now color uploaded files and unresolved sheets the same way as the canvas.
 - E2E-31 / E2E-32 use Playwright's `modifiers: ['Shift']` for an atomic shift-click.
 - Dense theme's `MiniMap` and `Legend` overlays now lift above the bottom hotkey strip instead of overlapping it.
+
+### Changed
+
+- A second copy of a file is labelled `Budget (2)` in the graph instead of `Budget_a1b2c3`.
+- Edge kinds use one set of names everywhere: the same-workbook kind is "Cross-sheet" (was "Internal" in some places and "Same workbook" in others).
 
 ### Security
 
@@ -33,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Removed
 
 - Unused code paths with no UI: the grouped/by-table layouts and cluster nodes, layout reorganize/randomize helpers, the standalone structured-reference resolver, rename and topological-sort helpers. The README no longer mentions a "Grouped" layout.
+- The filename sanitizer. Names are never written to disk, so it only served to make duplicate names unique.
 
 ## [2.0.0] - 2026-04-25
 
