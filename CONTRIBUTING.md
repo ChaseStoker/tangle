@@ -146,6 +146,7 @@ ESLint is configured with `typescript-eslint` and `eslint-plugin-react-hooks`. L
 | `chore/` | Dependency bumps, tooling, config changes |
 | `docs/` | Documentation only |
 | `test/` | New or updated tests only |
+| `release/` | Release candidates; runs Windows preflight on same-repository PRs |
 
 Example: `feature/web-worker-parsing`, `fix/cross-file-edge-color`, `docs/add-contributing`
 
@@ -201,6 +202,10 @@ test(e2e): add smoke test for file upload
 PRs must pass CI (lint + unit tests + build + E2E) before merging.
 
 ---
+
+## Release preparation
+
+See [docs/release-checklist.md](docs/release-checklist.md) for the candidate and publication process. Release PRs under `release/` build Windows installers as CI artifacts without publishing. Windows publication is a separate explicit manual CI run on main; normal main pushes continue to deploy Pages.
 
 ## Architecture notes
 

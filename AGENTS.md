@@ -29,4 +29,5 @@ Run targeted tests while iterating, then the full relevant suite. On Windows wit
 - Keep a single workflow file: `.github/workflows/ci.yml`.
 - `package.json` is the version source of truth; keep lockfile metadata and desktop configuration aligned as appropriate. Release files must be named `Tangle-Setup.exe` and `Tangle-Setup.msi`.
 - Use `VITE_PAGES=true` only for the Pages build; desktop builds must use the normal base path.
+- `release/` PRs run a Windows installer preflight without publishing. Once the updated workflow is on main, manual CI runs default to preflight; publishing Windows releases requires explicitly selecting `publish_release` on main. Main pushes still deploy Pages.
 - Open small PRs; do not push to main, automatically merge, or publish releases on behalf of the maintainer.

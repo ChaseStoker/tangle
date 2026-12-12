@@ -22,17 +22,17 @@ tracking issue is [#44](https://github.com/bizbrf/tangle/issues/44).
 
 ## 2. Packaging (without publishing)
 - [ ] Produce Pages build with `VITE_PAGES=true` and a normal desktop build without that flag.
-- [ ] On Windows, sync the Tauri version from package.json and run `npm run tauri:build`.
-- [ ] Verify EXE and MSI from the same candidate SHA; install/launch and open a synthetic workbook offline.
+- [ ] Open a same-repository `release/` PR to run the Windows installer preflight, or run **CI** manually with `publish_release` unchecked once the updated workflow is on main. Download `tangle-windows-installers` from that run.
+- [ ] Verify `SHA256SUMS.txt`, EXE and MSI from the same candidate SHA; install/launch and open a synthetic workbook offline. For a local Windows build, sync the Tauri config version from package.json and run `npm run tauri:build`.
 - [ ] Verify package.json, root package-lock metadata, Tauri config, release notes and installer version.
 - [ ] Confirm the README screenshots and supported features match the release.
 - [ ] Record commands, results, installer hashes and any limitations in the tracking issue.
 
 ## 3. Maintainer sign-off and publication
-- [ ] Inspect CI configuration before merging: a new version on main historically triggers release creation automatically. Do not merge until ready unless a manual publish gate has been approved and implemented.
+- [ ] Review and merge only when ready for the web deployment: pushes to main still deploy GitHub Pages after CI passes. The updated CI workflow must be present on main before using the manual Windows release gate.
 - [ ] Finalize the changelog date and verify the intended commit SHA, tag and release notes.
-- [ ] Publish only after maintainer approval and a green candidate. Ensure the tag points to the tested commit and that assets are attached before exposing the release.
-- [ ] If a draft build fails, investigate/retry safely; never replace an existing published tag or assets silently.
+- [ ] After maintainer approval, run **CI** from main with `publish_release` checked. CI reruns tests and packages installers, verifies their checksums, and publishes only that tested commit if it remains the head of main.
+- [ ] If publication fails, rerun the failed release job or rerun the workflow on the same commit. Only a verified matching draft can be resumed. Never replace a published tag or assets.
 - [ ] Smoke-test the public Pages deployment and both stable download URLs.
 - [ ] Record the published tag SHA, artifact hashes, CI run and any follow-up issues.
 
