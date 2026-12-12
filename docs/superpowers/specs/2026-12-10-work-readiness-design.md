@@ -1,7 +1,7 @@
 # Tangle Work-Readiness Build-Out — Design
 
 **Date:** 2026-12-10
-**Status:** Draft, awaiting approval
+**Status:** Approved (2026-12-10). Owner decisions: the gap warning counts only references whose target sheet is unknown; parser bugs B1–B5 are deferred past 2.0.1 except the double-count fix. Superseded in detail by `docs/architecture-review-2026-12-12.md`.
 **Baseline:** v2.0.1 (`4cdbfd9`)
 
 ## Intent
