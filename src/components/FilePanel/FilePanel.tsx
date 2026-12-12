@@ -6,16 +6,16 @@ import { C, alpha } from '../Graph/constants';
 
 interface FilePanelProps {
   workbooks: WorkbookFile[];
-  onWorkbooksChange: (workbooks: WorkbookFile[]) => void;
+  onAddWorkbooks: (added: { workbook: WorkbookFile; data: ArrayBuffer }[]) => void;
+  onRemoveWorkbook: (workbook: WorkbookFile) => void;
   onLocateFile?: (workbookName: string) => void;
   hiddenFiles?: Set<string>;
   onToggleHidden?: (workbookName: string) => void;
-  onFileSaved?: (id: string, name: string, data: ArrayBuffer) => void;
   onClearAll?: () => void;
   restoredCount?: number;
   onRestoredDismiss?: () => void;
-  restoreError?: string | null;
-  onRestoreErrorDismiss?: () => void;
+  storageError?: string | null;
+  onStorageErrorDismiss?: () => void;
 }
 
 // ── Icon helpers ──────────────────────────────────────────────────────────────
@@ -89,7 +89,7 @@ function IconEye({ hidden }: { hidden: boolean }) {
   );
 }
 
-export function FilePanel({ workbooks, onWorkbooksChange, onLocateFile, hiddenFiles, onToggleHidden, onFileSaved, onClearAll, restoredCount, onRestoredDismiss, restoreError, onRestoreErrorDismiss }: FilePanelProps) {
+export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocateFile, hiddenFiles, onToggleHidden, onClearAll, restoredCount, onRestoredDismiss, storageError, onStorageErrorDismiss }: FilePanelProps) {
   const [dragging, setDragging] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -154,20 +154,14 @@ export function FilePanel({ workbooks, onWorkbooksChange, onLocateFile, hiddenFi
     }
 
     if (succeeded.length > 0) {
-      const parsedList = succeeded.map((s) => s.parsed);
-      const { workbooks: resolved, duplicateOriginalNames } = resolveImportedWorkbooks(workbooks, parsedList);
-      onWorkbooksChange([...workbooks, ...resolved]);
+      onAddWorkbooks(succeeded.map((s) => ({ workbook: s.parsed, data: s.buffer })));
+      const { duplicateOriginalNames } = resolveImportedWorkbooks(workbooks, succeeded.map((s) => s.parsed));
       setNotice(formatDuplicateImportNotice(duplicateOriginalNames));
       setExpanded((prev) => {
         const next = new Set(prev);
-        resolved.forEach((wb) => next.add(wb.id));
+        succeeded.forEach((s) => next.add(s.parsed.id));
         return next;
       });
-      if (onFileSaved) {
-        for (let i = 0; i < resolved.length; i++) {
-          onFileSaved(resolved[i].id, succeeded[i].file.name, succeeded[i].buffer);
-        }
-      }
     }
 
     if (failures.length > 0) {
@@ -188,14 +182,14 @@ export function FilePanel({ workbooks, onWorkbooksChange, onLocateFile, hiddenFi
     });
   }
 
-  function removeWorkbook(id: string) {
+  function removeWorkbook(wb: WorkbookFile) {
     setExpanded((prev) => {
-      if (!prev.has(id)) return prev;
+      if (!prev.has(wb.id)) return prev;
       const next = new Set(prev);
-      next.delete(id);
+      next.delete(wb.id);
       return next;
     });
-    onWorkbooksChange(workbooks.filter((wb) => wb.id !== id));
+    onRemoveWorkbook(wb);
   }
 
   return (
@@ -290,12 +284,12 @@ export function FilePanel({ workbooks, onWorkbooksChange, onLocateFile, hiddenFi
         </p>
       )}
 
-      {restoreError && (
-        <div data-testid="restore-error" className="mx-3 mb-2 text-xs px-2 py-1.5 rounded-lg flex items-start gap-2"
+      {storageError && (
+        <div data-testid="storage-error" className="mx-3 mb-2 text-xs px-2 py-1.5 rounded-lg flex items-start gap-2"
           style={{ color: C.amber, background: C.amberDim, border: `1px solid ${alpha(C.amber, 25)}` }}>
-          <span className="flex-1">{restoreError}</span>
-          {onRestoreErrorDismiss && (
-            <button onClick={onRestoreErrorDismiss} aria-label="Dismiss" style={{ color: C.amber, opacity: 0.7 }}>
+          <span className="flex-1">{storageError}</span>
+          {onStorageErrorDismiss && (
+            <button onClick={onStorageErrorDismiss} aria-label="Dismiss" style={{ color: C.amber, opacity: 0.7 }}>
               <IconClose />
             </button>
           )}
@@ -397,7 +391,9 @@ export function FilePanel({ workbooks, onWorkbooksChange, onLocateFile, hiddenFi
                     style={{ color: C.textMuted }}
                     onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = C.accent)}
                     onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = C.textMuted)}
-                    onClick={(e) => { e.stopPropagation(); removeWorkbook(wb.id); }}
+                    onClick={(e) => { e.stopPropagation(); removeWorkbook(wb); }}
+                    title="Remove file"
+                    aria-label="Remove file"
                   >
                     <IconClose />
                   </button>

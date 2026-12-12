@@ -1,8 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { FilePanel } from './components/FilePanel/FilePanel';
 import { GraphView } from './components/Graph/GraphView';
 import { TangleLogo } from './components/ui/TangleLogo';
-import { saveFile, loadAllFiles, removeFile, clearAllFiles } from './lib/storage';
+import { saveFile, loadAllFiles, removeFile, clearAllFiles, type StoredFile } from './lib/storage';
 import { parseWorkbookFromBuffer } from './lib/parser';
 import { resolveImportedWorkbooks } from './components/FilePanel/importUtils';
 import { C } from './components/Graph/constants';
@@ -13,67 +13,72 @@ export default function App() {
   const [highlightedFile, setHighlightedFile] = useState<string | null>(null);
   const [hiddenFiles, setHiddenFiles] = useState<Set<string>>(new Set());
   const [restoredCount, setRestoredCount] = useState(0);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
-  const restoringRef = useRef(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
-  // Restore files from IndexedDB on mount.
+  // Restore files from IndexedDB on mount. StrictMode runs this effect twice in
+  // development: the first run is cancelled, and merging by id makes any
+  // repeat harmless. Files uploaded while restoring are kept.
   useEffect(() => {
     let cancelled = false;
-    async function restore() {
-      if (restoringRef.current) return;
-      restoringRef.current = true;
-      try {
-        const stored = await loadAllFiles();
-        if (cancelled || stored.length === 0) return;
-        const parsed = stored.map((sf) =>
-          parseWorkbookFromBuffer(sf.data, sf.name, sf.id),
-        );
-        const { workbooks: resolved } = resolveImportedWorkbooks([], parsed);
-        setWorkbooks(resolved);
-        setRestoredCount(resolved.length);
-      } catch (err) {
-        if (!cancelled) {
-          console.warn('[tangle] restore from IndexedDB failed:', err);
-          setRestoreError('Could not restore previous files. Starting empty.');
+    loadAllFiles().then(
+      (stored) => {
+        if (cancelled) return;
+        const restored: WorkbookFile[] = [];
+        const failed: StoredFile[] = [];
+        for (const sf of stored) {
+          try {
+            restored.push(parseWorkbookFromBuffer(sf.data, sf.name, sf.id));
+          } catch (err) {
+            console.warn(`[tangle] could not restore ${sf.name}:`, err);
+            failed.push(sf);
+          }
         }
-      }
-    }
-    restore();
+        if (restored.length > 0) {
+          setWorkbooks((prev) => {
+            const loaded = new Set(prev.map((wb) => wb.id));
+            const fresh = restored.filter((wb) => !loaded.has(wb.id));
+            return [...prev, ...resolveImportedWorkbooks(prev, fresh).workbooks];
+          });
+          setRestoredCount(restored.length);
+        }
+        if (failed.length > 0) {
+          // An unreadable copy would fail again on every load; the original file is still on disk.
+          for (const sf of failed) removeFile(sf.id).catch(() => {});
+          setStorageError(`Could not restore ${failed.map((sf) => sf.name).join(', ')}. Upload ${failed.length === 1 ? 'it' : 'them'} again if needed.`);
+        }
+      },
+      () => {
+        if (!cancelled) setStorageError('Could not open saved files. Starting empty.');
+      },
+    );
     return () => { cancelled = true; };
   }, []);
 
-  const handleWorkbooksChange = useCallback((next: WorkbookFile[]) => {
-    setWorkbooks((prev) => {
-      const nextNames = new Set(next.map((wb) => wb.name));
-      const removedNames = prev.filter((wb) => !nextNames.has(wb.name)).map((wb) => wb.name);
-      if (removedNames.length > 0) {
-        setHiddenFiles((s) => {
-          const copy = new Set(s);
-          removedNames.forEach((n) => copy.delete(n));
-          return copy;
-        });
-      }
-      // Side-effect IDB cleanup must run outside the pure updater so React 19
-      // StrictMode's double-invoke doesn't double-delete.
-      const nextIds = new Set(next.map((wb) => wb.id));
-      const removedIds = prev.filter((wb) => !nextIds.has(wb.id)).map((wb) => wb.id);
-      if (removedIds.length > 0) {
-        queueMicrotask(() => {
-          for (const id of removedIds) void removeFile(id);
-        });
-      }
-      return next;
-    });
+  const handleAddWorkbooks = useCallback((added: { workbook: WorkbookFile; data: ArrayBuffer }[]) => {
+    setWorkbooks((prev) => [...prev, ...resolveImportedWorkbooks(prev, added.map((a) => a.workbook)).workbooks]);
+    for (const { workbook, data } of added) {
+      saveFile(workbook.id, workbook.originalName, data).catch(() =>
+        setStorageError(`Could not save ${workbook.originalName} for next time. It stays open for now.`));
+    }
   }, []);
 
-  const handleFileSaved = useCallback((id: string, name: string, data: ArrayBuffer) => {
-    void saveFile(id, name, data);
+  const handleRemoveWorkbook = useCallback((removed: WorkbookFile) => {
+    setWorkbooks((prev) => prev.filter((wb) => wb.id !== removed.id));
+    setHiddenFiles((prev) => {
+      if (!prev.has(removed.name)) return prev;
+      const next = new Set(prev);
+      next.delete(removed.name);
+      return next;
+    });
+    removeFile(removed.id).catch(() =>
+      setStorageError(`Could not remove ${removed.originalName} from saved files. It may come back next time.`));
   }, []);
 
   const handleClearAll = useCallback(() => {
-    void clearAllFiles();
     setWorkbooks([]);
     setHiddenFiles(new Set());
+    clearAllFiles().catch(() =>
+      setStorageError('Could not clear saved files. They may come back next time.'));
   }, []);
 
   const handleLocateFile = useCallback((workbookName: string) => {
@@ -110,16 +115,16 @@ export default function App() {
         <div className="flex-1 overflow-hidden">
           <FilePanel
             workbooks={workbooks}
-            onWorkbooksChange={handleWorkbooksChange}
+            onAddWorkbooks={handleAddWorkbooks}
+            onRemoveWorkbook={handleRemoveWorkbook}
             onLocateFile={handleLocateFile}
             hiddenFiles={hiddenFiles}
             onToggleHidden={handleToggleHidden}
-            onFileSaved={handleFileSaved}
             onClearAll={handleClearAll}
             restoredCount={restoredCount}
             onRestoredDismiss={() => setRestoredCount(0)}
-            restoreError={restoreError}
-            onRestoreErrorDismiss={() => setRestoreError(null)}
+            storageError={storageError}
+            onStorageErrorDismiss={() => setStorageError(null)}
           />
         </div>
       </div>
