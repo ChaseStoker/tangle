@@ -1,39 +1,32 @@
-# Tangle -- Codex Instructions
+# Tangle — agent instructions
 
-## Goal
-Web app for visualizing references within and between Excel files. Users upload .xlsx files and see an interactive node graph of all sheet-to-sheet and external file references.
+## Project
+Tangle is a frontend-only Excel dependency visualizer: React, TypeScript, Vite, SheetJS, React Flow and a Tauri Windows wrapper. See [architecture](docs/architecture.md) and [contributing](CONTRIBUTING.md). Track release readiness in [the release checklist](docs/release-checklist.md) and issue #44; reliability and performance are tracked in #11 and #31. Do not assume older planning files or closed experimental PRs describe current main.
 
-## Stack
-- React + TypeScript (Vite)
-- Tailwind CSS
-- SheetJS (xlsx) for client-side Excel parsing
-- React Flow for interactive graph visualization
-- Tauri for desktop builds (Windows installer)
-- Frontend-only SPA -- no backend server
-
-## GSD State
-This project uses GSD. Read `.planning/.continue-here.md` for current state.
-See `.planning/ROADMAP.md` for milestone/phase progress.
-
-## Commands
+## Verification
 ```bash
-npm install       # Install dependencies
-npm run dev       # Vite dev server
-npm run build     # Production build
-npm run lint      # ESLint
+npm ci
+npm run lint
+npx tsc -b --noEmit
+npm test
+npm run build
+npx playwright install --with-deps chromium firefox webkit
+npm run test:e2e
 ```
+Run targeted tests while iterating, then the full relevant suite. On Windows with Rust installed, run `npm run tauri:build` for installer changes. Report exact commands, test results, skipped checks and unresolved risks; do not claim a check passed if it was not run.
 
-## Key Files
-- `src/lib/parser.ts` -- Excel parsing, extracts references from formulas
-- `src/lib/graph.ts` -- Builds node/edge data from parsed references
-- `src/components/FilePanel/` -- Left panel (file upload, file list, sheet list)
-- `src/components/Graph/` -- Right panel (React Flow interactive graph)
-- `src/types.ts` -- Shared TypeScript types
-- `src/App.tsx` -- Root layout (split panel)
-- `.github/workflows/ci.yml` -- Single CI workflow (build, release, tauri-build, deploy)
+## Design
+- Keep parsing, reference resolution, graph construction and layout in focused framework-independent modules under `src/lib/`; keep React concerns in components/hooks and theme tokens in the existing theme system.
+- Prefer deleting dead code, consolidating genuinely shared behavior and using existing types, helpers and UI primitives over introducing a new framework or abstraction. Avoid speculative generalization, unrelated refactors, and duplicate sources of truth.
+- Preserve behavior with focused regression tests before reorganizing working code.
 
-## CI Rules
-- One workflow file only: `.github/workflows/ci.yml` -- never create additional workflows
-- Installer filenames must be stable (`Tangle-Setup.exe`, not versioned)
-- Never use `GITHUB_ACTIONS` for Vite base path -- use `VITE_PAGES=true` only on Pages build
-- `package.json` is the single source of truth for version
+## Code Review Rules
+- Workbook imports are untrusted. Preserve the local-data boundary: no workbook bytes, formulas or filenames sent to remote services. Review storage lifecycle, including restore, individual removal, clear-all and user-visible failure handling. Do not describe persisted files as memory-only.
+- Reference parsing and layout must preserve identity, correct direction, safe collision handling, and repeatable behavior for the same inputs. Flag changes that silently discard valid references, create spurious edges or break grouping, selection or pinned positions.
+- Keep release provenance verifiable: build/test and tag the same commit, preserve stable installer filenames, and never publish, move a released tag, or merge a release candidate without maintainer approval.
+
+## CI and release
+- Keep a single workflow file: `.github/workflows/ci.yml`.
+- `package.json` is the version source of truth; keep lockfile metadata and desktop configuration aligned as appropriate. Release files must be named `Tangle-Setup.exe` and `Tangle-Setup.msi`.
+- Use `VITE_PAGES=true` only for the Pages build; desktop builds must use the normal base path.
+- Open small PRs; do not push to main, automatically merge, or publish releases on behalf of the maintainer.

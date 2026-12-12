@@ -21,7 +21,7 @@ Thank you for your interest in contributing! This guide covers everything you ne
 
 | Tool | Minimum version | Notes |
 |------|----------------|-------|
-| Node.js | 18+ | Required for the web app |
+| Node.js | 20.19+ or 22.12+ | Vite 7 requires these minimum versions; use supported LTS |
 | npm | bundled with Node | Used for package management |
 | Rust + Cargo | stable | Required **only** for the Tauri desktop build |
 | Git | any recent | Standard source control |
@@ -35,7 +35,7 @@ Install Rust via [rustup.rs](https://rustup.rs/) if you plan to work on the desk
 ```bash
 git clone https://github.com/bizbrf/tangle.git
 cd tangle
-npm install
+npm ci
 npm run dev
 ```
 

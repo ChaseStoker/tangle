@@ -1,0 +1,43 @@
+# Release checklist
+
+Use this checklist for each release candidate, starting with 2.0.1. The
+tracking issue is [#44](https://github.com/bizbrf/tangle/issues/44).
+
+## Status at 2026-12-12
+- Published: v2.0.0 (2026-04-25, EXE and MSI).
+- Candidate: 2.0.1 on main; not published at the time of this review.
+- Latest main CI failed; archived logs are unavailable. Reproduce with a
+  fresh PR run before inferring a cause.
+- The v2.0.0 tag and the successful installer workflow have different commit
+  SHAs. Verify artifact provenance; do not move the existing published tag.
+
+## 1. Candidate verification
+- [ ] Review scope and confirm candidate commit SHA.
+- [ ] Fresh dependency install (`npm ci`), lint, typecheck, unit tests and production build.
+- [ ] Chromium, Firefox and WebKit E2E pass; inspect retries rather than treating flaky passes as clean.
+- [ ] Validate uploads, quoted references, tables, named ranges, cycles, grouping, selection, search, path tracing and export.
+- [ ] Validate persistence, restoration, removal, clear-all, failed storage operations and malformed-file handling.
+- [ ] Exercise all three themes and keyboard navigation; test at narrow and normal viewport widths.
+- [ ] Check dependency advisories and document residual security risks.
+
+## 2. Packaging (without publishing)
+- [ ] Produce Pages build with `VITE_PAGES=true` and a normal desktop build without that flag.
+- [ ] On Windows, sync the Tauri version from package.json and run `npm run tauri:build`.
+- [ ] Verify EXE and MSI from the same candidate SHA; install/launch and open a synthetic workbook offline.
+- [ ] Verify package.json, root package-lock metadata, Tauri config, release notes and installer version.
+- [ ] Confirm the README screenshots and supported features match the release.
+- [ ] Record commands, results, installer hashes and any limitations in the tracking issue.
+
+## 3. Maintainer sign-off and publication
+- [ ] Inspect CI configuration before merging: a new version on main historically triggers release creation automatically. Do not merge until ready unless a manual publish gate has been approved and implemented.
+- [ ] Finalize the changelog date and verify the intended commit SHA, tag and release notes.
+- [ ] Publish only after maintainer approval and a green candidate. Ensure the tag points to the tested commit and that assets are attached before exposing the release.
+- [ ] If a draft build fails, investigate/retry safely; never replace an existing published tag or assets silently.
+- [ ] Smoke-test the public Pages deployment and both stable download URLs.
+- [ ] Record the published tag SHA, artifact hashes, CI run and any follow-up issues.
+
+## Rollback
+Do not force-move or delete a published tag. If a defect escapes, document it
+on the release and ship a new version with a focused fix. Restore the web
+deployment from a known-good commit through the repository's normal review
+and deployment process.

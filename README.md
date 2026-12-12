@@ -26,9 +26,9 @@
 
 ---
 
-<!-- TODO: Add demo screenshot/GIF showing graph visualization -->
+![Example multi-workbook dependency graph](screenshots/16-acme-corp-v2-realistic.png)
 
-> 📸 *Screenshot coming soon — [try the live demo](https://bizbrf.github.io/tangle) to see it in action*
+*Example: a multi-workbook financial model. [Try the live app](https://bizbrf.github.io/tangle).*
 
 ## Why Tangle?
 
@@ -48,7 +48,18 @@
 - 🎨 Three themes (Refined / Dense / Cinematic) — cycle with `Ctrl+\`
 - 🌐 Works in any modern browser — no install needed
 - 💻 Optional Windows desktop app via Tauri
-- 🔒 100% client-side — your data stays on your machine
+- 🔒 Client-side processing — workbook bytes are stored locally for session restoration
+
+## What's new in v2
+
+- Search sheets, workbooks, named ranges and tables; inspect matching nodes.
+- Trace paths between two selected nodes and investigate circular dependencies.
+- View graph statistics, inspect edge tooltips and export the current graph viewport as PNG.
+- Restore uploaded files after a refresh using local browser storage.
+- Switch between Refined, Dense and Cinematic visual themes.
+
+The [changelog](CHANGELOG.md) distinguishes published changes from the pending
+2.0.1 candidate. The download links always point to the latest published release.
 
 ## Themes
 
@@ -158,12 +169,12 @@ Download the latest installer — no dependencies required.
 
 ### 3. Run from source
 
-Requires Node.js 18+.
+Requires Node.js 20.19+ or 22.12+ (Vite 7); use a supported LTS release.
 
 ```bash
 git clone https://github.com/bizbrf/tangle.git
 cd tangle
-npm install
+npm ci
 npm run dev
 ```
 
@@ -205,9 +216,7 @@ src-tauri/        # Tauri (Rust) desktop wrapper
 
 ## Security & data privacy
 
-Tangle processes all Excel data locally — nothing is uploaded to a server. See
-**[SECURITY.md](SECURITY.md)** for a full data security review including data
-flow diagrams, dependency audit, and Tauri permission analysis.
+Tangle parses workbook data locally. Uploaded workbook bytes can remain in IndexedDB after closing or refreshing the app, and theme preferences are stored in localStorage. Use **Clear all** or remove individual workbooks to request deletion from the app's local storage. On a shared device, also clear the site's storage (or the desktop WebView's app data as appropriate). See **[SECURITY.md](SECURITY.md)** for the storage lifecycle, limitations and security considerations.
 
 ## License
 
