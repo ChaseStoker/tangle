@@ -200,6 +200,7 @@ export function extractReferences(
   linkMap: Map<string, string>,
   namedRangeMap: Map<string, NamedRange>,
   tableMap: Map<string, ExcelTable> = new Map(),
+  sheetNames: readonly string[] = [],
 ): { references: SheetReference[]; workload: SheetWorkload } {
   const refs: SheetReference[] = [];
   const workload: SheetWorkload = { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 };
@@ -207,6 +208,10 @@ export function extractReferences(
 
   const selfSheet = sheetName.toLowerCase();
   const selfWb = workbookName.toLowerCase().replace(EXCEL_EXT_RE, '');
+  const sheetIndex = new Map<string, number>();
+  sheetNames.forEach((name, i) => {
+    if (!sheetIndex.has(name.toLowerCase())) sheetIndex.set(name.toLowerCase(), i);
+  });
 
   // Build a single combined regex for all named range names: \b(Name1|Name2|...)\b(?![!(])
   // The (?![!(]) avoids matching function calls like SUM() and sheet refs like Sheet2!A1
@@ -361,13 +366,22 @@ export function extractReferences(
       }
     }
 
-    // 3D references (Jan:Mar!A1) record their start sheet through the same
-    // target-keyed path as plain refs; the first pass already records the end
-    // sheet. Sheets in between are not expanded yet.
+    // 3D references (Jan:Mar!A1) cover every sheet from the first to the last
+    // in workbook order. The first pass already recorded the end sheet; this
+    // records the start sheet and, when both ends are in sheetNames, the sheets
+    // in between. All go through the same target-keyed path as plain refs.
     REF_3D_RE.lastIndex = 0;
     while ((match = REF_3D_RE.exec(maskedFormula)) !== null) {
-      const [, startQuoted, , startUnquoted, , cellRange] = match;
-      addFormulaReference(null, startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted, cellRange);
+      const [, startQuoted, endQuoted, startUnquoted, endUnquoted, cellRange] = match;
+      const startSheet = startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted;
+      const endSheet = endQuoted ? unescapeQuotedSheetName(endQuoted) : endUnquoted;
+      addFormulaReference(null, startSheet, cellRange);
+      const a = sheetIndex.get(startSheet.toLowerCase());
+      const b = sheetIndex.get(endSheet.toLowerCase());
+      if (a === undefined || b === undefined) continue;
+      for (let i = Math.min(a, b) + 1; i < Math.max(a, b); i++) {
+        addFormulaReference(null, sheetNames[i], cellRange);
+      }
     }
 
     for (const ref of byTarget.values()) {
@@ -405,7 +419,9 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
     tableMap.set(t.name.toLowerCase(), t);
   }
   const sheets: ParsedSheet[] = wb.SheetNames.map((sheetName) => {
-    const { references, workload } = extractReferences(wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap);
+    const { references, workload } = extractReferences(
+      wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap, wb.SheetNames,
+    );
     return { workbookName: fileName, sheetName, references, workload };
   });
   return { id: fileId, name: fileName, originalName: fileName, sheets, namedRanges, tables };
