@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Clicking a node keeps your zoom.** Auto-fit used to rerun on every selection, snapping the view back to fit-all and moving nodes under the pointer. This was also the root cause of the intermittent E2E-31/32 failures.
 - **No more user-drawn edges.** Dragging between node handles could add an edge with no reference behind it.
 - **Reference counts are no longer inflated.** Structured table references (`Table[[#Headers],[Col]]`) and spill references (`Sheet!A1#`) were each counted twice per formula; a 3D reference and a plain reference to the same sheet were counted separately.
+- **3D references include every sheet in the range.** `SUM(Jan:Dec!B5)` now links to each sheet from `Jan` to `Dec` in workbook order, not only the first and last.
 - **Circular references across files are found when a formula spells the file name differently** (case, or no extension). Cycles now follow the graph as shown, including hidden files and the overview.
 - **Choosing a layout keeps your selection.** Picking another layout used to rebuild the graph, snapping nodes into place and clearing the selected node.
 - **Highlights agree.** With search and a cycle both active, edges could stay lit while their nodes were dimmed.

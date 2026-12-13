@@ -100,7 +100,6 @@ Release tags are protected: a published tag never moves. Fix a bad release with 
 ## Known gaps and roadmap
 
 - Parser bugs, deferred:
-  - B1: 3D ranges (`Jan:Mar!A1`) don't include the sheets between the first and last.
   - B2: named ranges defined by formulas are not resolved.
   - B3: sheet-scoped names can resolve to the wrong scope.
   - B4: only the first 20 external links are read.
