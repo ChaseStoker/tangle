@@ -94,7 +94,7 @@ describe('extractNamedRanges — sheet-scoped named range (PARSE-14)', () => {
       { Name: undefined, Ref: 'Sheet1!A1', Sheet: undefined },
       { Name: 'NoRef', Ref: undefined, Sheet: undefined },
       { Name: 'Valid', Ref: 'Sheet1!B1', Sheet: undefined },
-    ]
+    ] as unknown as XLSX.DefinedName[] // malformed on purpose
 
     const ranges = extractNamedRanges(wb)
     expect(ranges).toHaveLength(1)

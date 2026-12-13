@@ -5,7 +5,7 @@ All notable changes to Tangle will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.1] - 2026-04-25
+## [2.0.1] - Unreleased
 
 ### Added
 
@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - A second copy of a file is labelled `Budget (2)` in the graph instead of `Budget_a1b2c3`.
 - Edge kinds use one set of names everywhere: the same-workbook kind is "Cross-sheet" (was "Internal" in some places and "Same workbook" in others).
+- The desktop app reports the same version as the web app (it said 1.2.0).
+- Releases are published when the owner pushes a version tag, not on every push to `main`. The release adds `SHA256SUMS.txt` next to the installers. CI runs on Node 24.
+- `AGENTS.md` is the one guide for contributors, people and agents alike. Tests now enforce its rules on layers, versions and graph output (`tests/golden/graph.txt`).
 
 ### Security
 
@@ -43,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Unused code paths with no UI: the grouped/by-table layouts and cluster nodes, layout reorganize/randomize helpers, the standalone structured-reference resolver, rename and topological-sort helpers. The README no longer mentions a "Grouped" layout.
 - The filename sanitizer. Names are never written to disk, so it only served to make duplicate names unique.
+- Docs that described removed code or past plans: `CONTRIBUTING.md` (folded into the README and `AGENTS.md`), `docs/architecture.md`, `docs/system-design-review.md`, the pull request template and the separate Copilot and Gemini instruction files.
 
 ## [2.0.0] - 2026-04-25
 
@@ -192,7 +196,9 @@ If you have a fork that relied on the v1 color helpers:
 - Detail panel for node and edge inspection
 - Tauri v2 desktop app (Windows)
 
-[1.2.0]: https://github.com/bizbrf/tangle/compare/v1.1.0...HEAD
+[2.0.1]: https://github.com/bizbrf/tangle/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/bizbrf/tangle/compare/v1.2.0...v2.0.0
+[1.2.0]: https://github.com/bizbrf/tangle/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bizbrf/tangle/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/bizbrf/tangle/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/bizbrf/tangle/compare/v1.0.0...v1.0.1

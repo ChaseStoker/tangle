@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://bizbrf.github.io/tangle">▶ Try it in your browser</a></strong> · <a href="https://github.com/bizbrf/tangle/releases/latest/download/Tangle-Setup.exe">Download for Windows</a> · <a href="#run-from-source">Run from source</a>
+  <strong><a href="https://bizbrf.github.io/tangle">▶ Try it in your browser</a></strong> · <a href="https://github.com/bizbrf/tangle/releases/latest/download/Tangle-Setup.exe">Download for Windows</a> · <a href="#3-run-from-source">Run from source</a>
 </p>
 
 <p align="center">
@@ -26,9 +26,9 @@
 
 ---
 
-<!-- TODO: Add demo screenshot/GIF showing graph visualization -->
+![Example multi-workbook dependency graph](screenshots/16-acme-corp-v2-realistic.png)
 
-> 📸 *Screenshot coming soon — [try the live demo](https://bizbrf.github.io/tangle) to see it in action*
+*Example: a multi-workbook financial model. [Try the live app](https://bizbrf.github.io/tangle).*
 
 ## Why Tangle?
 
@@ -45,10 +45,14 @@
 - 🔀 Sheet and file-level views, left-right or top-bottom, with several layout styles
 - 🎯 Focus mode — isolate a sheet and its neighbors
 - 🙈 Hide/show workbooks to reduce clutter
+- 🔎 Search sheets, workbooks, named ranges and tables
+- 🧭 Trace the paths between two sheets and step through circular references
+- 📈 Graph statistics, edge tooltips and PNG export
+- ♻️ Files come back after a refresh (saved in this browser only)
 - 🎨 Three themes (Refined / Dense / Cinematic) — cycle with `Ctrl+\`
 - 🌐 Works in any modern browser — no install needed
 - 💻 Optional Windows desktop app via Tauri
-- 🔒 100% client-side — your data stays on your machine
+- 🔒 Client-side processing — workbook bytes are stored locally for session restoration
 
 ## Themes
 
@@ -159,12 +163,12 @@ Download the latest installer — no dependencies required.
 
 ### 3. Run from source
 
-Requires Node.js 18+.
+Requires Node.js 20.19 or later (CI uses 24).
 
 ```bash
 git clone https://github.com/bizbrf/tangle.git
 cd tangle
-npm install
+npm ci
 npm run dev
 ```
 
@@ -188,27 +192,13 @@ The installer will be at `src-tauri/target/release/bundle/nsis/`.
 | Desktop | Tauri v2 (Rust + WebView2) |
 | Build | Vite 7 |
 
-## Project structure
+## Development
 
-```
-src/
-  components/
-    FilePanel/    # Sidebar — file upload, file list, sheet list
-    Graph/        # Graph canvas, detail panel, controls
-    ui/           # Shared UI primitives
-  lib/
-    parser.ts     # Excel formula parsing and reference extraction
-    graph.ts      # Node/edge graph construction and layout
-  types.ts        # Shared TypeScript types
-  App.tsx         # Root layout
-src-tauri/        # Tauri (Rust) desktop wrapper
-```
+Before opening a pull request, run `npm run lint`, `npm run typecheck` and `npm test`; `npm run test:e2e` runs the browser tests. [AGENTS.md](AGENTS.md) is the guide for contributors, people and agents alike: the layout, the rules the tests enforce, and how releases are made. [docs/under-the-hood.md](docs/under-the-hood.md) walks through the code for newcomers.
 
 ## Security & data privacy
 
-Tangle processes all Excel data locally — nothing is uploaded to a server. See
-**[SECURITY.md](SECURITY.md)** for a full data security review including data
-flow diagrams, dependency audit, and Tauri permission analysis.
+Tangle parses workbook data locally. Uploaded workbook bytes can remain in IndexedDB after closing or refreshing the app, and theme preferences are stored in localStorage. Use **Clear all** or remove individual workbooks to request deletion from the app's local storage. On a shared device, also clear the site's storage (or the desktop WebView's app data as appropriate). See **[SECURITY.md](SECURITY.md)** for the storage lifecycle, limitations and security considerations.
 
 ## License
 

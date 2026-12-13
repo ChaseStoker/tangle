@@ -41,9 +41,9 @@ function makeExternalRef(targetWorkbook: string, targetSheet: string): SheetRefe
   }
 }
 
-// ── HELPER-01: stripExcelExt (file naming sanitizer) ─────────────────────────
+// ── HELPER-01: stripExcelExt ─────────────────────────────────────────────────
 
-describe('HELPER-01: stripExcelExt — file naming sanitizer', () => {
+describe('HELPER-01: stripExcelExt removes the Excel extension', () => {
   it('strips .xlsx extension', () => {
     expect(stripExcelExt('Report.xlsx')).toBe('Report')
   })
@@ -159,10 +159,10 @@ describe('HELPER-07: classic and organic layouts', () => {
       makeNode('n5', 'FileB.xlsx', 40, 40),
     ]
     const edges = [
-      { id: 'n1->n2', source: 'n1', target: 'n2', data: { references: [], refCount: 0, edgeKind: 'internal' }, type: 'weighted' as const },
-      { id: 'n1->n3', source: 'n1', target: 'n3', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
-      { id: 'n1->n4', source: 'n1', target: 'n4', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
-      { id: 'n1->n5', source: 'n1', target: 'n5', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
+      { id: 'n1->n2', source: 'n1', target: 'n2', data: { references: [], refCount: 0, edgeKind: 'internal' as const }, type: 'weighted' as const },
+      { id: 'n1->n3', source: 'n1', target: 'n3', data: { references: [], refCount: 0, edgeKind: 'cross-file' as const }, type: 'weighted' as const },
+      { id: 'n1->n4', source: 'n1', target: 'n4', data: { references: [], refCount: 0, edgeKind: 'cross-file' as const }, type: 'weighted' as const },
+      { id: 'n1->n5', source: 'n1', target: 'n5', data: { references: [], refCount: 0, edgeKind: 'cross-file' as const }, type: 'weighted' as const },
     ]
 
     const first = applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', 42)
@@ -180,10 +180,10 @@ describe('HELPER-07: classic and organic layouts', () => {
       makeNode('n5', 'FileB.xlsx', 40, 40),
     ]
     const edges = [
-      { id: 'n1->n2', source: 'n1', target: 'n2', data: { references: [], refCount: 0, edgeKind: 'internal' }, type: 'weighted' as const },
-      { id: 'n1->n3', source: 'n1', target: 'n3', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
-      { id: 'n1->n4', source: 'n1', target: 'n4', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
-      { id: 'n1->n5', source: 'n1', target: 'n5', data: { references: [], refCount: 0, edgeKind: 'cross-file' }, type: 'weighted' as const },
+      { id: 'n1->n2', source: 'n1', target: 'n2', data: { references: [], refCount: 0, edgeKind: 'internal' as const }, type: 'weighted' as const },
+      { id: 'n1->n3', source: 'n1', target: 'n3', data: { references: [], refCount: 0, edgeKind: 'cross-file' as const }, type: 'weighted' as const },
+      { id: 'n1->n4', source: 'n1', target: 'n4', data: { references: [], refCount: 0, edgeKind: 'cross-file' as const }, type: 'weighted' as const },
+      { id: 'n1->n5', source: 'n1', target: 'n5', data: { references: [], refCount: 0, edgeKind: 'cross-file' as const }, type: 'weighted' as const },
     ]
 
     const first = applyLayoutAlgorithm(nodes, edges, 'classic', 'LR', 1)

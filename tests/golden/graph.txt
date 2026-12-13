@@ -1,0 +1,1249 @@
+## acme graph LR namedRanges+tables=false hidden=[]
+digest fcf93151d5a0e561
+node Assumptions.xlsx::Global @60,863.5 in=0 out=12
+node Assumptions.xlsx::Rates @380,782 in=1 out=2
+node Assumptions.xlsx::Scenarios @380,548.25 in=2 out=0
+node Assumptions.xlsx::P&L (Draft) @380,182.25 in=1 out=0
+node Cost-Model.xlsx::COGS @1340,834.25 in=3 out=5
+node Cost-Model.xlsx::OpEx @1340,670.5 in=3 out=5
+node Cost-Model.xlsx::Trends @1660,60 in=2 out=0
+node Dashboard.xlsx::KPIs @2940,1301.75 in=10 out=0
+node Financials.xlsx::Working @1660,223 in=3 out=0
+node Financials.xlsx::P&L @1980,671.25 in=5 out=5
+node Financials.xlsx::BalanceSheet @1660,1189.5 in=5 out=5
+node Financials.xlsx::CashFlow @2300,1372.5 in=3 out=3
+node Financials.xlsx::Ratios @2300,253 in=2 out=0
+node People.xlsx::Headcount @380,925 in=1 out=2
+node People.xlsx::Compensation @700,1006.5 in=2 out=2
+node People.xlsx::Summary @1020,925.75 in=2 out=2
+node Revenue-Model.xlsx::Products @380,325.25 in=0 out=2
+node Revenue-Model.xlsx::Volume @700,365.25 in=1 out=1
+node Revenue-Model.xlsx::Pricing @700,549.75 in=2 out=2
+node Revenue-Model.xlsx::Revenue @1020,375.25 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @1340,313.75 in=3 out=0
+node Valuation.xlsx::DCF @2620,1454 in=3 out=2
+node Valuation.xlsx::Sensitivity @2940,1615.5 in=1 out=0
+node Valuation.xlsx::Comparables @2300,599.75 in=2 out=0
+node Assumptions.xlsx::Global:Scenarios @60,140.75 in=0 out=1
+node [file]2 @2620,60 in=0 out=1
+node [file]1 @1980,365.25 in=0 out=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Rates internal refs=15
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=15
+edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::P&L (Draft) internal refs=3
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge Assumptions.xlsx::Rates -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge Assumptions.xlsx::Global -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge Assumptions.xlsx::Global -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge Assumptions.xlsx::Global -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge Assumptions.xlsx::Global -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge Assumptions.xlsx::Global -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge Assumptions.xlsx::Rates -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge Assumptions.xlsx::Global -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge Assumptions.xlsx::Global -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph LR namedRanges+tables=false hidden=[Assumptions.xlsx]
+digest 286cd714539ff129
+node Cost-Model.xlsx::COGS @1340,1068 in=3 out=5
+node Cost-Model.xlsx::OpEx @1340,629.75 in=3 out=5
+node Cost-Model.xlsx::Trends @1660,925 in=2 out=0
+node Dashboard.xlsx::KPIs @2940,882.75 in=10 out=0
+node Financials.xlsx::Working @1660,559 in=3 out=0
+node Financials.xlsx::P&L @1980,822.75 in=5 out=5
+node Financials.xlsx::BalanceSheet @1660,1077.25 in=5 out=5
+node Financials.xlsx::CashFlow @2300,1118 in=3 out=3
+node Financials.xlsx::Ratios @2300,955 in=2 out=0
+node People.xlsx::Headcount @380,446.75 in=1 out=2
+node People.xlsx::Compensation @700,722 in=2 out=2
+node People.xlsx::Summary @1020,547.5 in=2 out=2
+node Revenue-Model.xlsx::Products @380,60 in=0 out=2
+node Revenue-Model.xlsx::Volume @700,304.5 in=1 out=1
+node Revenue-Model.xlsx::Pricing @700,161.5 in=2 out=2
+node Revenue-Model.xlsx::Revenue @1020,304.5 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @1340,130.75 in=3 out=0
+node Valuation.xlsx::DCF @2620,762 in=3 out=2
+node Valuation.xlsx::Sensitivity @2940,609 in=1 out=0
+node Valuation.xlsx::Comparables @2300,579 in=2 out=0
+node [file]Assumptions.xlsx @60,803.5 in=0 out=11
+node [file]2 @2620,396 in=0 out=1
+node [file]1 @1980,151.5 in=0 out=1
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge [file]Assumptions.xlsx -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge [file]Assumptions.xlsx -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge [file]Assumptions.xlsx -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge [file]Assumptions.xlsx -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge [file]Assumptions.xlsx -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph TB namedRanges+tables=false hidden=[]
+digest 337d2e432ec6bc7f
+node Assumptions.xlsx::Global @605,60 in=0 out=12
+node Assumptions.xlsx::Rates @726,224 in=1 out=2
+node Assumptions.xlsx::Scenarios @484,224 in=2 out=0
+node Assumptions.xlsx::P&L (Draft) @0,224 in=1 out=0
+node Cost-Model.xlsx::COGS @726,716 in=3 out=5
+node Cost-Model.xlsx::OpEx @484,716 in=3 out=5
+node Cost-Model.xlsx::Trends @242,880 in=2 out=0
+node Dashboard.xlsx::KPIs @363,1536 in=10 out=0
+node Financials.xlsx::Working @484,880 in=3 out=0
+node Financials.xlsx::P&L @605,1044 in=5 out=5
+node Financials.xlsx::BalanceSheet @726,880 in=5 out=5
+node Financials.xlsx::CashFlow @726,1208 in=3 out=3
+node Financials.xlsx::Ratios @242,1208 in=2 out=0
+node People.xlsx::Headcount @968,224 in=1 out=2
+node People.xlsx::Compensation @726,388 in=2 out=2
+node People.xlsx::Summary @605,552 in=2 out=2
+node Revenue-Model.xlsx::Products @242,224 in=0 out=2
+node Revenue-Model.xlsx::Volume @242,388 in=1 out=1
+node Revenue-Model.xlsx::Pricing @484,388 in=2 out=2
+node Revenue-Model.xlsx::Revenue @363,552 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @242,716 in=3 out=0
+node Valuation.xlsx::DCF @605,1372 in=3 out=2
+node Valuation.xlsx::Sensitivity @605,1536 in=1 out=0
+node Valuation.xlsx::Comparables @484,1208 in=2 out=0
+node Assumptions.xlsx::Global:Scenarios @363,60 in=0 out=1
+node [file]2 @363,1372 in=0 out=1
+node [file]1 @363,1044 in=0 out=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Rates internal refs=15
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=15
+edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::P&L (Draft) internal refs=3
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge Assumptions.xlsx::Rates -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge Assumptions.xlsx::Global -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge Assumptions.xlsx::Global -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge Assumptions.xlsx::Global -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge Assumptions.xlsx::Global -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge Assumptions.xlsx::Global -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge Assumptions.xlsx::Rates -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge Assumptions.xlsx::Global -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge Assumptions.xlsx::Global -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph TB namedRanges+tables=false hidden=[Assumptions.xlsx]
+digest b264698f60776ede
+node Cost-Model.xlsx::COGS @484,716 in=3 out=5
+node Cost-Model.xlsx::OpEx @242,716 in=3 out=5
+node Cost-Model.xlsx::Trends @242,880 in=2 out=0
+node Dashboard.xlsx::KPIs @363,1536 in=10 out=0
+node Financials.xlsx::Working @0,880 in=3 out=0
+node Financials.xlsx::P&L @363,1044 in=5 out=5
+node Financials.xlsx::BalanceSheet @484,880 in=5 out=5
+node Financials.xlsx::CashFlow @484,1208 in=3 out=3
+node Financials.xlsx::Ratios @242,1208 in=2 out=0
+node People.xlsx::Headcount @363,224 in=1 out=2
+node People.xlsx::Compensation @484,388 in=2 out=2
+node People.xlsx::Summary @363,552 in=2 out=2
+node Revenue-Model.xlsx::Products @121,224 in=0 out=2
+node Revenue-Model.xlsx::Volume @242,388 in=1 out=1
+node Revenue-Model.xlsx::Pricing @0,388 in=2 out=2
+node Revenue-Model.xlsx::Revenue @121,552 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @0,716 in=3 out=0
+node Valuation.xlsx::DCF @363,1372 in=3 out=2
+node Valuation.xlsx::Sensitivity @121,1536 in=1 out=0
+node Valuation.xlsx::Comparables @0,1208 in=2 out=0
+node [file]Assumptions.xlsx @242,60 in=0 out=11
+node [file]2 @121,1372 in=0 out=1
+node [file]1 @121,1044 in=0 out=1
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge [file]Assumptions.xlsx -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge [file]Assumptions.xlsx -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge [file]Assumptions.xlsx -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge [file]Assumptions.xlsx -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge [file]Assumptions.xlsx -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph LR namedRanges+tables=true hidden=[]
+digest 80a2029f6d09015e
+node Assumptions.xlsx::Global @60,1633 in=0 out=21
+node Assumptions.xlsx::Rates @700,1163.25 in=3 out=2
+node Assumptions.xlsx::Scenarios @700,499 in=8 out=0
+node Assumptions.xlsx::P&L (Draft) @700,1653.75 in=3 out=0
+node Cost-Model.xlsx::COGS @1660,2275.75 in=3 out=5
+node Cost-Model.xlsx::OpEx @1660,2835.5 in=3 out=5
+node Cost-Model.xlsx::Trends @1980,2651.75 in=2 out=0
+node Dashboard.xlsx::KPIs @3260,2641.75 in=10 out=0
+node Financials.xlsx::Working @1980,2172.75 in=3 out=0
+node Financials.xlsx::P&L @2300,2581 in=5 out=5
+node Financials.xlsx::BalanceSheet @1980,2835.5 in=5 out=5
+node Financials.xlsx::CashFlow @2620,2886.25 in=3 out=3
+node Financials.xlsx::Ratios @2620,2723.25 in=2 out=0
+node People.xlsx::Headcount @700,2417.25 in=1 out=2
+node People.xlsx::Compensation @1020,2946.25 in=2 out=2
+node People.xlsx::Summary @1340,2723.25 in=2 out=2
+node Revenue-Model.xlsx::Products @700,2142.75 in=0 out=2
+node Revenue-Model.xlsx::Volume @1020,1163.25 in=1 out=1
+node Revenue-Model.xlsx::Pricing @1020,2315.75 in=2 out=2
+node Revenue-Model.xlsx::Revenue @1340,2011.25 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @1660,2132.75 in=3 out=0
+node Valuation.xlsx::DCF @2940,2560.25 in=3 out=2
+node Valuation.xlsx::Sensitivity @3260,2396.5 in=1 out=0
+node Valuation.xlsx::Comparables @2620,2397.25 in=2 out=0
+node [nr]Assumptions.xlsx::GrowthRate @380,1347 in=1 out=1
+node [nr]Assumptions.xlsx::InflationRate @380,1061 in=1 out=1
+node [nr]Assumptions.xlsx::HeadcountGrowth @380,1204 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthLow @380,775 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthMid @380,632 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthHigh @380,918 in=1 out=1
+node [nr]Assumptions.xlsx::TaxRate @380,489 in=1 out=1
+node [nr]Assumptions.xlsx::EffectiveTaxRate @380,1490 in=1 out=2
+node [nr]Assumptions.xlsx::WACCRate @380,203 in=1 out=1
+node [nr]Assumptions.xlsx::TerminalGrowth @380,346 in=1 out=1
+node Assumptions.xlsx::Global:Scenarios @380,60 in=0 out=1
+node [nr]Assumptions.xlsx::BaseRevenue @380,1633 in=1 out=1
+node [nr]Assumptions.xlsx::BaseGrowth @380,1776 in=1 out=1
+node [file]2 @2940,2152.75 in=0 out=1
+node [file]1 @2300,1939 in=0 out=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::GrowthRate named-range refs=5
+edge [nr]Assumptions.xlsx::GrowthRate -> Assumptions.xlsx::Rates named-range refs=5
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::InflationRate named-range refs=5
+edge [nr]Assumptions.xlsx::InflationRate -> Assumptions.xlsx::Rates named-range refs=5
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::HeadcountGrowth named-range refs=5
+edge [nr]Assumptions.xlsx::HeadcountGrowth -> Assumptions.xlsx::Rates named-range refs=5
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::RevenueGrowthLow named-range refs=2
+edge [nr]Assumptions.xlsx::RevenueGrowthLow -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::RevenueGrowthMid named-range refs=2
+edge [nr]Assumptions.xlsx::RevenueGrowthMid -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::RevenueGrowthHigh named-range refs=1
+edge [nr]Assumptions.xlsx::RevenueGrowthHigh -> Assumptions.xlsx::Scenarios named-range refs=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::TaxRate named-range refs=2
+edge [nr]Assumptions.xlsx::TaxRate -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::EffectiveTaxRate named-range refs=3
+edge [nr]Assumptions.xlsx::EffectiveTaxRate -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::WACCRate named-range refs=3
+edge [nr]Assumptions.xlsx::WACCRate -> Assumptions.xlsx::Scenarios named-range refs=3
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::TerminalGrowth named-range refs=3
+edge [nr]Assumptions.xlsx::TerminalGrowth -> Assumptions.xlsx::Scenarios named-range refs=3
+edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::BaseRevenue named-range refs=1
+edge [nr]Assumptions.xlsx::BaseRevenue -> Assumptions.xlsx::P&L (Draft) named-range refs=1
+edge [nr]Assumptions.xlsx::EffectiveTaxRate -> Assumptions.xlsx::P&L (Draft) named-range refs=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::BaseGrowth named-range refs=1
+edge [nr]Assumptions.xlsx::BaseGrowth -> Assumptions.xlsx::P&L (Draft) named-range refs=1
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge Assumptions.xlsx::Rates -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge Assumptions.xlsx::Global -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge Assumptions.xlsx::Global -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge Assumptions.xlsx::Global -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge Assumptions.xlsx::Global -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge Assumptions.xlsx::Global -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge Assumptions.xlsx::Rates -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge Assumptions.xlsx::Global -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge Assumptions.xlsx::Global -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph LR namedRanges+tables=true hidden=[Assumptions.xlsx]
+digest 286cd714539ff129
+node Cost-Model.xlsx::COGS @1340,1068 in=3 out=5
+node Cost-Model.xlsx::OpEx @1340,629.75 in=3 out=5
+node Cost-Model.xlsx::Trends @1660,925 in=2 out=0
+node Dashboard.xlsx::KPIs @2940,882.75 in=10 out=0
+node Financials.xlsx::Working @1660,559 in=3 out=0
+node Financials.xlsx::P&L @1980,822.75 in=5 out=5
+node Financials.xlsx::BalanceSheet @1660,1077.25 in=5 out=5
+node Financials.xlsx::CashFlow @2300,1118 in=3 out=3
+node Financials.xlsx::Ratios @2300,955 in=2 out=0
+node People.xlsx::Headcount @380,446.75 in=1 out=2
+node People.xlsx::Compensation @700,722 in=2 out=2
+node People.xlsx::Summary @1020,547.5 in=2 out=2
+node Revenue-Model.xlsx::Products @380,60 in=0 out=2
+node Revenue-Model.xlsx::Volume @700,304.5 in=1 out=1
+node Revenue-Model.xlsx::Pricing @700,161.5 in=2 out=2
+node Revenue-Model.xlsx::Revenue @1020,304.5 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @1340,130.75 in=3 out=0
+node Valuation.xlsx::DCF @2620,762 in=3 out=2
+node Valuation.xlsx::Sensitivity @2940,609 in=1 out=0
+node Valuation.xlsx::Comparables @2300,579 in=2 out=0
+node [file]Assumptions.xlsx @60,803.5 in=0 out=11
+node [file]2 @2620,396 in=0 out=1
+node [file]1 @1980,151.5 in=0 out=1
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge [file]Assumptions.xlsx -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge [file]Assumptions.xlsx -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge [file]Assumptions.xlsx -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge [file]Assumptions.xlsx -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge [file]Assumptions.xlsx -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph TB namedRanges+tables=true hidden=[]
+digest 6833ca811aeea23f
+node Assumptions.xlsx::Global @1331,60 in=0 out=21
+node Assumptions.xlsx::Rates @1089,504 in=3 out=2
+node Assumptions.xlsx::Scenarios @847,504 in=8 out=0
+node Assumptions.xlsx::P&L (Draft) @1331,504 in=3 out=0
+node Cost-Model.xlsx::COGS @1331,996 in=3 out=5
+node Cost-Model.xlsx::OpEx @1573,996 in=3 out=5
+node Cost-Model.xlsx::Trends @1331,1160 in=2 out=0
+node Dashboard.xlsx::KPIs @1452,1816 in=10 out=0
+node Financials.xlsx::Working @1089,1160 in=3 out=0
+node Financials.xlsx::P&L @1452,1324 in=5 out=5
+node Financials.xlsx::BalanceSheet @1573,1160 in=5 out=5
+node Financials.xlsx::CashFlow @1573,1488 in=3 out=3
+node Financials.xlsx::Ratios @1331,1488 in=2 out=0
+node People.xlsx::Headcount @1815,504 in=1 out=2
+node People.xlsx::Compensation @1573,668 in=2 out=2
+node People.xlsx::Summary @1452,832 in=2 out=2
+node Revenue-Model.xlsx::Products @1573,504 in=0 out=2
+node Revenue-Model.xlsx::Volume @1089,668 in=1 out=1
+node Revenue-Model.xlsx::Pricing @1331,668 in=2 out=2
+node Revenue-Model.xlsx::Revenue @1210,832 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @1089,996 in=3 out=0
+node Valuation.xlsx::DCF @1452,1652 in=3 out=2
+node Valuation.xlsx::Sensitivity @1210,1816 in=1 out=0
+node Valuation.xlsx::Comparables @1089,1488 in=2 out=0
+node [nr]Assumptions.xlsx::GrowthRate @2178,224 in=1 out=1
+node [nr]Assumptions.xlsx::InflationRate @1694,224 in=1 out=1
+node [nr]Assumptions.xlsx::HeadcountGrowth @1936,224 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthLow @1210,224 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthMid @968,224 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthHigh @1452,224 in=1 out=1
+node [nr]Assumptions.xlsx::TaxRate @726,224 in=1 out=1
+node [nr]Assumptions.xlsx::EffectiveTaxRate @2420,224 in=1 out=2
+node [nr]Assumptions.xlsx::WACCRate @242,224 in=1 out=1
+node [nr]Assumptions.xlsx::TerminalGrowth @484,224 in=1 out=1
+node Assumptions.xlsx::Global:Scenarios @0,224 in=0 out=1
+node [nr]Assumptions.xlsx::BaseRevenue @2662,224 in=1 out=1
+node [nr]Assumptions.xlsx::BaseGrowth @1331,340 in=1 out=1
+node [file]2 @1210,1652 in=0 out=1
+node [file]1 @1210,1324 in=0 out=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::GrowthRate named-range refs=5
+edge [nr]Assumptions.xlsx::GrowthRate -> Assumptions.xlsx::Rates named-range refs=5
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::InflationRate named-range refs=5
+edge [nr]Assumptions.xlsx::InflationRate -> Assumptions.xlsx::Rates named-range refs=5
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::HeadcountGrowth named-range refs=5
+edge [nr]Assumptions.xlsx::HeadcountGrowth -> Assumptions.xlsx::Rates named-range refs=5
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::RevenueGrowthLow named-range refs=2
+edge [nr]Assumptions.xlsx::RevenueGrowthLow -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::RevenueGrowthMid named-range refs=2
+edge [nr]Assumptions.xlsx::RevenueGrowthMid -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::RevenueGrowthHigh named-range refs=1
+edge [nr]Assumptions.xlsx::RevenueGrowthHigh -> Assumptions.xlsx::Scenarios named-range refs=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::TaxRate named-range refs=2
+edge [nr]Assumptions.xlsx::TaxRate -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::EffectiveTaxRate named-range refs=3
+edge [nr]Assumptions.xlsx::EffectiveTaxRate -> Assumptions.xlsx::Scenarios named-range refs=2
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::WACCRate named-range refs=3
+edge [nr]Assumptions.xlsx::WACCRate -> Assumptions.xlsx::Scenarios named-range refs=3
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::TerminalGrowth named-range refs=3
+edge [nr]Assumptions.xlsx::TerminalGrowth -> Assumptions.xlsx::Scenarios named-range refs=3
+edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::BaseRevenue named-range refs=1
+edge [nr]Assumptions.xlsx::BaseRevenue -> Assumptions.xlsx::P&L (Draft) named-range refs=1
+edge [nr]Assumptions.xlsx::EffectiveTaxRate -> Assumptions.xlsx::P&L (Draft) named-range refs=1
+edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::BaseGrowth named-range refs=1
+edge [nr]Assumptions.xlsx::BaseGrowth -> Assumptions.xlsx::P&L (Draft) named-range refs=1
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge Assumptions.xlsx::Rates -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge Assumptions.xlsx::Global -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge Assumptions.xlsx::Global -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Assumptions.xlsx::Global -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge Assumptions.xlsx::Global -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge Assumptions.xlsx::Global -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge Assumptions.xlsx::Global -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge Assumptions.xlsx::Rates -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge Assumptions.xlsx::Global -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge Assumptions.xlsx::Global -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme graph TB namedRanges+tables=true hidden=[Assumptions.xlsx]
+digest b264698f60776ede
+node Cost-Model.xlsx::COGS @484,716 in=3 out=5
+node Cost-Model.xlsx::OpEx @242,716 in=3 out=5
+node Cost-Model.xlsx::Trends @242,880 in=2 out=0
+node Dashboard.xlsx::KPIs @363,1536 in=10 out=0
+node Financials.xlsx::Working @0,880 in=3 out=0
+node Financials.xlsx::P&L @363,1044 in=5 out=5
+node Financials.xlsx::BalanceSheet @484,880 in=5 out=5
+node Financials.xlsx::CashFlow @484,1208 in=3 out=3
+node Financials.xlsx::Ratios @242,1208 in=2 out=0
+node People.xlsx::Headcount @363,224 in=1 out=2
+node People.xlsx::Compensation @484,388 in=2 out=2
+node People.xlsx::Summary @363,552 in=2 out=2
+node Revenue-Model.xlsx::Products @121,224 in=0 out=2
+node Revenue-Model.xlsx::Volume @242,388 in=1 out=1
+node Revenue-Model.xlsx::Pricing @0,388 in=2 out=2
+node Revenue-Model.xlsx::Revenue @121,552 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @0,716 in=3 out=0
+node Valuation.xlsx::DCF @363,1372 in=3 out=2
+node Valuation.xlsx::Sensitivity @121,1536 in=1 out=0
+node Valuation.xlsx::Comparables @0,1208 in=2 out=0
+node [file]Assumptions.xlsx @242,60 in=0 out=11
+node [file]2 @121,1372 in=0 out=1
+node [file]1 @121,1044 in=0 out=1
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Compensation -> Cost-Model.xlsx::COGS cross-file refs=5
+edge People.xlsx::Summary -> Cost-Model.xlsx::OpEx cross-file refs=25
+edge [file]Assumptions.xlsx -> Cost-Model.xlsx::OpEx cross-file refs=20
+edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::OpEx cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Cost-Model.xlsx::Trends internal refs=5
+edge Cost-Model.xlsx::OpEx -> Cost-Model.xlsx::Trends internal refs=5
+edge Revenue-Model.xlsx::Revenue -> Dashboard.xlsx::KPIs cross-file refs=11
+edge Financials.xlsx::P&L -> Dashboard.xlsx::KPIs cross-file refs=30
+edge Financials.xlsx::CashFlow -> Dashboard.xlsx::KPIs cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Dashboard.xlsx::KPIs cross-file refs=5
+edge People.xlsx::Summary -> Dashboard.xlsx::KPIs cross-file refs=15
+edge Cost-Model.xlsx::COGS -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Cost-Model.xlsx::OpEx -> Dashboard.xlsx::KPIs cross-file refs=6
+edge Valuation.xlsx::DCF -> Dashboard.xlsx::KPIs cross-file refs=2
+edge [file]Assumptions.xlsx -> Dashboard.xlsx::KPIs cross-file refs=5
+edge [file]2 -> Dashboard.xlsx::KPIs external refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::Working cross-file refs=2
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::Working cross-file refs=1
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::Working cross-file refs=1
+edge Revenue-Model.xlsx::Revenue -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::P&L cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::P&L cross-file refs=5
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::P&L internal refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::P&L cross-file refs=10
+edge Financials.xlsx::CashFlow -> Financials.xlsx::BalanceSheet internal refs=5
+edge Financials.xlsx::P&L -> Financials.xlsx::BalanceSheet internal refs=14
+edge Cost-Model.xlsx::COGS -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge Cost-Model.xlsx::OpEx -> Financials.xlsx::BalanceSheet cross-file refs=5
+edge [file]Assumptions.xlsx -> Financials.xlsx::BalanceSheet cross-file refs=4
+edge Financials.xlsx::P&L -> Financials.xlsx::CashFlow internal refs=10
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::CashFlow internal refs=15
+edge [file]Assumptions.xlsx -> Financials.xlsx::CashFlow cross-file refs=9
+edge Financials.xlsx::P&L -> Financials.xlsx::Ratios internal refs=20
+edge Financials.xlsx::BalanceSheet -> Financials.xlsx::Ratios internal refs=15
+edge [file]Assumptions.xlsx -> People.xlsx::Headcount cross-file refs=48
+edge People.xlsx::Headcount -> People.xlsx::Compensation internal refs=65
+edge [file]Assumptions.xlsx -> People.xlsx::Compensation cross-file refs=65
+edge People.xlsx::Headcount -> People.xlsx::Summary internal refs=11
+edge People.xlsx::Compensation -> People.xlsx::Summary internal refs=10
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Volume cross-file refs=20
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Pricing internal refs=5
+edge [file]Assumptions.xlsx -> Revenue-Model.xlsx::Pricing cross-file refs=20
+edge Revenue-Model.xlsx::Volume -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Revenue internal refs=25
+edge Revenue-Model.xlsx::Revenue -> Revenue-Model.xlsx::Mix Analysis internal refs=13
+edge Revenue-Model.xlsx::Pricing -> Revenue-Model.xlsx::Mix Analysis internal refs=5
+edge Revenue-Model.xlsx::Products -> Revenue-Model.xlsx::Mix Analysis internal refs=1
+edge Financials.xlsx::CashFlow -> Valuation.xlsx::DCF cross-file refs=5
+edge [file]Assumptions.xlsx -> Valuation.xlsx::DCF cross-file refs=6
+edge Financials.xlsx::BalanceSheet -> Valuation.xlsx::DCF cross-file refs=2
+edge Valuation.xlsx::DCF -> Valuation.xlsx::Sensitivity internal refs=49
+edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
+edge [file]1 -> Valuation.xlsx::Comparables external refs=1
+
+## acme overview LR namedRanges+tables=false hidden=[]
+digest f357774a098eac44
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx cross-file refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx cross-file refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx cross-file refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx cross-file refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx cross-file refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview LR namedRanges+tables=false hidden=[Assumptions.xlsx]
+digest 2328954f102ec953
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx external refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx external refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx external refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx external refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx external refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx external refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview TB namedRanges+tables=false hidden=[]
+digest f357774a098eac44
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx cross-file refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx cross-file refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx cross-file refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx cross-file refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx cross-file refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview TB namedRanges+tables=false hidden=[Assumptions.xlsx]
+digest 2328954f102ec953
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx external refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx external refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx external refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx external refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx external refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx external refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview LR namedRanges+tables=true hidden=[]
+digest f357774a098eac44
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx cross-file refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx cross-file refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx cross-file refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx cross-file refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx cross-file refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview LR namedRanges+tables=true hidden=[Assumptions.xlsx]
+digest 2328954f102ec953
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx external refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx external refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx external refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx external refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx external refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx external refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview TB namedRanges+tables=true hidden=[]
+digest f357774a098eac44
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx cross-file refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx cross-file refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx cross-file refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx cross-file refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx cross-file refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## acme overview TB namedRanges+tables=true hidden=[Assumptions.xlsx]
+digest 2328954f102ec953
+node [file]Cost-Model.xlsx @700,498.25 in=3 out=2
+node [file]Dashboard.xlsx @1660,376 in=7 out=0
+node [file]Financials.xlsx @1020,457.5 in=3 out=2
+node [file]People.xlsx @380,487.5 in=1 out=2
+node [file]Revenue-Model.xlsx @380,294.5 in=1 out=3
+node [file]Valuation.xlsx @1340,203 in=3 out=1
+node [file]Assumptions.xlsx @60,539 in=0 out=6
+node [file]2 @1340,60 in=0 out=1
+node [file]1 @1020,121.5 in=0 out=1
+edge [file]Revenue-Model.xlsx -> [file]Cost-Model.xlsx cross-file refs=25
+edge [file]Assumptions.xlsx -> [file]Cost-Model.xlsx external refs=25
+edge [file]People.xlsx -> [file]Cost-Model.xlsx cross-file refs=30
+edge [file]Revenue-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=11
+edge [file]Financials.xlsx -> [file]Dashboard.xlsx cross-file refs=40
+edge [file]People.xlsx -> [file]Dashboard.xlsx cross-file refs=15
+edge [file]Cost-Model.xlsx -> [file]Dashboard.xlsx cross-file refs=12
+edge [file]Valuation.xlsx -> [file]Dashboard.xlsx cross-file refs=2
+edge [file]Assumptions.xlsx -> [file]Dashboard.xlsx external refs=5
+edge [file]2 -> [file]Dashboard.xlsx external refs=1
+edge [file]Revenue-Model.xlsx -> [file]Financials.xlsx cross-file refs=7
+edge [file]Cost-Model.xlsx -> [file]Financials.xlsx cross-file refs=22
+edge [file]Assumptions.xlsx -> [file]Financials.xlsx external refs=23
+edge [file]Assumptions.xlsx -> [file]People.xlsx external refs=113
+edge [file]Assumptions.xlsx -> [file]Revenue-Model.xlsx external refs=40
+edge [file]Financials.xlsx -> [file]Valuation.xlsx cross-file refs=9
+edge [file]Assumptions.xlsx -> [file]Valuation.xlsx external refs=6
+edge [file]1 -> [file]Valuation.xlsx external refs=1
+
+## mixed graph LR namedRanges+tables=false hidden=[]
+digest 9f42a43b11bc7eeb
+node cross-sheet.xlsx::Sheet1 @380,203 in=1 out=0
+node cross-sheet.xlsx::Sheet2 @60,203 in=0 out=1
+node circular.xlsx::Sheet1 @60,60 in=1 out=1
+node circular.xlsx::Sheet2 @380,60 in=1 out=1
+node external-ref.xlsx::Sheet1 @380,346 in=1 out=0
+node named-ranges.xlsx::Sheet1 @380,1347 in=1 out=0
+node named-ranges.xlsx::Sheet2 @60,1347 in=0 out=1
+node structured-ref.xlsx::Sheet1 @700,489 in=1 out=0
+node structured-ref.xlsx::Sheet2 @380,489 in=1 out=1
+node structured-ref.xlsx::Sheet3 @60,489 in=0 out=1
+node mixed-refs.xlsx::Sheet1 @380,928 in=5 out=0
+node mixed-refs.xlsx::Sheet2 @60,775 in=0 out=1
+node mixed-refs.xlsx::Sheet3 @60,632 in=0 out=1
+node finance-model.xlsx::Assumptions @60,1510 in=0 out=3
+node finance-model.xlsx::Income @380,1520 in=1 out=3
+node finance-model.xlsx::Balance @700,1611.5 in=2 out=2
+node finance-model.xlsx::CashFlow @1020,1642.25 in=2 out=1
+node finance-model.xlsx::Summary @1340,1540 in=4 out=0
+node [file]External.xlsx @60,346 in=0 out=1
+node [file]Budget.xlsx @60,1204 in=0 out=1
+node [file]File1.xlsx @60,1061 in=0 out=1
+node [file]File2.xlsx @60,918 in=0 out=1
+edge cross-sheet.xlsx::Sheet2 -> cross-sheet.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet2 -> circular.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet1 -> circular.xlsx::Sheet2 internal refs=1
+edge [file]External.xlsx -> external-ref.xlsx::Sheet1 external refs=1
+edge named-ranges.xlsx::Sheet2 -> named-ranges.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet2 -> structured-ref.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet3 -> structured-ref.xlsx::Sheet2 internal refs=1
+edge mixed-refs.xlsx::Sheet2 -> mixed-refs.xlsx::Sheet1 internal refs=3
+edge [file]Budget.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge mixed-refs.xlsx::Sheet3 -> mixed-refs.xlsx::Sheet1 internal refs=2
+edge [file]File1.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge [file]File2.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Income internal refs=4
+edge finance-model.xlsx::Income -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Balance -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Summary internal refs=2
+edge finance-model.xlsx::Balance -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::CashFlow -> finance-model.xlsx::Summary internal refs=1
+
+## mixed graph TB namedRanges+tables=false hidden=[]
+digest f10664a8a05923e9
+node cross-sheet.xlsx::Sheet1 @363,340 in=1 out=0
+node cross-sheet.xlsx::Sheet2 @242,60 in=0 out=1
+node circular.xlsx::Sheet1 @0,60 in=1 out=1
+node circular.xlsx::Sheet2 @121,340 in=1 out=1
+node external-ref.xlsx::Sheet1 @605,340 in=1 out=0
+node named-ranges.xlsx::Sheet1 @1331,340 in=1 out=0
+node named-ranges.xlsx::Sheet2 @847,176 in=0 out=1
+node structured-ref.xlsx::Sheet1 @726,504 in=1 out=0
+node structured-ref.xlsx::Sheet2 @847,340 in=1 out=1
+node structured-ref.xlsx::Sheet3 @726,60 in=0 out=1
+node mixed-refs.xlsx::Sheet1 @1089,340 in=5 out=0
+node mixed-refs.xlsx::Sheet2 @1210,60 in=0 out=1
+node mixed-refs.xlsx::Sheet3 @968,60 in=0 out=1
+node finance-model.xlsx::Assumptions @1089,176 in=0 out=3
+node finance-model.xlsx::Income @1573,340 in=1 out=3
+node finance-model.xlsx::Balance @968,504 in=2 out=2
+node finance-model.xlsx::CashFlow @847,668 in=2 out=1
+node finance-model.xlsx::Summary @847,832 in=4 out=0
+node [file]External.xlsx @484,60 in=0 out=1
+node [file]Budget.xlsx @605,176 in=0 out=1
+node [file]File1.xlsx @1694,60 in=0 out=1
+node [file]File2.xlsx @1452,60 in=0 out=1
+edge cross-sheet.xlsx::Sheet2 -> cross-sheet.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet2 -> circular.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet1 -> circular.xlsx::Sheet2 internal refs=1
+edge [file]External.xlsx -> external-ref.xlsx::Sheet1 external refs=1
+edge named-ranges.xlsx::Sheet2 -> named-ranges.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet2 -> structured-ref.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet3 -> structured-ref.xlsx::Sheet2 internal refs=1
+edge mixed-refs.xlsx::Sheet2 -> mixed-refs.xlsx::Sheet1 internal refs=3
+edge [file]Budget.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge mixed-refs.xlsx::Sheet3 -> mixed-refs.xlsx::Sheet1 internal refs=2
+edge [file]File1.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge [file]File2.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Income internal refs=4
+edge finance-model.xlsx::Income -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Balance -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Summary internal refs=2
+edge finance-model.xlsx::Balance -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::CashFlow -> finance-model.xlsx::Summary internal refs=1
+
+## mixed graph LR namedRanges+tables=true hidden=[]
+digest df6eb5bfa1be048b
+node cross-sheet.xlsx::Sheet1 @380,795 in=1 out=0
+node cross-sheet.xlsx::Sheet2 @60,795 in=0 out=1
+node circular.xlsx::Sheet1 @60,652 in=1 out=1
+node circular.xlsx::Sheet2 @380,652 in=1 out=1
+node external-ref.xlsx::Sheet1 @380,938 in=1 out=0
+node named-ranges.xlsx::Sheet1 @380,1224 in=1 out=0
+node named-ranges.xlsx::Sheet2 @60,1224 in=0 out=1
+node structured-ref.xlsx::Sheet1 @700,1367 in=1 out=0
+node structured-ref.xlsx::Sheet2 @380,1367 in=1 out=1
+node structured-ref.xlsx::Sheet3 @60,1367 in=0 out=1
+node mixed-refs.xlsx::Sheet1 @700,386.75 in=6 out=0
+node mixed-refs.xlsx::Sheet2 @60,458.25 in=0 out=2
+node mixed-refs.xlsx::Sheet3 @380,1081 in=0 out=1
+node finance-model.xlsx::Assumptions @60,1520 in=0 out=3
+node finance-model.xlsx::Income @380,1530 in=1 out=3
+node finance-model.xlsx::Balance @700,1611.5 in=2 out=2
+node finance-model.xlsx::CashFlow @1020,1652.25 in=2 out=1
+node finance-model.xlsx::Summary @1340,1550 in=4 out=0
+node [file]External.xlsx @60,938 in=0 out=1
+node [file]Budget.xlsx @380,60 in=0 out=1
+node [nr]mixed-refs.xlsx::TaxRate @380,509 in=1 out=1
+node [file]File1.xlsx @380,203 in=0 out=1
+node [file]File2.xlsx @380,346 in=0 out=1
+edge cross-sheet.xlsx::Sheet2 -> cross-sheet.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet2 -> circular.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet1 -> circular.xlsx::Sheet2 internal refs=1
+edge [file]External.xlsx -> external-ref.xlsx::Sheet1 external refs=1
+edge named-ranges.xlsx::Sheet2 -> named-ranges.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet2 -> structured-ref.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet3 -> structured-ref.xlsx::Sheet2 internal refs=1
+edge mixed-refs.xlsx::Sheet2 -> mixed-refs.xlsx::Sheet1 internal refs=2
+edge [file]Budget.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge mixed-refs.xlsx::Sheet3 -> mixed-refs.xlsx::Sheet1 internal refs=2
+edge mixed-refs.xlsx::Sheet2 -> [nr]mixed-refs.xlsx::TaxRate named-range refs=1
+edge [nr]mixed-refs.xlsx::TaxRate -> mixed-refs.xlsx::Sheet1 named-range refs=1
+edge [file]File1.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge [file]File2.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Income internal refs=4
+edge finance-model.xlsx::Income -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Balance -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Summary internal refs=2
+edge finance-model.xlsx::Balance -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::CashFlow -> finance-model.xlsx::Summary internal refs=1
+
+## mixed graph TB namedRanges+tables=true hidden=[]
+digest 23a4ba2ce9497f77
+node cross-sheet.xlsx::Sheet1 @1210,224 in=1 out=0
+node cross-sheet.xlsx::Sheet2 @605,60 in=0 out=1
+node circular.xlsx::Sheet1 @363,60 in=1 out=1
+node circular.xlsx::Sheet2 @968,224 in=1 out=1
+node external-ref.xlsx::Sheet1 @1452,224 in=1 out=0
+node named-ranges.xlsx::Sheet1 @605,340 in=1 out=0
+node named-ranges.xlsx::Sheet2 @1089,60 in=0 out=1
+node structured-ref.xlsx::Sheet1 @847,504 in=1 out=0
+node structured-ref.xlsx::Sheet2 @847,340 in=1 out=1
+node structured-ref.xlsx::Sheet3 @1331,60 in=0 out=1
+node mixed-refs.xlsx::Sheet1 @605,504 in=6 out=0
+node mixed-refs.xlsx::Sheet2 @121,60 in=0 out=2
+node mixed-refs.xlsx::Sheet3 @1694,224 in=0 out=1
+node finance-model.xlsx::Assumptions @1573,60 in=0 out=3
+node finance-model.xlsx::Income @1089,340 in=1 out=3
+node finance-model.xlsx::Balance @1089,504 in=2 out=2
+node finance-model.xlsx::CashFlow @847,668 in=2 out=1
+node finance-model.xlsx::Summary @847,832 in=4 out=0
+node [file]External.xlsx @847,60 in=0 out=1
+node [file]Budget.xlsx @0,224 in=0 out=1
+node [nr]mixed-refs.xlsx::TaxRate @726,224 in=1 out=1
+node [file]File1.xlsx @242,224 in=0 out=1
+node [file]File2.xlsx @484,224 in=0 out=1
+edge cross-sheet.xlsx::Sheet2 -> cross-sheet.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet2 -> circular.xlsx::Sheet1 internal refs=1
+edge circular.xlsx::Sheet1 -> circular.xlsx::Sheet2 internal refs=1
+edge [file]External.xlsx -> external-ref.xlsx::Sheet1 external refs=1
+edge named-ranges.xlsx::Sheet2 -> named-ranges.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet2 -> structured-ref.xlsx::Sheet1 internal refs=1
+edge structured-ref.xlsx::Sheet3 -> structured-ref.xlsx::Sheet2 internal refs=1
+edge mixed-refs.xlsx::Sheet2 -> mixed-refs.xlsx::Sheet1 internal refs=2
+edge [file]Budget.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge mixed-refs.xlsx::Sheet3 -> mixed-refs.xlsx::Sheet1 internal refs=2
+edge mixed-refs.xlsx::Sheet2 -> [nr]mixed-refs.xlsx::TaxRate named-range refs=1
+edge [nr]mixed-refs.xlsx::TaxRate -> mixed-refs.xlsx::Sheet1 named-range refs=1
+edge [file]File1.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge [file]File2.xlsx -> mixed-refs.xlsx::Sheet1 external refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Income internal refs=4
+edge finance-model.xlsx::Income -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Balance internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Balance -> finance-model.xlsx::CashFlow internal refs=1
+edge finance-model.xlsx::Income -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::Assumptions -> finance-model.xlsx::Summary internal refs=2
+edge finance-model.xlsx::Balance -> finance-model.xlsx::Summary internal refs=1
+edge finance-model.xlsx::CashFlow -> finance-model.xlsx::Summary internal refs=1
+
+## mixed overview LR namedRanges+tables=false hidden=[]
+digest c8a31199b1a3abc9
+node [file]cross-sheet.xlsx @60,775 in=0 out=0
+node [file]circular.xlsx @60,632 in=0 out=0
+node [file]external-ref.xlsx @380,489 in=1 out=0
+node [file]named-ranges.xlsx @60,1061 in=0 out=0
+node [file]structured-ref.xlsx @60,1204 in=0 out=0
+node [file]mixed-refs.xlsx @380,203 in=3 out=0
+node [file]finance-model.xlsx @60,918 in=0 out=0
+node [file]External.xlsx @60,489 in=0 out=1
+node [file]Budget.xlsx @60,346 in=0 out=1
+node [file]File1.xlsx @60,203 in=0 out=1
+node [file]File2.xlsx @60,60 in=0 out=1
+edge [file]External.xlsx -> [file]external-ref.xlsx external refs=1
+edge [file]Budget.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File1.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File2.xlsx -> [file]mixed-refs.xlsx external refs=1
+
+## mixed overview TB namedRanges+tables=false hidden=[]
+digest c8a31199b1a3abc9
+node [file]cross-sheet.xlsx @60,775 in=0 out=0
+node [file]circular.xlsx @60,632 in=0 out=0
+node [file]external-ref.xlsx @380,489 in=1 out=0
+node [file]named-ranges.xlsx @60,1061 in=0 out=0
+node [file]structured-ref.xlsx @60,1204 in=0 out=0
+node [file]mixed-refs.xlsx @380,203 in=3 out=0
+node [file]finance-model.xlsx @60,918 in=0 out=0
+node [file]External.xlsx @60,489 in=0 out=1
+node [file]Budget.xlsx @60,346 in=0 out=1
+node [file]File1.xlsx @60,203 in=0 out=1
+node [file]File2.xlsx @60,60 in=0 out=1
+edge [file]External.xlsx -> [file]external-ref.xlsx external refs=1
+edge [file]Budget.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File1.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File2.xlsx -> [file]mixed-refs.xlsx external refs=1
+
+## mixed overview LR namedRanges+tables=true hidden=[]
+digest c8a31199b1a3abc9
+node [file]cross-sheet.xlsx @60,775 in=0 out=0
+node [file]circular.xlsx @60,632 in=0 out=0
+node [file]external-ref.xlsx @380,489 in=1 out=0
+node [file]named-ranges.xlsx @60,1061 in=0 out=0
+node [file]structured-ref.xlsx @60,1204 in=0 out=0
+node [file]mixed-refs.xlsx @380,203 in=3 out=0
+node [file]finance-model.xlsx @60,918 in=0 out=0
+node [file]External.xlsx @60,489 in=0 out=1
+node [file]Budget.xlsx @60,346 in=0 out=1
+node [file]File1.xlsx @60,203 in=0 out=1
+node [file]File2.xlsx @60,60 in=0 out=1
+edge [file]External.xlsx -> [file]external-ref.xlsx external refs=1
+edge [file]Budget.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File1.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File2.xlsx -> [file]mixed-refs.xlsx external refs=1
+
+## mixed overview TB namedRanges+tables=true hidden=[]
+digest c8a31199b1a3abc9
+node [file]cross-sheet.xlsx @60,775 in=0 out=0
+node [file]circular.xlsx @60,632 in=0 out=0
+node [file]external-ref.xlsx @380,489 in=1 out=0
+node [file]named-ranges.xlsx @60,1061 in=0 out=0
+node [file]structured-ref.xlsx @60,1204 in=0 out=0
+node [file]mixed-refs.xlsx @380,203 in=3 out=0
+node [file]finance-model.xlsx @60,918 in=0 out=0
+node [file]External.xlsx @60,489 in=0 out=1
+node [file]Budget.xlsx @60,346 in=0 out=1
+node [file]File1.xlsx @60,203 in=0 out=1
+node [file]File2.xlsx @60,60 in=0 out=1
+edge [file]External.xlsx -> [file]external-ref.xlsx external refs=1
+edge [file]Budget.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File1.xlsx -> [file]mixed-refs.xlsx external refs=1
+edge [file]File2.xlsx -> [file]mixed-refs.xlsx external refs=1

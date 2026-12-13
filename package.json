@@ -29,6 +29,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.test.json --noEmit",
     "preview": "vite preview",
     "prepare": "husky",
     "tauri": "tauri",
