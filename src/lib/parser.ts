@@ -193,6 +193,11 @@ export function maskStringLiterals(formula: string): string {
 
 // ── Reference extraction ────────────────────────────────────────────────────
 
+/** The workbook in a `[Book.xlsx]` qualifier ending right at `index`, if any. */
+function externalWorkbookBefore(formula: string, index: number): string | null {
+  return /\[([^\]]+)\]$/.exec(formula.slice(0, index))?.[1] ?? null;
+}
+
 export function extractReferences(
   sheet: XLSX.WorkSheet,
   sheetName: string,
@@ -245,7 +250,6 @@ export function extractReferences(
 
     workload.totalFormulas++;
 
-    REF_WITH_CELL_RE.lastIndex = 0;
     let match: RegExpExecArray | null;
     // Group matches per (workbook, sheet) pair within this formula
     const byTarget = new Map<string, SheetReference>();
@@ -284,11 +288,25 @@ export function extractReferences(
       byTarget.get(key)!.cells.push(cellRange);
     }
 
+    // External 3D references ([Book.xlsx]Jan:Mar!A1) are recorded in the 3D
+    // pass below, so the first pass skips the end sheet it would otherwise take
+    // for a local one.
+    const externalSpans3D: Array<[number, number]> = [];
+    REF_3D_RE.lastIndex = 0;
+    while ((match = REF_3D_RE.exec(maskedFormula)) !== null) {
+      if (externalWorkbookBefore(maskedFormula, match.index)) {
+        externalSpans3D.push([match.index, match.index + match[0].length]);
+      }
+    }
+
+    REF_WITH_CELL_RE.lastIndex = 0;
     while ((match = REF_WITH_CELL_RE.exec(maskedFormula)) !== null) {
       const [, wbQuoted, sheetQuoted, wbUnquoted, sheetUnquoted, cellRange] = match;
       if (!wbQuoted && sheetQuoted && match.index > 0 && maskedFormula[match.index - 1] === ']') {
         continue;
       }
+      const at = match.index;
+      if (externalSpans3D.some(([start, end]) => at > start && at < end)) continue;
       addFormulaReference(
         wbQuoted ?? wbUnquoted ?? null,
         sheetQuoted ? unescapeQuotedSheetName(sheetQuoted) : sheetUnquoted,
@@ -366,16 +384,23 @@ export function extractReferences(
       }
     }
 
-    // 3D references (Jan:Mar!A1) cover every sheet from the first to the last
-    // in workbook order. The first pass already recorded the end sheet; this
-    // records the start sheet and, when both ends are in sheetNames, the sheets
-    // in between. All go through the same target-keyed path as plain refs.
+    // 3D references cover every sheet from the first to the last in workbook
+    // order. For a local one the first pass already recorded the end sheet;
+    // this records the start sheet and, when both ends are in sheetNames, the
+    // sheets in between. An external one records only its two ends, against
+    // that workbook, since its sheet order is unknown. All go through the same
+    // target-keyed path as plain refs.
     REF_3D_RE.lastIndex = 0;
     while ((match = REF_3D_RE.exec(maskedFormula)) !== null) {
       const [, startQuoted, endQuoted, startUnquoted, endUnquoted, cellRange] = match;
       const startSheet = startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted;
       const endSheet = endQuoted ? unescapeQuotedSheetName(endQuoted) : endUnquoted;
-      addFormulaReference(null, startSheet, cellRange);
+      const external = externalWorkbookBefore(maskedFormula, match.index);
+      addFormulaReference(external, startSheet, cellRange);
+      if (external) {
+        addFormulaReference(external, endSheet, cellRange);
+        continue;
+      }
       const a = sheetIndex.get(startSheet.toLowerCase());
       const b = sheetIndex.get(endSheet.toLowerCase());
       if (a === undefined || b === undefined) continue;

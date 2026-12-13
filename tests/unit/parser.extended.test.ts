@@ -105,6 +105,16 @@ describe('extractReferences — 3D references (PARSE-19)', () => {
     expect(references.map((r) => r.targetSheet).sort()).toEqual(['Dec', 'Jan'])
   })
 
+  it('PARSE-19n: an external 3D ref points at the other workbook, never at local sheets', () => {
+    const { references, workload } = refsFor('SUM([Other.xlsx]Jan:Mar!B5)', 'Summary', new Map(), months)
+    expect(references.map((r) => `${r.targetWorkbook}|${r.targetSheet}`).sort()).toEqual([
+      'Other.xlsx|Jan',
+      'Other.xlsx|Mar',
+    ])
+    expect(workload.crossFileRefs).toBe(2)
+    expect(workload.crossSheetRefs).toBe(0)
+  })
+
   it('PARSE-19m: parsing a workbook expands 3D refs using its own sheet order', () => {
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, { A1: { t: 'n', v: 0, f: 'SUM(Q1:Q4!B5)' }, '!ref': 'A1' }, 'Total')
