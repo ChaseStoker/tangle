@@ -84,7 +84,7 @@ test('E2E-08: clicking eye icon again restores hidden nodes', async ({ page }) =
   await expect(page.getByTestId('sheet-node')).toHaveCount(nodesBefore)
 })
 
-// E2E-09: Focus mode activates when clicking Focus button in detail panel
+// E2E-09: Focus mode activates when clicking Focus on the sheet's card
 test('E2E-09: clicking Focus activates focus mode panel', async ({ page }) => {
   await uploadFile(page, 'external-ref.xlsx')
   await waitForNodes(page)
@@ -95,7 +95,7 @@ test('E2E-09: clicking Focus activates focus mode panel', async ({ page }) => {
   // Wait for detail panel to appear (retries click on slower browsers)
   await waitForDetailPanel(page, firstNode)
 
-  // Click Focus button in detail panel
+  // Click Focus on the sheet's card
   // The button text is 'Focus' (or 'Focused' if already focused)
   await page.getByRole('button', { name: 'Focus' }).click()
 

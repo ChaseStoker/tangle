@@ -1,302 +1,144 @@
-import { memo, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useContext, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { NodeData } from '../../lib/graph';
-import { stripExcelExt } from '../../lib/graph';
-import { C, accessColor, accessLabel, alpha, nodeAccent, nodeKind, type NodeKind } from './constants';
+import { CAPSULE_H, CAPSULE_W } from '../../lib/islands';
+import { C, accessColor, accessLabel, nodeAccent, nodeKind } from './constants';
+import { SheetCardContext } from './sheetCard';
 
-const TABLE_ICON = (
-  <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h18M3 18h18M9 3v18M15 3v18" />
-);
-const NAMED_RANGE_ICON = (
-  <>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6z" />
-  </>
-);
-const FILE_ICON = (
-  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-);
+const CARD_W = 236;
 
-function HeaderIcon({ kind, accent }: { kind: NodeKind; accent: string }) {
-  if (kind === 'sheet') return null;
-  return (
-    <svg style={{ flexShrink: 0, marginTop: 2 }} width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={accent} strokeWidth={1.5} opacity={0.75}>
-      {kind === 'table' ? TABLE_ICON : kind === 'named-range' ? NAMED_RANGE_ICON : FILE_ICON}
-    </svg>
-  );
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
-function CountBadge({ outgoing, incoming, accent, accentDim }: {
-  outgoing: number;
-  incoming: number;
-  accent: string;
-  accentDim: string;
-}) {
-  if (outgoing === 0 && incoming === 0) return null;
-  return (
-    <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-      {outgoing > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 600,
-          color: accent, background: accentDim,
-          border: `1px solid ${alpha(accent, 20)}`,
-          borderRadius: 99, padding: '2px 7px',
-          display: 'inline-flex', alignItems: 'center', gap: 3,
-        }}>
-          ↗ {outgoing}
-        </span>
-      )}
-      {incoming > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 600,
-          color: C.textSecondary, background: C.surfaceHi,
-          border: `1px solid ${C.borderHover}`,
-          borderRadius: 99, padding: '2px 7px',
-          display: 'inline-flex', alignItems: 'center', gap: 3,
-        }}>
-          ↙ {incoming}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function SheetNodeImpl({ data, selected }: NodeProps<Node<NodeData>>) {
-  const [hovered, setHovered] = useState(false);
+/** Title, the number shown at the right of the capsule, and the lines under it when it opens. */
+function describe(data: NodeData) {
   const kind = nodeKind(data);
-  const accent = nodeAccent(data);
-  const dashed = kind === 'file';
-
-  const handleStyle: CSSProperties = {
-    background: accent.color,
-    width: 8, height: 8,
-    border: `2px solid ${C.surface}`,
-    boxShadow: `0 0 6px ${accent.glow}`,
-    transition: 'box-shadow 0.15s',
-  };
-
-  const containerStyle: CSSProperties = {
-    background: selected ? C.surfaceRaised : hovered ? C.surfaceHi : C.surface,
-    border: `1.5px ${dashed ? 'dashed' : 'solid'} ${
-      selected ? accent.color : hovered ? alpha(accent.color, 53) : kind === 'sheet' ? C.border : alpha(accent.color, 27)
-    }`,
-    borderRadius: 'var(--tg-node-radius)',
-    padding: '10px 14px 10px 18px',
-    minWidth: kind === 'sheet' ? 170 : 160,
-    cursor: 'pointer',
-    transition: 'all 0.15s ease',
-    position: 'relative',
-    boxShadow: selected
-      ? `0 0 0 1px ${alpha(accent.color, 40)}, 0 0 24px ${accent.glow}, 0 8px 32px rgba(0,0,0,0.5)`
-      : hovered
-        ? `0 0 16px ${accent.glowFaint}, 0 4px 16px rgba(0,0,0,0.4)`
-        : '0 2px 8px rgba(0,0,0,0.3)',
-  };
-
-  // Header content varies by kind. Sheet shows workbook+sheet stack; others
-  // show icon+title+sublabel.
-  let header: ReactNode;
-  if (kind === 'sheet') {
-    header = (
-      <>
-        <div style={{
-          fontSize: 9, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase',
-          color: C.textMuted, marginBottom: 2, maxWidth: 160,
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        }}>
-          {stripExcelExt(data.workbookName)}
-        </div>
-        <div style={{
-          fontSize: 13, fontWeight: 700,
-          color: selected || hovered ? C.textPrimary : C.textSecondary,
-          maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          transition: 'color 0.15s',
-        }}>
-          {data.sheetName}
-        </div>
-      </>
-    );
-  } else {
-    const title =
-      kind === 'table' ? (data.tableName ?? data.label) :
-      kind === 'named-range' ? (data.namedRangeName ?? data.label) :
-      data.sheetName;
-    const subLabel =
-      kind === 'table' ? (data.tableRef ?? 'table') :
-      kind === 'named-range' ? (data.namedRangeRef ?? 'named range') :
-      (data.isExternal ? 'external file' : `${data.sheetCount} sheet${data.sheetCount !== 1 ? 's' : ''}`);
-    header = (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7 }}>
-        <HeaderIcon kind={kind} accent={accent.color} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{
-            fontSize: 13, fontWeight: 700,
-            color: selected || hovered ? C.textPrimary : C.textSecondary,
-            maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            transition: 'color 0.15s',
-          }}>
-            {title}
-          </div>
-          <div style={{
-            fontSize: 9, color: accent.color, marginTop: 2, opacity: 0.8,
-            letterSpacing: '0.06em', fontWeight: 600,
-            ...(kind === 'file' ? { textTransform: 'uppercase' as const } : {}),
-          }}>
-            {subLabel}
-          </div>
-        </div>
-      </div>
-    );
+  const links = `reads ${data.incomingCount} · feeds ${data.outgoingCount}`;
+  switch (kind) {
+    case 'table':
+      return { title: data.tableName ?? data.label, badge: '', where: `Table in ${data.workbookName}`, meta: `${data.tableRef ?? ''} · ${links}` };
+    case 'named-range':
+      return { title: data.namedRangeName ?? data.label, badge: '', where: `Named range in ${data.workbookName}`, meta: `${data.namedRangeRef ?? ''} · ${links}` };
+    case 'file':
+      return { title: data.label, badge: '', where: data.workbookName, meta: `Not loaded · feeds ${data.outgoingCount}` };
+    case 'workbook':
+      return { title: data.label, badge: String(data.sheetCount ?? ''), where: data.workbookName, meta: `${plural(data.sheetCount ?? 0, 'sheet')} · ${links}` };
+    default: {
+      if (data.access) {
+        return { title: data.sheetName, badge: '', where: data.workbookName, meta: links };
+      }
+      const formulas = data.workload?.totalFormulas ?? 0;
+      return {
+        title: data.sheetName,
+        badge: formulas > 0 ? String(formulas) : '',
+        where: data.workbookName,
+        meta: `${data.isExternal ? 'Not loaded' : formulas > 0 ? plural(formulas, 'formula') : 'No formulas'} · ${links}`,
+      };
+    }
   }
+}
 
-  // Sheet badges have an extra workload chip + external marker.
-  const badges = kind === 'sheet' ? (
-    <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-      {data.access && (
-        <span data-testid="access-chip" style={{
-          fontSize: 10, fontWeight: 600,
-          color: accessColor(data.access), background: C.surfaceHi,
-          border: `1px solid ${alpha(accessColor(data.access), 27)}`,
-          borderRadius: 99, padding: '2px 7px',
-        }}>
-          {accessLabel(data.access)}
-        </span>
-      )}
-      {!data.access && data.workload && data.workload.totalFormulas > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 600,
-          color: C.textPrimary, background: C.surfaceHi,
-          border: `1px solid ${C.border}`,
-          borderRadius: 99, padding: '2px 7px',
-          display: 'inline-flex', alignItems: 'center', gap: 3,
-          fontFamily: 'var(--tg-font-mono)',
-        }}>
-          f(x) {data.workload.totalFormulas}
-        </span>
-      )}
-      {data.outgoingCount > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 600,
-          color: accent.color, background: accent.dim,
-          border: `1px solid ${alpha(accent.color, 20)}`,
-          borderRadius: 99, padding: '2px 7px',
-          display: 'inline-flex', alignItems: 'center', gap: 3,
-        }}>
-          ↗ {data.outgoingCount}
-        </span>
-      )}
-      {data.incomingCount > 0 && (
-        <span style={{
-          fontSize: 10, fontWeight: 600,
-          color: C.textSecondary, background: C.surfaceHi,
-          border: `1px solid ${C.borderHover}`,
-          borderRadius: 99, padding: '2px 7px',
-          display: 'inline-flex', alignItems: 'center', gap: 3,
-        }}>
-          ↙ {data.incomingCount}
-        </span>
-      )}
-      {data.isExternal && (
-        <span style={{
-          fontSize: 10, fontWeight: 600,
-          color: C.amber, background: C.amberDim,
-          border: `1px solid ${alpha(C.amber, 20)}`,
-          borderRadius: 99, padding: '2px 7px',
-        }}>
-          external
-        </span>
-      )}
+const hiddenHandle: CSSProperties = { opacity: 0, width: 1, height: 1, minWidth: 0, minHeight: 0, border: 0, pointerEvents: 'none' };
+
+/** A sheet as a capsule. Hovering peeks at its details; selecting it alone opens a compact card. */
+function SheetNodeImpl({ id, data, selected }: NodeProps<Node<NodeData>>) {
+  const [hovered, setHovered] = useState(false);
+  const card = useContext(SheetCardContext);
+  const kind = nodeKind(data);
+  const accent = data.access ? accessColor(data.access) : nodeAccent(data).color;
+  const { title, badge, where, meta } = describe(data);
+  const open = card.cardNodeId === id;
+  const peek = hovered && !open;
+  const focused = card.focusNodeId === id;
+
+  const row = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: CAPSULE_H, padding: '0 14px', boxSizing: 'border-box' }}>
+      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: kind === 'table' || kind === 'named-range' ? 2 : '50%', flexShrink: 0, background: accent }} />
+      <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: C.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {title}
+      </span>
+      {badge && <span style={{ fontSize: 12, color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>{badge}</span>}
     </div>
-  ) : (
-    <CountBadge
-      outgoing={data.outgoingCount}
-      incoming={kind === 'file' ? 0 : data.incomingCount}
-      accent={accent.color}
-      accentDim={accent.dim}
-    />
   );
 
+  const stop = (e: MouseEvent) => e.stopPropagation();
+
   return (
-    <div data-testid="sheet-node"
-      style={containerStyle}
+    <div
+      data-testid="sheet-node"
+      data-kind={kind}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      style={{
+        position: 'relative',
+        width: CAPSULE_W,
+        height: CAPSULE_H,
+        boxSizing: 'border-box',
+        borderRadius: CAPSULE_H / 2,
+        background: C.surface,
+        border: kind === 'file' ? `1.5px dashed ${accent}` : 'none',
+        boxShadow: selected ? `0 0 0 2px ${C.accent}, var(--tg-card-shadow)` : 'var(--tg-card-shadow)',
+        cursor: 'pointer',
+        transition: 'box-shadow 0.2s',
+      }}
     >
-      {/* Left accent bar */}
-      <div style={{
-        position: 'absolute', left: 0, top: 10, bottom: 10,
-        width: 3, borderRadius: '0 3px 3px 0',
-        background: selected ? accent.color : hovered ? alpha(accent.color, 60) : alpha(accent.color, 33),
-        transition: 'background 0.15s',
-        boxShadow: selected ? `0 0 8px ${accent.glow}` : 'none',
-      }} />
+      <Handle type="target" position={Position.Left} style={hiddenHandle} />
+      {row}
+      <Handle type="source" position={Position.Right} style={hiddenHandle} />
 
-      <Handle type="target" position={Position.Left} style={handleStyle} />
-      {header}
-      {badges}
-      <Handle type="source" position={Position.Right} style={handleStyle} />
-
-      {/* Hover tooltip — sheet kind only */}
-      {kind === 'sheet' && hovered && !selected && (
-        <div style={{
-          position: 'absolute',
-          bottom: 'calc(100% + 10px)',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 200,
-          pointerEvents: 'none',
-        }}>
-          <div style={{
-            background: C.bgPanel,
-            border: `1px solid ${C.border}`,
-            borderRadius: 12,
-            padding: '10px 13px',
-            minWidth: 190,
-            boxShadow: '0 16px 48px rgba(0,0,0,0.8)',
-          }}>
-            <div style={{ fontWeight: 700, fontSize: 13, color: C.textPrimary, marginBottom: 2 }}>
-              {data.sheetName}
-            </div>
-            <div style={{ fontSize: 10, color: C.textMuted, marginBottom: 8 }}>
-              {data.workbookName}
-            </div>
-            <div style={{ fontSize: 11, color: C.textSecondary, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {data.outgoingCount > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: C.accent }}>↗</span>
-                  {data.outgoingCount} outgoing ref{data.outgoingCount !== 1 ? 's' : ''}
-                </div>
-              )}
-              {data.incomingCount > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: C.textMuted }}>↙</span>
-                  {data.incomingCount} incoming ref{data.incomingCount !== 1 ? 's' : ''}
-                </div>
-              )}
-              {data.outgoingCount === 0 && data.incomingCount === 0 && (
-                <span style={{ color: C.textMuted }}>No cross-sheet references</span>
-              )}
-            </div>
-            {data.isExternal && (
-              <div style={{
-                marginTop: 8, paddingTop: 8,
-                borderTop: `1px solid ${C.border}`,
-                fontSize: 10, color: C.amber,
-              }}>
-                File not uploaded
-              </div>
+      {(peek || open) && (
+        <div
+          data-testid={open ? 'sheet-card' : 'sheet-peek'}
+          className={open ? 'nodrag nopan' : undefined}
+          onClick={open ? stop : undefined}
+          style={{
+            position: 'absolute', left: 0, top: 0, width: CARD_W, zIndex: 2,
+            boxSizing: 'border-box', borderRadius: open ? 22 : CAPSULE_H / 2,
+            background: C.surface,
+            boxShadow: open
+              ? `0 0 0 2px ${C.accent}, 0 24px 60px rgba(0,0,0,0.18)`
+              : `0 0 0 1.5px ${C.accent}, 0 12px 32px rgba(0,0,0,0.14)`,
+            pointerEvents: open ? 'auto' : 'none',
+            cursor: 'default',
+          }}
+        >
+          {row}
+          <div style={{ padding: '0 14px 12px 29px', marginTop: -4, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, color: C.textSecondary }}>
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{where}</span>
+            {data.access && (
+              <span data-testid="access-chip" style={{ fontWeight: 600, color: accessColor(data.access) }}>{accessLabel(data.access)}</span>
             )}
+            <span>{meta}</span>
+            {peek && <span style={{ color: C.accent }}>Click for details</span>}
           </div>
-          {/* Arrow */}
-          <div style={{ display: 'flex', justifyContent: 'center', marginTop: -5 }}>
-            <div style={{
-              width: 10, height: 10,
-              background: C.bgPanel,
-              border: `1px solid ${C.border}`,
-              borderTop: 'none', borderLeft: 'none',
-              transform: 'rotate(45deg)',
-            }} />
-          </div>
+          {open && (
+            <div style={{ display: 'flex', gap: 6, padding: '0 14px 12px' }}>
+              <button
+                type="button"
+                onClick={(e) => { stop(e); if (focused) card.onExitFocus(); else card.onFocus(id); }}
+                style={{
+                  flex: 1.3, height: 30, border: 0, borderRadius: 15, cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  fontSize: 12, fontWeight: 600,
+                  background: focused ? C.surfaceHi : C.accent,
+                  color: focused ? C.textPrimary : 'var(--tg-on-accent)',
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                  <circle cx="12" cy="12" r="3.5" /><path d="M2 12h5M17 12h5M4 6l4 3M4 18l4-3M20 6l-4 3M20 18l-4-3" />
+                </svg>
+                {focused ? 'Exit focus' : 'Focus'}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { stop(e); card.onClose(); }}
+                style={{ flex: 1, height: 30, border: 0, borderRadius: 15, cursor: 'pointer', fontSize: 12, fontWeight: 600, background: C.surfaceHi, color: C.textPrimary }}
+              >
+                Close
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

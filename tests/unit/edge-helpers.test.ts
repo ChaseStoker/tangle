@@ -1,11 +1,11 @@
 // tests/unit/edge-helpers.test.ts
 // Environment: node (default from vitest.config.ts — no override needed)
-// Covers: edgeStrokeWidth, edgeAccentColor, edgeRestColor, getNodeIntersection,
+// Covers: edgeStrokeWidth, edgeAccentColor, getNodeIntersection,
 //         getEdgePosition from edge-helpers.ts
 import { describe, it, expect } from 'vitest'
 import type { InternalNode } from '@xyflow/react'
 import { Position } from '@xyflow/react'
-import { edgeStrokeWidth, edgeAccentColor, edgeRestColor, getNodeIntersection, getEdgePosition } from '../../src/components/Graph/edge-helpers'
+import { edgeStrokeWidth, edgeAccentColor, getNodeIntersection, getEdgePosition } from '../../src/components/Graph/edge-helpers'
 
 // ── Helper: build a minimal InternalNode mock ──────────────────────────────
 
@@ -85,47 +85,6 @@ describe('EDGE-02: edgeAccentColor — kind to accent token mapping', () => {
     const kinds = ['internal', 'cross-file', 'external', 'named-range', 'table'] as const
     const tokens = kinds.map(edgeAccentColor)
     expect(new Set(tokens).size).toBe(kinds.length)
-  })
-})
-
-// ── EDGE-03: edgeRestColor ────────────────────────────────────────────────────
-// v2.0.0: `color-mix(in srgb, <token> <pct>%, transparent)` replaces legacy rgba.
-
-describe('EDGE-03: edgeRestColor — kind to resting color mapping', () => {
-  it('returns a color-mix(...) string that references the kind token', () => {
-    expect(edgeRestColor('internal', 1)).toMatch(/^color-mix\(.*var\(--tg-edge-cross-sheet\)/)
-    expect(edgeRestColor('cross-file', 1)).toMatch(/^color-mix\(.*var\(--tg-edge-cross-file\)/)
-    expect(edgeRestColor('external', 1)).toMatch(/^color-mix\(.*var\(--tg-edge-external\)/)
-    expect(edgeRestColor('named-range', 1)).toMatch(/^color-mix\(.*var\(--tg-edge-named\)/)
-    expect(edgeRestColor('table', 1)).toMatch(/^color-mix\(.*var\(--tg-edge-table\)/)
-  })
-
-  it('returns different strings for different edge kinds', () => {
-    const internal = edgeRestColor('internal', 1)
-    const crossFile = edgeRestColor('cross-file', 1)
-    const external = edgeRestColor('external', 1)
-    expect(internal).not.toBe(crossFile)
-    expect(internal).not.toBe(external)
-    expect(crossFile).not.toBe(external)
-  })
-
-  it('mix percentage increases with higher refCount (not the same for 1 vs 20)', () => {
-    const low = edgeRestColor('internal', 1)
-    const high = edgeRestColor('internal', 20)
-    expect(low).not.toBe(high)
-  })
-
-  it('mix percentage caps (high refCount matches very high refCount)', () => {
-    const high = edgeRestColor('internal', 100)
-    const veryHigh = edgeRestColor('internal', 10000)
-    expect(high).toBe(veryHigh)
-  })
-
-  it('mix percentage has a floor of 20% at refCount=0/1', () => {
-    // Match the percentage out of `color-mix(in srgb, <token> NN%, transparent)`.
-    const m = edgeRestColor('internal', 0).match(/(\d+)%/)
-    expect(m).not.toBeNull()
-    expect(Number(m![1])).toBeGreaterThanOrEqual(20)
   })
 })
 

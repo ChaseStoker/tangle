@@ -10,8 +10,9 @@ const base: NodeData = {
 }
 
 describe('nodeKind (one rule for canvas, detail panel and minimap)', () => {
-  it('KIND-01: file nodes are files whether uploaded or external', () => {
-    expect(nodeKind({ ...base, isFileNode: true })).toBe('file')
+  it('KIND-01: a loaded workbook is a workbook; one only named in formulas is an external file', () => {
+    // Overview draws loaded workbooks as file nodes; they must not look external.
+    expect(nodeKind({ ...base, isFileNode: true })).toBe('workbook')
     expect(nodeKind({ ...base, isFileNode: true, isExternal: true })).toBe('file')
   })
 

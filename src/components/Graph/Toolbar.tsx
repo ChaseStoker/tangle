@@ -147,6 +147,7 @@ const DIRECTION_OPTIONS: { dir: LayoutDirection; label: string; title: string }[
 ];
 
 const ADVANCED_LAYOUT_OPTIONS: { algorithm: LayoutAlgorithm; label: string; description: string }[] = [
+  { algorithm: 'islands', label: 'Islands', description: 'Sheets grouped by workbook' },
   { algorithm: 'classic', label: 'Classic', description: 'The earlier layered random layout' },
   { algorithm: 'structured', label: 'Layered', description: 'Clean hierarchical flow layout' },
   { algorithm: 'organic', label: 'Fruchterman-Reingold', description: 'Force-directed' },
@@ -335,13 +336,13 @@ export function Toolbar({
                     <button
                       type="button"
                       data-testid="layout-reset"
-                      aria-pressed={layoutAlgorithm === 'structured'}
+                      aria-pressed={layoutAlgorithm === 'islands'}
                       onClick={() => { onResetLayout(); setReorganizeOpen(false); }}
-                      title="Reset to the default structured layout"
+                      title="Reset to the default layout: sheets grouped by workbook"
                       style={menuItemStyle}
                     >
                       Reset
-                      {layoutAlgorithm === 'structured' && <span style={{ color: C.accent }}>✓</span>}
+                      {layoutAlgorithm === 'islands' && <span style={{ color: C.accent }}>✓</span>}
                     </button>
                   )}
                   {onRandomizeLayout && (

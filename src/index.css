@@ -210,3 +210,9 @@ html, body, #root {
   color: var(--tg-text-faint) !important;
 }
 .react-flow__attribution a { color: var(--tg-text-faint) !important; }
+
+/* A hovered or selected node sits above its neighbours, so its peek or card is not covered. */
+.react-flow__node:hover,
+.react-flow__node.selected {
+  z-index: 1000 !important;
+}

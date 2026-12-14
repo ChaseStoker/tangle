@@ -4,6 +4,7 @@ import {
   getBezierPath,
   useInternalNode,
   type EdgeProps,
+  type InternalNode,
 } from '@xyflow/react';
 import type { EdgeData, NodeData } from '../../lib/graph';
 import { C, alpha } from './constants';
@@ -26,6 +27,43 @@ function ensureFlowStyles() {
     }
   `;
   document.head.appendChild(style);
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+function boxOf(node: InternalNode): Box {
+  return {
+    x: node.internals.positionAbsolute.x,
+    y: node.internals.positionAbsolute.y,
+    w: node.measured?.width ?? 0,
+    h: node.measured?.height ?? 0,
+  };
+}
+
+/**
+ * A link between two sheets in the same row, or the same column, that are not
+ * neighbours would run straight through the sheets between them. It arcs over
+ * the row (or beside the column) instead. Returns [path, labelX, labelY].
+ */
+function skipArc(sourceNode: InternalNode, targetNode: InternalNode): [string, number, number] | null {
+  const a = boxOf(sourceNode);
+  const b = boxOf(targetNode);
+  if (!a.w || !b.w) return null;
+  const ay = a.y + a.h / 2, by = b.y + b.h / 2;
+  const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
+  if (Math.abs(ay - by) < 4 && Math.abs(bx - ax) > a.w * 1.5) {
+    const top = Math.min(a.y, b.y) - 26 - Math.min(Math.abs(bx - ax) / 7, 60);
+    const dir = Math.sign(bx - ax);
+    const path = `M${ax} ${a.y} C${ax + dir * 30} ${top} ${bx - dir * 30} ${top} ${bx} ${b.y - 3}`;
+    return [path, (ax + bx) / 2, top + (Math.min(a.y, b.y) - top) * 0.25];
+  }
+  if (Math.abs(ax - bx) < 4 && Math.abs(by - ay) > a.h * 1.5) {
+    const right = Math.max(a.x + a.w, b.x + b.w);
+    const bend = 34 + Math.abs(by - ay) / 6;
+    const path = `M${right} ${ay} C${right + bend} ${ay} ${right + bend} ${by} ${right + 3} ${by}`;
+    return [path, right + bend * 0.75, (ay + by) / 2];
+  }
+  return null;
 }
 
 function WeightedEdgeImpl({
@@ -55,7 +93,7 @@ function WeightedEdgeImpl({
     tx = tgtPt.x; ty = tgtPt.y; tp = getEdgePosition(targetNode, tgtPt);
   }
 
-  const [edgePath, labelX, labelY] = getBezierPath({
+  const [edgePath, labelX, labelY] = (sourceNode && targetNode && skipArc(sourceNode, targetNode)) || getBezierPath({
     sourceX: sx, sourceY: sy, sourcePosition: sp,
     targetX: tx, targetY: ty, targetPosition: tp,
   });
@@ -117,8 +155,8 @@ function WeightedEdgeImpl({
         </>
       )}
 
-      {/* Count badge — only shown when there's more than 1 reference */}
-      {refCount > 1 && (
+      {/* Count badge: on highlighted or hovered links with more than one reference */}
+      {refCount > 1 && (animated || hovered) && (
         <EdgeLabelRenderer>
           <div
             className="nodrag nopan"

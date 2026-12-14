@@ -1,0 +1,99 @@
+// tests/unit/islands.test.ts
+// Covers the islands layout: one region per workbook, no overlaps, stable output.
+import { describe, it, expect } from 'vitest'
+import type { SheetReference, WorkbookFile } from '../../src/types'
+import { applyLayoutAlgorithm, buildGraph } from '../../src/lib/graph'
+import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds, islandsLayout } from '../../src/lib/islands'
+
+function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
+  return { targetWorkbook, targetSheet, cells: ['A1'], formula: `${targetSheet}!A1`, sourceCell: 'B1' }
+}
+
+function workbook(name: string, sheets: Record<string, SheetReference[]>): WorkbookFile {
+  return {
+    id: name, name, originalName: name, namedRanges: [], tables: [],
+    sheets: Object.entries(sheets).map(([sheetName, references]) => ({
+      workbookName: name, sheetName, references,
+      workload: { totalFormulas: references.length, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 },
+    })),
+  }
+}
+
+const model = [
+  workbook('Drivers.xlsx', { Macro: [ref('Market.xlsx', 'Prices')], FX: [] }),
+  workbook('Model.xlsx', {
+    Inputs: [ref('Drivers.xlsx', 'Macro'), ref('Drivers.xlsx', 'FX')],
+    Revenue: [ref(null, 'Inputs')],
+    Costs: [ref(null, 'Inputs')],
+    Summary: [ref(null, 'Revenue'), ref(null, 'Costs'), ref(null, 'Inputs')],
+  }),
+  workbook('Report.xlsx', { Dashboard: [ref('Model.xlsx', 'Summary')] }),
+]
+
+const size = () => ({ width: CAPSULE_W, height: CAPSULE_H })
+
+function laidOut() {
+  const { nodes, edges } = buildGraph(model)
+  return { nodes: islandsLayout(nodes, edges), edges }
+}
+
+describe('islandsLayout', () => {
+  it('ISL-01: draws one island per workbook, external files included', () => {
+    const { nodes, edges } = laidOut()
+    const islands = islandBounds(nodes, edges, size)
+    expect(islands.map((i) => i.workbookName)).toEqual(['Drivers.xlsx', 'Market.xlsx', 'Model.xlsx', 'Report.xlsx'])
+    expect(islands.find((i) => i.workbookName === 'Market.xlsx')!.external).toBe(true)
+    expect(islands.find((i) => i.workbookName === 'Model.xlsx')!.external).toBe(false)
+    expect(islands.find((i) => i.workbookName === 'Model.xlsx')!.sheetCount).toBe(4)
+  })
+
+  it('ISL-02: islands never overlap', () => {
+    const { nodes, edges } = laidOut()
+    const islands = islandBounds(nodes, edges, size)
+    for (const a of islands) {
+      for (const b of islands) {
+        if (a === b) continue
+        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+        expect(apart, `${a.workbookName} overlaps ${b.workbookName}`).toBe(true)
+      }
+    }
+  })
+
+  it('ISL-03: inside an island, a sheet sits right of the sheets it reads', () => {
+    const { nodes } = laidOut()
+    const at = (sheet: string) => nodes.find((n) => n.data.sheetName === sheet)!.position
+    expect(at('Revenue').x).toBeGreaterThan(at('Inputs').x)
+    expect(at('Summary').x).toBeGreaterThan(at('Revenue').x)
+  })
+
+  it('ISL-04: gives the same positions for the same input, in any order', () => {
+    const { nodes, edges } = buildGraph(model)
+    const first = islandsLayout(nodes, edges).map((n) => [n.id, n.position])
+    const shuffled = islandsLayout([...nodes].reverse(), [...edges].reverse())
+    const second = new Map(shuffled.map((n) => [n.id, n.position]))
+    for (const [id, position] of first) expect(second.get(id as string)).toEqual(position)
+  })
+
+  it('ISL-05: leaves room above an island for links that arc over its sheets', () => {
+    // Summary reads Inputs two columns away in the same row, so that link arcs.
+    const { nodes, edges } = laidOut()
+    const island = islandBounds(nodes, edges, size).find((i) => i.workbookName === 'Model.xlsx')!
+    const top = Math.min(...nodes.filter((n) => n.data.workbookName === 'Model.xlsx').map((n) => n.position.y))
+    expect(top - island.y).toBe(ISLAND_PAD.top + ARC_ROOM)
+  })
+
+  it('ISL-06: survives a circular reference', () => {
+    const loop = [workbook('Loop.xlsx', { A: [ref(null, 'B')], B: [ref(null, 'A')] })]
+    const { nodes, edges } = buildGraph(loop)
+    const placed = applyLayoutAlgorithm(nodes, edges, 'islands')
+    expect(placed.every((n) => Number.isFinite(n.position.x) && Number.isFinite(n.position.y))).toBe(true)
+    expect(placed[0].position).not.toEqual(placed[1].position)
+  })
+
+  it('ISL-07: top to bottom stacks an island\'s chain downwards', () => {
+    const { nodes, edges } = buildGraph(model)
+    const placed = islandsLayout(nodes, edges, 'TB')
+    const at = (sheet: string) => placed.find((n) => n.data.sheetName === sheet)!.position
+    expect(at('Revenue').y).toBeGreaterThan(at('Inputs').y)
+  })
+})
