@@ -195,6 +195,8 @@ test('E2E-37b: a selected sheet under the pane slides into view', async ({ page 
   await page.mouse.down()
   await page.mouse.move(from.x + (viewportSize.width - 150 - box.x), from.y, { steps: 8 })
   await page.mouse.up()
+  // d3 swallows a click that lands in the same tick as the end of a drag; real users are never that fast.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
   await node.click({ force: true })
   await expect(page.getByTestId('detail-panel')).toBeVisible()
