@@ -1,0 +1,1646 @@
+## actuarial-reserving: 4 workbooks, graph 41 nodes / 58 edges
+file Assumptions.xlsx sheets=5 names=10 tables=0
+  name ValDate -> !Control $B$3
+  name Scenario -> !Control $B$6
+  name DiscountFlag -> !Control $B$7
+  name Trend -> ! 0.035
+  name ValYearA -> !YEAR(Control $B$3)
+  name SpotCurve -> !Discount Curve $E$5:$E$14
+  name ELR_Table -> !ELR $A$5:$D$14
+  name Tail -> !Tail Factors $B$7
+  name Tail@LDF Selections -> !Tail Factors $B$5
+  name Tail@ELR -> !Tail Factors $C$5
+  sheet Control formulas=1 within=0 cross=1 file=0
+    -> !Tail Factors via Tail x1
+  sheet ELR formulas=11 within=0 cross=21 file=0
+    -> ! via Trend x10
+    -> !Tail Factors via Tail x1
+    -> !YEAR(Control via ValYearA x10
+  sheet Tail Factors formulas=0 within=0 cross=0 file=0
+  sheet Discount Curve formulas=31 within=0 cross=10 file=0
+    -> !Control via Scenario x10
+  sheet LDF Selections formulas=1 within=0 cross=1 file=0
+    -> !Tail Factors via Tail x1
+file Board-Exhibits.xlsx sheets=4 names=0 tables=0
+  sheet Exhibit 1 - Summary formulas=53 within=0 cross=0 file=52
+    -> Assumptions.xlsx!Control x1
+    -> Reserving-Model.xlsx!Discounting x1
+    -> Reserving-Model.xlsx!IBNR Summary x50
+  sheet Exhibit 2 - Methods formulas=60 within=0 cross=0 file=60
+    -> Reserving-Model.xlsx!Selected Ultimates x60
+  sheet Exhibit 3 - Paid Triangle formulas=100 within=0 cross=0 file=100
+    -> Claims-Data.xlsx!Paid Triangle x100
+  sheet Notes formulas=0 within=0 cross=0 file=0
+file Claims-Data.xlsx sheets=5 names=5 tables=0
+  name EarnedPremium -> !Exposure $B$5:$B$14
+  name PaidTri -> !Paid Triangle $C$5:$L$14
+  name IncTri -> !Incurred Triangle $C$5:$L$14
+  name LedgerAY -> !OFFSET(Ledger $B$2,0,0,COUNTA(Ledger!$A:$A)-1,1)
+  name ValYear -> ! 2025
+  sheet Ledger formulas=600 within=0 cross=0 file=0
+  sheet Paid Triangle formulas=20 within=0 cross=10 file=0
+    -> !Exposure via EarnedPremium x10
+  sheet Incurred Triangle formulas=20 within=0 cross=10 file=0
+    -> !Exposure via EarnedPremium x10
+  sheet Claim Counts formulas=20 within=0 cross=10 file=0
+    -> !Exposure via EarnedPremium x10
+  sheet Exposure formulas=44 within=0 cross=10 file=0
+    -> !Ledger x10
+file Reserving-Model.xlsx sheets=13 names=7 tables=0
+  name LOB -> ![2]Control $B$5
+  name ValYear -> !YEAR([2]Control $B$3)
+  name CapeCodELR -> !Cape Cod $B$16
+  name SelectedUlt -> !Selected Ultimates $H$5:$H$14
+  name TotalIBNR -> !IBNR Summary $E$15
+  name TotalReserve -> !IBNR Summary $F$15
+  name PaidCDF -> !CDFs $C$6:$L$6
+  sheet Paid Data formulas=100 within=0 cross=0 file=100
+    -> Claims-Data.xlsx!Paid Triangle x100
+  sheet Incurred Data formulas=100 within=0 cross=0 file=100
+    -> Claims-Data.xlsx!Incurred Triangle x100
+  sheet Paid ATA formulas=117 within=0 cross=90 file=9
+    -> !Paid Data x90
+    -> Assumptions.xlsx!LDF Selections x9
+  sheet Incurred ATA formulas=117 within=0 cross=90 file=9
+    -> !Incurred Data x90
+    -> Assumptions.xlsx!LDF Selections x9
+  sheet CDFs formulas=40 within=0 cross=20 file=2
+    -> ![2]Control via LOB x2
+    -> !Incurred ATA x9
+    -> !Paid ATA x9
+    -> Assumptions.xlsx!Tail Factors x2
+  sheet Chain Ladder formulas=74 within=0 cross=70 file=0
+    -> !CDFs x20
+    -> !Incurred Data x10
+    -> !Paid Data x10
+    -> !YEAR([2]Control via ValYear x30
+  sheet BF formulas=60 within=0 cross=20 file=20
+    -> !Chain Ladder x20
+    -> Assumptions.xlsx!ELR x10
+    -> Claims-Data.xlsx!Exposure x10
+  sheet Cape Cod formulas=51 within=10 cross=40 file=0
+    -> !BF x20
+    -> !Chain Ladder x20
+  sheet Selected Ultimates formulas=70 within=0 cross=40 file=0
+    -> !BF x10
+    -> !Cape Cod x10
+    -> !Chain Ladder x20
+  sheet IBNR Summary formulas=55 within=0 cross=30 file=0
+    -> !Chain Ladder x20
+    -> !Selected Ultimates via SelectedUlt x10
+  sheet Discounting formulas=51 within=0 cross=11 file=20
+    -> !IBNR Summary via TotalReserve x11
+    -> Assumptions.xlsx!Discount Curve x20
+  sheet Checks formulas=4 within=0 cross=4 file=1
+    -> !IBNR Summary x1
+    -> !IBNR Summary via TotalIBNR x1
+    -> !Paid ATA x1
+    -> !Paid Data x1
+    -> Claims-Data.xlsx!Paid Triangle x1
+  sheet _Calc formulas=1 within=0 cross=2 file=0
+    -> !BF x1
+    -> !Chain Ladder x1
+edge [nr]Assumptions.xlsx::Scenario -> Assumptions.xlsx::Discount Curve named-range refs=10
+edge [nr]Assumptions.xlsx::Tail -> Assumptions.xlsx::Control named-range refs=1
+edge [nr]Assumptions.xlsx::Tail -> Assumptions.xlsx::ELR named-range refs=1
+edge [nr]Assumptions.xlsx::Tail -> Assumptions.xlsx::LDF Selections named-range refs=1
+edge [nr]Assumptions.xlsx::Trend -> Assumptions.xlsx::ELR named-range refs=10
+edge [nr]Assumptions.xlsx::ValYearA -> Assumptions.xlsx::ELR named-range refs=10
+edge [nr]Claims-Data.xlsx::EarnedPremium -> Claims-Data.xlsx::Claim Counts named-range refs=10
+edge [nr]Claims-Data.xlsx::EarnedPremium -> Claims-Data.xlsx::Incurred Triangle named-range refs=10
+edge [nr]Claims-Data.xlsx::EarnedPremium -> Claims-Data.xlsx::Paid Triangle named-range refs=10
+edge [nr]Reserving-Model.xlsx::LOB -> Reserving-Model.xlsx::CDFs named-range refs=2
+edge [nr]Reserving-Model.xlsx::SelectedUlt -> Reserving-Model.xlsx::IBNR Summary named-range refs=10
+edge [nr]Reserving-Model.xlsx::TotalIBNR -> Reserving-Model.xlsx::Checks named-range refs=1
+edge [nr]Reserving-Model.xlsx::TotalReserve -> Reserving-Model.xlsx::Discounting named-range refs=11
+edge [nr]Reserving-Model.xlsx::ValYear -> Reserving-Model.xlsx::Chain Ladder named-range refs=30
+edge Assumptions.xlsx:: -> [nr]Assumptions.xlsx::Trend named-range refs=10
+edge Assumptions.xlsx::Control -> [nr]Assumptions.xlsx::Scenario named-range refs=10
+edge Assumptions.xlsx::Control -> Board-Exhibits.xlsx::Exhibit 1 - Summary cross-file refs=1
+edge Assumptions.xlsx::Discount Curve -> Reserving-Model.xlsx::Discounting cross-file refs=20
+edge Assumptions.xlsx::ELR -> Reserving-Model.xlsx::BF cross-file refs=10
+edge Assumptions.xlsx::LDF Selections -> Reserving-Model.xlsx::Incurred ATA cross-file refs=9
+edge Assumptions.xlsx::LDF Selections -> Reserving-Model.xlsx::Paid ATA cross-file refs=9
+edge Assumptions.xlsx::Tail Factors -> [nr]Assumptions.xlsx::Tail named-range refs=3
+edge Assumptions.xlsx::Tail Factors -> Reserving-Model.xlsx::CDFs cross-file refs=2
+edge Assumptions.xlsx::YEAR(Control -> [nr]Assumptions.xlsx::ValYearA named-range refs=10
+edge Claims-Data.xlsx::Exposure -> [nr]Claims-Data.xlsx::EarnedPremium named-range refs=30
+edge Claims-Data.xlsx::Exposure -> Reserving-Model.xlsx::BF cross-file refs=10
+edge Claims-Data.xlsx::Incurred Triangle -> Reserving-Model.xlsx::Incurred Data cross-file refs=100
+edge Claims-Data.xlsx::Ledger -> Claims-Data.xlsx::Exposure internal refs=10
+edge Claims-Data.xlsx::Paid Triangle -> Board-Exhibits.xlsx::Exhibit 3 - Paid Triangle cross-file refs=100
+edge Claims-Data.xlsx::Paid Triangle -> Reserving-Model.xlsx::Checks cross-file refs=1
+edge Claims-Data.xlsx::Paid Triangle -> Reserving-Model.xlsx::Paid Data cross-file refs=100
+edge Reserving-Model.xlsx::[2]Control -> [nr]Reserving-Model.xlsx::LOB named-range refs=2
+edge Reserving-Model.xlsx::BF -> Reserving-Model.xlsx::_Calc internal refs=1
+edge Reserving-Model.xlsx::BF -> Reserving-Model.xlsx::Cape Cod internal refs=20
+edge Reserving-Model.xlsx::BF -> Reserving-Model.xlsx::Selected Ultimates internal refs=10
+edge Reserving-Model.xlsx::Cape Cod -> Reserving-Model.xlsx::Selected Ultimates internal refs=10
+edge Reserving-Model.xlsx::CDFs -> Reserving-Model.xlsx::Chain Ladder internal refs=20
+edge Reserving-Model.xlsx::Chain Ladder -> Reserving-Model.xlsx::_Calc internal refs=1
+edge Reserving-Model.xlsx::Chain Ladder -> Reserving-Model.xlsx::BF internal refs=20
+edge Reserving-Model.xlsx::Chain Ladder -> Reserving-Model.xlsx::Cape Cod internal refs=20
+edge Reserving-Model.xlsx::Chain Ladder -> Reserving-Model.xlsx::IBNR Summary internal refs=20
+edge Reserving-Model.xlsx::Chain Ladder -> Reserving-Model.xlsx::Selected Ultimates internal refs=20
+edge Reserving-Model.xlsx::Discounting -> Board-Exhibits.xlsx::Exhibit 1 - Summary cross-file refs=1
+edge Reserving-Model.xlsx::IBNR Summary -> [nr]Reserving-Model.xlsx::TotalIBNR named-range refs=1
+edge Reserving-Model.xlsx::IBNR Summary -> [nr]Reserving-Model.xlsx::TotalReserve named-range refs=11
+edge Reserving-Model.xlsx::IBNR Summary -> Board-Exhibits.xlsx::Exhibit 1 - Summary cross-file refs=50
+edge Reserving-Model.xlsx::IBNR Summary -> Reserving-Model.xlsx::Checks internal refs=1
+edge Reserving-Model.xlsx::Incurred ATA -> Reserving-Model.xlsx::CDFs internal refs=9
+edge Reserving-Model.xlsx::Incurred Data -> Reserving-Model.xlsx::Chain Ladder internal refs=10
+edge Reserving-Model.xlsx::Incurred Data -> Reserving-Model.xlsx::Incurred ATA internal refs=90
+edge Reserving-Model.xlsx::Paid ATA -> Reserving-Model.xlsx::CDFs internal refs=9
+edge Reserving-Model.xlsx::Paid ATA -> Reserving-Model.xlsx::Checks internal refs=1
+edge Reserving-Model.xlsx::Paid Data -> Reserving-Model.xlsx::Chain Ladder internal refs=10
+edge Reserving-Model.xlsx::Paid Data -> Reserving-Model.xlsx::Checks internal refs=1
+edge Reserving-Model.xlsx::Paid Data -> Reserving-Model.xlsx::Paid ATA internal refs=90
+edge Reserving-Model.xlsx::Selected Ultimates -> [nr]Reserving-Model.xlsx::SelectedUlt named-range refs=10
+edge Reserving-Model.xlsx::Selected Ultimates -> Board-Exhibits.xlsx::Exhibit 2 - Methods cross-file refs=60
+edge Reserving-Model.xlsx::YEAR([2]Control -> [nr]Reserving-Model.xlsx::ValYear named-range refs=30
+
+## life-pricing: 3 workbooks, graph 25 nodes / 39 edges
+file Lapse-Expense.xlsx sheets=3 names=2 tables=0
+  name ExpenseInflation -> !Expenses $B$7
+  name PerPolicyExpense -> !Expenses $B$5
+  sheet Lapse formulas=1 within=0 cross=0 file=0
+  sheet Expenses formulas=0 within=0 cross=0 file=0
+  sheet Commission formulas=0 within=0 cross=0 file=0
+file Mortality-Tables.xlsx sheets=4 names=4 tables=0
+  name Ages -> !Male NS $A$5:$A$87
+  name QxMale -> !Male NS $B$5:$B$87
+  name QxFemale -> !Female NS $B$5:$B$87
+  name ImprovementTable -> !Improvement $A$5:$D$8
+  sheet Male NS formulas=83 within=0 cross=0 file=0
+  sheet Female NS formulas=83 within=0 cross=0 file=0
+  sheet Improvement formulas=0 within=0 cross=0 file=0
+  sheet Select Factors formulas=0 within=0 cross=0 file=0
+file Term-Pricing.xlsx sheets=6 names=13 tables=0
+  name IssueAge -> !Inputs $B$4
+  name Gender -> !Inputs $B$5
+  name Term -> !Inputs $B$6
+  name Face -> !Inputs $B$7
+  name PremRate -> !Inputs $B$8
+  name ValInterest -> !Inputs $B$9
+  name EarnedRate -> !Inputs $B$10
+  name HurdleRate -> !Inputs $B$11
+  name TaxRate -> !Inputs $B$12
+  name UWClass -> !Inputs $B$13
+  name PerPolicy -> ![2]Expenses $B$5
+  name PV_Factor -> ! _xlfn.LAMBDA(_xlpm.rate,_xlpm.t,(1+_xlpm.rate)^-_xlpm.t)
+  name Results -> !Profit Test $G$37:$G$40
+  sheet Inputs formulas=0 within=0 cross=0 file=0
+  sheet Decrements formulas=269 within=0 cross=150 file=150
+    -> !Inputs via Gender x60
+    -> !Inputs via IssueAge x30
+    -> !Inputs via Term x30
+    -> !Inputs via UWClass x30
+    -> Lapse-Expense.xlsx!Lapse x30
+    -> Mortality-Tables.xlsx!Female NS x30
+    -> Mortality-Tables.xlsx!Improvement x30
+    -> Mortality-Tables.xlsx!Male NS x30
+    -> Mortality-Tables.xlsx!Select Factors x30
+  sheet Cash Flows formulas=155 within=0 cross=305 file=60
+    -> ![2]Expenses via PerPolicy x30
+    -> !Decrements x90
+    -> !Inputs via Face x60
+    -> !Inputs via HurdleRate x5
+    -> !Inputs via PremRate x30
+    -> !Inputs via Term x90
+    -> Lapse-Expense.xlsx!Commission x30
+    -> Lapse-Expense.xlsx!Expenses x30
+  sheet Reserves formulas=60 within=0 cross=90 file=0
+    -> !Cash Flows x30
+    -> !Inputs via Term x30
+    -> !Inputs via ValInterest x30
+  sheet Profit Test formulas=184 within=0 cross=181 file=0
+    -> !Cash Flows x61
+    -> !Inputs via EarnedRate x30
+    -> !Inputs via HurdleRate x1
+    -> !Inputs via TaxRate x30
+    -> !Reserves x59
+  sheet Sensitivities formulas=7 within=0 cross=7 file=0
+    -> !Decrements x1
+    -> !Inputs via Term x1
+    -> !Profit Test x5
+edge [nr]Term-Pricing.xlsx::EarnedRate -> Term-Pricing.xlsx::Profit Test named-range refs=30
+edge [nr]Term-Pricing.xlsx::Face -> Term-Pricing.xlsx::Cash Flows named-range refs=60
+edge [nr]Term-Pricing.xlsx::Gender -> Term-Pricing.xlsx::Decrements named-range refs=60
+edge [nr]Term-Pricing.xlsx::HurdleRate -> Term-Pricing.xlsx::Cash Flows named-range refs=5
+edge [nr]Term-Pricing.xlsx::HurdleRate -> Term-Pricing.xlsx::Profit Test named-range refs=1
+edge [nr]Term-Pricing.xlsx::IssueAge -> Term-Pricing.xlsx::Decrements named-range refs=30
+edge [nr]Term-Pricing.xlsx::PerPolicy -> Term-Pricing.xlsx::Cash Flows named-range refs=30
+edge [nr]Term-Pricing.xlsx::PremRate -> Term-Pricing.xlsx::Cash Flows named-range refs=30
+edge [nr]Term-Pricing.xlsx::TaxRate -> Term-Pricing.xlsx::Profit Test named-range refs=30
+edge [nr]Term-Pricing.xlsx::Term -> Term-Pricing.xlsx::Cash Flows named-range refs=90
+edge [nr]Term-Pricing.xlsx::Term -> Term-Pricing.xlsx::Decrements named-range refs=30
+edge [nr]Term-Pricing.xlsx::Term -> Term-Pricing.xlsx::Reserves named-range refs=30
+edge [nr]Term-Pricing.xlsx::Term -> Term-Pricing.xlsx::Sensitivities named-range refs=1
+edge [nr]Term-Pricing.xlsx::UWClass -> Term-Pricing.xlsx::Decrements named-range refs=30
+edge [nr]Term-Pricing.xlsx::ValInterest -> Term-Pricing.xlsx::Reserves named-range refs=30
+edge Lapse-Expense.xlsx::Commission -> Term-Pricing.xlsx::Cash Flows cross-file refs=30
+edge Lapse-Expense.xlsx::Expenses -> Term-Pricing.xlsx::Cash Flows cross-file refs=30
+edge Lapse-Expense.xlsx::Lapse -> Term-Pricing.xlsx::Decrements cross-file refs=30
+edge Mortality-Tables.xlsx::Female NS -> Term-Pricing.xlsx::Decrements cross-file refs=30
+edge Mortality-Tables.xlsx::Improvement -> Term-Pricing.xlsx::Decrements cross-file refs=30
+edge Mortality-Tables.xlsx::Male NS -> Term-Pricing.xlsx::Decrements cross-file refs=30
+edge Mortality-Tables.xlsx::Select Factors -> Term-Pricing.xlsx::Decrements cross-file refs=30
+edge Term-Pricing.xlsx::[2]Expenses -> [nr]Term-Pricing.xlsx::PerPolicy named-range refs=30
+edge Term-Pricing.xlsx::Cash Flows -> Term-Pricing.xlsx::Profit Test internal refs=61
+edge Term-Pricing.xlsx::Cash Flows -> Term-Pricing.xlsx::Reserves internal refs=30
+edge Term-Pricing.xlsx::Decrements -> Term-Pricing.xlsx::Cash Flows internal refs=90
+edge Term-Pricing.xlsx::Decrements -> Term-Pricing.xlsx::Sensitivities internal refs=1
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::EarnedRate named-range refs=30
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::Face named-range refs=60
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::Gender named-range refs=60
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::HurdleRate named-range refs=6
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::IssueAge named-range refs=30
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::PremRate named-range refs=30
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::TaxRate named-range refs=30
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::Term named-range refs=151
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::UWClass named-range refs=30
+edge Term-Pricing.xlsx::Inputs -> [nr]Term-Pricing.xlsx::ValInterest named-range refs=30
+edge Term-Pricing.xlsx::Profit Test -> Term-Pricing.xlsx::Sensitivities internal refs=5
+edge Term-Pricing.xlsx::Reserves -> Term-Pricing.xlsx::Profit Test internal refs=59
+
+## three-statement: 4 workbooks, graph 36 nodes / 74 edges
+file Board-Pack.xlsx sheets=2 names=0 tables=0
+  sheet KPIs formulas=37 within=0 cross=0 file=30
+    -> DCF-Valuation.xlsx!DCF x2
+    -> Operating-Model.xlsx!Balance Sheet x7
+    -> Operating-Model.xlsx!Income Statement x21
+  sheet Dashboard formulas=3 within=0 cross=2 file=1
+    -> !KPIs x2
+    -> Operating-Model.xlsx!Cover x1
+file DCF-Valuation.xlsx sheets=4 names=2 tables=0
+  name WACC_Rate -> !WACC $C$12
+  name TGR -> !WACC $C$14
+  sheet WACC formulas=6 within=0 cross=0 file=3
+    -> Drivers.xlsx!Financing x2
+    -> Drivers.xlsx!Macro x1
+  sheet Comps formulas=10 within=0 cross=0 file=0
+  sheet DCF formulas=49 within=0 cross=8 file=31
+    -> !Comps x1
+    -> !WACC via TGR x1
+    -> !WACC via WACC_Rate x6
+    -> Drivers.xlsx!Financing x6
+    -> Operating-Model.xlsx!Cash Flow x10
+    -> Operating-Model.xlsx!Income Statement x15
+  sheet Sensitivity formulas=25 within=0 cross=25 file=0
+    -> !DCF x25
+file Drivers.xlsx sheets=5 names=10 tables=0
+  name TaxRate -> !Financing $B$4
+  name MinCash -> !Financing $B$5
+  name RevolverSpread -> !Financing $B$6
+  name TermLoanRate -> !Financing $B$7
+  name DSO -> !Financing $B$8
+  name DIO -> !Financing $B$9
+  name DPO -> !Financing $B$10
+  name PayoutRatio -> !Financing $B$11
+  name SharesOut -> !Financing $B$12
+  name UsefulLife -> !Capex Plan $B$10
+  sheet Macro formulas=0 within=0 cross=0 file=0
+  sheet Revenue Drivers formulas=30 within=0 cross=15 file=0
+    -> !Macro x15
+  sheet Cost Drivers formulas=5 within=0 cross=5 file=0
+    -> !Macro x5
+  sheet Capex Plan formulas=7 within=0 cross=0 file=0
+  sheet Financing formulas=0 within=0 cross=0 file=0
+file Operating-Model.xlsx sheets=11 names=12 tables=0
+  name TaxRate -> ![2]Financing $B$4
+  name MinCash -> ![2]Financing $B$5
+  name RevolverSpread -> ![2]Financing $B$6
+  name TermLoanRate -> ![2]Financing $B$7
+  name DSO -> ![2]Financing $B$8
+  name DIO -> ![2]Financing $B$9
+  name DPO -> ![2]Financing $B$10
+  name PayoutRatio -> ![2]Financing $B$11
+  name UsefulLife -> ![2]Capex Plan $B$10
+  name CircSwitch -> !Cover $B$7
+  name EBITDA -> !Income Statement $C$11:$I$11
+  name NetDebt -> !Balance Sheet $I$14+'Balance Sheet'!$I$15-'Balance Sheet'!$I$6
+  sheet Cover formulas=2 within=0 cross=1 file=1
+    -> !Checks x1
+    -> Board-Pack.xlsx!KPIs x1
+  sheet Revenue Build formulas=77 within=0 cross=0 file=49
+    -> Drivers.xlsx!Macro x7
+    -> Drivers.xlsx!Revenue Drivers x42
+  sheet Cost Build formulas=63 within=0 cross=42 file=42
+    -> !Revenue Build x42
+    -> Drivers.xlsx!Cost Drivers x42
+  sheet Income Statement formulas=91 within=0 cross=49 file=0
+    -> ![2]Financing via TaxRate x7
+    -> !Cost Build x14
+    -> !Debt Schedule x7
+    -> !PP&E Schedule x7
+    -> !Revenue Build x14
+  sheet Working Capital formulas=41 within=0 cross=49 file=0
+    -> ![2]Financing via DIO x7
+    -> ![2]Financing via DPO x7
+    -> ![2]Financing via DSO x7
+    -> !Income Statement x21
+    -> !Revenue Build x7
+  sheet PP&E Schedule formulas=34 within=0 cross=14 file=7
+    -> ![2]Capex Plan via UsefulLife x7
+    -> !Revenue Build x7
+    -> Drivers.xlsx!Capex Plan x7
+  sheet Debt Schedule formulas=68 within=0 cross=42 file=14
+    -> ![2]Financing via MinCash x7
+    -> ![2]Financing via RevolverSpread x7
+    -> ![2]Financing via TermLoanRate x7
+    -> !Cash Flow x7
+    -> !Cover via CircSwitch x7
+    -> !Revenue Build x7
+    -> Drivers.xlsx!Financing x7
+    -> Drivers.xlsx!Macro x7
+  sheet Shareholders' Equity formulas=34 within=0 cross=21 file=0
+    -> ![2]Financing via PayoutRatio x7
+    -> !Income Statement x7
+    -> !Revenue Build x7
+  sheet Balance Sheet formulas=98 within=0 cross=63 file=0
+    -> !Cash Flow x7
+    -> !Debt Schedule x14
+    -> !PP&E Schedule x7
+    -> !Revenue Build x7
+    -> !Shareholders' Equity x7
+    -> !Working Capital x21
+  sheet Cash Flow formulas=90 within=0 cross=56 file=0
+    -> !Debt Schedule x14
+    -> !Income Statement x14
+    -> !PP&E Schedule x7
+    -> !Revenue Build x7
+    -> !Shareholders' Equity x7
+    -> !Working Capital x7
+  sheet Checks formulas=29 within=0 cross=35 file=0
+    -> ![2]Financing via MinCash x7
+    -> !Balance Sheet x14
+    -> !Debt Schedule x7
+    -> !Revenue Build x7
+edge [nr]DCF-Valuation.xlsx::TGR -> DCF-Valuation.xlsx::DCF named-range refs=1
+edge [nr]DCF-Valuation.xlsx::WACC_Rate -> DCF-Valuation.xlsx::DCF named-range refs=6
+edge [nr]Operating-Model.xlsx::CircSwitch -> Operating-Model.xlsx::Debt Schedule named-range refs=7
+edge [nr]Operating-Model.xlsx::DIO -> Operating-Model.xlsx::Working Capital named-range refs=7
+edge [nr]Operating-Model.xlsx::DPO -> Operating-Model.xlsx::Working Capital named-range refs=7
+edge [nr]Operating-Model.xlsx::DSO -> Operating-Model.xlsx::Working Capital named-range refs=7
+edge [nr]Operating-Model.xlsx::MinCash -> Operating-Model.xlsx::Checks named-range refs=7
+edge [nr]Operating-Model.xlsx::MinCash -> Operating-Model.xlsx::Debt Schedule named-range refs=7
+edge [nr]Operating-Model.xlsx::PayoutRatio -> Operating-Model.xlsx::Shareholders' Equity named-range refs=7
+edge [nr]Operating-Model.xlsx::RevolverSpread -> Operating-Model.xlsx::Debt Schedule named-range refs=7
+edge [nr]Operating-Model.xlsx::TaxRate -> Operating-Model.xlsx::Income Statement named-range refs=7
+edge [nr]Operating-Model.xlsx::TermLoanRate -> Operating-Model.xlsx::Debt Schedule named-range refs=7
+edge [nr]Operating-Model.xlsx::UsefulLife -> Operating-Model.xlsx::PP&E Schedule named-range refs=7
+edge Board-Pack.xlsx::KPIs -> Board-Pack.xlsx::Dashboard internal refs=2
+edge Board-Pack.xlsx::KPIs -> Operating-Model.xlsx::Cover cross-file refs=1
+edge DCF-Valuation.xlsx::Comps -> DCF-Valuation.xlsx::DCF internal refs=1
+edge DCF-Valuation.xlsx::DCF -> Board-Pack.xlsx::KPIs cross-file refs=2
+edge DCF-Valuation.xlsx::DCF -> DCF-Valuation.xlsx::Sensitivity internal refs=25
+edge DCF-Valuation.xlsx::WACC -> [nr]DCF-Valuation.xlsx::TGR named-range refs=1
+edge DCF-Valuation.xlsx::WACC -> [nr]DCF-Valuation.xlsx::WACC_Rate named-range refs=6
+edge Drivers.xlsx::Capex Plan -> Operating-Model.xlsx::PP&E Schedule cross-file refs=7
+edge Drivers.xlsx::Cost Drivers -> Operating-Model.xlsx::Cost Build cross-file refs=42
+edge Drivers.xlsx::Financing -> DCF-Valuation.xlsx::DCF cross-file refs=6
+edge Drivers.xlsx::Financing -> DCF-Valuation.xlsx::WACC cross-file refs=2
+edge Drivers.xlsx::Financing -> Operating-Model.xlsx::Debt Schedule cross-file refs=7
+edge Drivers.xlsx::Macro -> DCF-Valuation.xlsx::WACC cross-file refs=1
+edge Drivers.xlsx::Macro -> Drivers.xlsx::Cost Drivers internal refs=5
+edge Drivers.xlsx::Macro -> Drivers.xlsx::Revenue Drivers internal refs=15
+edge Drivers.xlsx::Macro -> Operating-Model.xlsx::Debt Schedule cross-file refs=7
+edge Drivers.xlsx::Macro -> Operating-Model.xlsx::Revenue Build cross-file refs=7
+edge Drivers.xlsx::Revenue Drivers -> Operating-Model.xlsx::Revenue Build cross-file refs=42
+edge Operating-Model.xlsx::[2]Capex Plan -> [nr]Operating-Model.xlsx::UsefulLife named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::DIO named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::DPO named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::DSO named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::MinCash named-range refs=14
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::PayoutRatio named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::RevolverSpread named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::TaxRate named-range refs=7
+edge Operating-Model.xlsx::[2]Financing -> [nr]Operating-Model.xlsx::TermLoanRate named-range refs=7
+edge Operating-Model.xlsx::Balance Sheet -> Board-Pack.xlsx::KPIs cross-file refs=7
+edge Operating-Model.xlsx::Balance Sheet -> Operating-Model.xlsx::Checks internal refs=14
+edge Operating-Model.xlsx::Cash Flow -> DCF-Valuation.xlsx::DCF cross-file refs=10
+edge Operating-Model.xlsx::Cash Flow -> Operating-Model.xlsx::Balance Sheet internal refs=7
+edge Operating-Model.xlsx::Cash Flow -> Operating-Model.xlsx::Debt Schedule internal refs=7
+edge Operating-Model.xlsx::Checks -> Operating-Model.xlsx::Cover internal refs=1
+edge Operating-Model.xlsx::Cost Build -> Operating-Model.xlsx::Income Statement internal refs=14
+edge Operating-Model.xlsx::Cover -> [nr]Operating-Model.xlsx::CircSwitch named-range refs=7
+edge Operating-Model.xlsx::Cover -> Board-Pack.xlsx::Dashboard cross-file refs=1
+edge Operating-Model.xlsx::Debt Schedule -> Operating-Model.xlsx::Balance Sheet internal refs=14
+edge Operating-Model.xlsx::Debt Schedule -> Operating-Model.xlsx::Cash Flow internal refs=14
+edge Operating-Model.xlsx::Debt Schedule -> Operating-Model.xlsx::Checks internal refs=7
+edge Operating-Model.xlsx::Debt Schedule -> Operating-Model.xlsx::Income Statement internal refs=7
+edge Operating-Model.xlsx::Income Statement -> Board-Pack.xlsx::KPIs cross-file refs=21
+edge Operating-Model.xlsx::Income Statement -> DCF-Valuation.xlsx::DCF cross-file refs=15
+edge Operating-Model.xlsx::Income Statement -> Operating-Model.xlsx::Cash Flow internal refs=14
+edge Operating-Model.xlsx::Income Statement -> Operating-Model.xlsx::Shareholders' Equity internal refs=7
+edge Operating-Model.xlsx::Income Statement -> Operating-Model.xlsx::Working Capital internal refs=21
+edge Operating-Model.xlsx::PP&E Schedule -> Operating-Model.xlsx::Balance Sheet internal refs=7
+edge Operating-Model.xlsx::PP&E Schedule -> Operating-Model.xlsx::Cash Flow internal refs=7
+edge Operating-Model.xlsx::PP&E Schedule -> Operating-Model.xlsx::Income Statement internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Balance Sheet internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Cash Flow internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Checks internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Cost Build internal refs=42
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Debt Schedule internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Income Statement internal refs=14
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::PP&E Schedule internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Shareholders' Equity internal refs=7
+edge Operating-Model.xlsx::Revenue Build -> Operating-Model.xlsx::Working Capital internal refs=7
+edge Operating-Model.xlsx::Shareholders' Equity -> Operating-Model.xlsx::Balance Sheet internal refs=7
+edge Operating-Model.xlsx::Shareholders' Equity -> Operating-Model.xlsx::Cash Flow internal refs=7
+edge Operating-Model.xlsx::Working Capital -> Operating-Model.xlsx::Balance Sheet internal refs=21
+edge Operating-Model.xlsx::Working Capital -> Operating-Model.xlsx::Cash Flow internal refs=7
+
+## annual-budget: 3 workbooks, graph 60 nodes / 190 edges
+file Actuals-FY2026.xlsx sheets=14 names=0 tables=0
+  sheet GL Export formulas=0 within=0 cross=0 file=0
+  sheet Jan formulas=54 within=0 cross=0 file=0
+  sheet Feb formulas=54 within=0 cross=0 file=0
+  sheet Mar formulas=54 within=0 cross=0 file=0
+  sheet Apr formulas=54 within=0 cross=0 file=0
+  sheet May formulas=54 within=0 cross=0 file=0
+  sheet Jun formulas=54 within=0 cross=0 file=0
+  sheet Jul formulas=54 within=0 cross=0 file=0
+  sheet Aug formulas=54 within=0 cross=0 file=0
+  sheet Sep formulas=54 within=0 cross=0 file=0
+  sheet Oct formulas=54 within=0 cross=0 file=0
+  sheet Nov formulas=54 within=0 cross=0 file=0
+  sheet Dec formulas=54 within=0 cross=0 file=0
+  sheet YTD formulas=54 within=0 cross=485 file=0
+    -> !Apr x40
+    -> !Aug x40
+    -> !Dec x40
+    -> !Feb x40
+    -> !Jan x40
+    -> !Jul x40
+    -> !Jun x40
+    -> !Mar x40
+    -> !May x40
+    -> !Nov x45
+    -> !Oct x40
+    -> !Sep x40
+file Budget-FY2026.xlsx sheets=20 names=21 tables=0
+  name SalaryInflation -> !Assumptions $C$5
+  name BenefitsLoad -> !Assumptions $C$6
+  name AnnualRent -> !Assumptions $C$7
+  name BaseRevenue -> !Assumptions $C$8
+  name Growth -> !Assumptions $C$9
+  name MktgPct -> !Assumptions $C$10
+  name TravelPerHead -> !Assumptions $C$11
+  name SoftwarePerHead -> !Assumptions $C$12
+  name RentShare -> !Assumptions $A$15:$B$19
+  name MonthNum@Jan -> !Jan $B$2
+  name MonthNum@Feb -> !Feb $B$2
+  name MonthNum@Mar -> !Mar $B$2
+  name MonthNum@Apr -> !Apr $B$2
+  name MonthNum@May -> !May $B$2
+  name MonthNum@Jun -> !Jun $B$2
+  name MonthNum@Jul -> !Jul $B$2
+  name MonthNum@Aug -> !Aug $B$2
+  name MonthNum@Sep -> !Sep $B$2
+  name MonthNum@Oct -> !Oct $B$2
+  name MonthNum@Nov -> !Nov $B$2
+  name MonthNum@Dec -> !Dec $B$2
+  sheet Assumptions formulas=1 within=0 cross=0 file=0
+  sheet Headcount formulas=80 within=0 cross=80 file=0
+    -> !Assumptions via BenefitsLoad x80
+  sheet Jan formulas=54 within=0 cross=43 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+  sheet Feb formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Jan x6
+  sheet Mar formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Feb x6
+  sheet Apr formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Mar x6
+  sheet May formulas=66 within=0 cross=49 file=0
+    -> !Apr x6
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+  sheet Jun formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !May x6
+  sheet Jul formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Jun x6
+  sheet Aug formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Jul x6
+  sheet Sep formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Aug x6
+    -> !Dec via MonthNum x11
+  sheet Oct formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Sep x6
+  sheet Nov formulas=66 within=0 cross=49 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Dec via MonthNum x11
+    -> !Oct x6
+  sheet Dec formulas=66 within=16 cross=38 file=0
+    -> !Assumptions via AnnualRent x5
+    -> !Assumptions via BaseRevenue x1
+    -> !Assumptions via Growth x1
+    -> !Assumptions via MktgPct x5
+    -> !Assumptions via RentShare x5
+    -> !Assumptions via SalaryInflation x5
+    -> !Assumptions via SoftwarePerHead x5
+    -> !Assumptions via TravelPerHead x5
+    -> !Nov x6
+  sheet Q1 formulas=54 within=0 cross=125 file=0
+    -> !Feb x40
+    -> !Jan x40
+    -> !Mar x45
+  sheet Q2 formulas=54 within=0 cross=125 file=0
+    -> !Apr x40
+    -> !Jun x45
+    -> !May x40
+  sheet Q3 formulas=54 within=0 cross=125 file=0
+    -> !Aug x40
+    -> !Jul x40
+    -> !Sep x45
+  sheet Q4 formulas=54 within=0 cross=125 file=0
+    -> !Dec x45
+    -> !Nov x40
+    -> !Oct x40
+  sheet Full Year formulas=60 within=0 cross=499 file=0
+    -> !Apr x40
+    -> !Aug x40
+    -> !Dec x45
+    -> !Feb x40
+    -> !Jan x40
+    -> !Jul x40
+    -> !Jun x40
+    -> !Mar x40
+    -> !May x40
+    -> !Nov x40
+    -> !Oct x40
+    -> !Q1 x1
+    -> !Q2 x1
+    -> !Q3 x1
+    -> !Q4 x1
+    -> !R1 x1
+    -> !R4 x1
+    -> !S1 x1
+    -> !S4 x1
+    -> !Sep x40
+    -> !T1 x1
+    -> !T4 x1
+    -> !U1 x1
+    -> !U4 x1
+    -> !V1 x1
+    -> !V4 x1
+  sheet Summary formulas=22 within=0 cross=12 file=0
+    -> !Full Year x12
+file Variance-Report.xlsx sheets=5 names=1 tables=0
+  name SelMonth -> !Control $B$3
+  sheet Control formulas=1 within=0 cross=0 file=1
+    -> Actuals-FY2026.xlsx!GL Export x1
+  sheet Monthly Variance formulas=36 within=0 cross=18 file=0
+    -> !Control via SelMonth x18
+  sheet YTD Variance formulas=36 within=0 cross=0 file=27
+    -> Actuals-FY2026.xlsx!YTD x9
+    -> Budget-FY2026.xlsx!Dec x9
+    -> Budget-FY2026.xlsx!Jan x9
+  sheet Dept Variance formulas=20 within=0 cross=0 file=15
+    -> Actuals-FY2026.xlsx!GL Export x5
+    -> Actuals-FY2026.xlsx!YTD x5
+    -> Budget-FY2026.xlsx!Full Year x5
+  sheet Commentary formulas=2 within=0 cross=1 file=0
+    -> !YTD Variance x1
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Apr named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Aug named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Dec named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Feb named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Jan named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Jul named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Jun named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Mar named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::May named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Nov named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Oct named-range refs=5
+edge [nr]Budget-FY2026.xlsx::AnnualRent -> Budget-FY2026.xlsx::Sep named-range refs=5
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Apr named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Aug named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Dec named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Feb named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Jan named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Jul named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Jun named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Mar named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::May named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Nov named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Oct named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BaseRevenue -> Budget-FY2026.xlsx::Sep named-range refs=1
+edge [nr]Budget-FY2026.xlsx::BenefitsLoad -> Budget-FY2026.xlsx::Headcount named-range refs=80
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Apr named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Aug named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Dec named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Feb named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Jan named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Jul named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Jun named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Mar named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::May named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Nov named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Oct named-range refs=1
+edge [nr]Budget-FY2026.xlsx::Growth -> Budget-FY2026.xlsx::Sep named-range refs=1
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Apr named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Aug named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Dec named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Feb named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Jan named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Jul named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Jun named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Mar named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::May named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Nov named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Oct named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Sep named-range refs=5
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Apr named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Aug named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Feb named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Jan named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Jul named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Jun named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Mar named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::May named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Nov named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Oct named-range refs=11
+edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Sep named-range refs=11
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Apr named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Aug named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Dec named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Feb named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Jan named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Jul named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Jun named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Mar named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::May named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Nov named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Oct named-range refs=5
+edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Sep named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Apr named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Aug named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Dec named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Feb named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Jan named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Jul named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Jun named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Mar named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::May named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Nov named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Oct named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SalaryInflation -> Budget-FY2026.xlsx::Sep named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Apr named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Aug named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Dec named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Feb named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Jan named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Jul named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Jun named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Mar named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::May named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Nov named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Oct named-range refs=5
+edge [nr]Budget-FY2026.xlsx::SoftwarePerHead -> Budget-FY2026.xlsx::Sep named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Apr named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Aug named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Dec named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Feb named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Jan named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Jul named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Jun named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Mar named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::May named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Nov named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Oct named-range refs=5
+edge [nr]Budget-FY2026.xlsx::TravelPerHead -> Budget-FY2026.xlsx::Sep named-range refs=5
+edge [nr]Variance-Report.xlsx::SelMonth -> Variance-Report.xlsx::Monthly Variance named-range refs=18
+edge Actuals-FY2026.xlsx::Apr -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Aug -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Dec -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Feb -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::GL Export -> Variance-Report.xlsx::Control cross-file refs=1
+edge Actuals-FY2026.xlsx::GL Export -> Variance-Report.xlsx::Dept Variance cross-file refs=5
+edge Actuals-FY2026.xlsx::Jan -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Jul -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Jun -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Mar -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::May -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Nov -> Actuals-FY2026.xlsx::YTD internal refs=45
+edge Actuals-FY2026.xlsx::Oct -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::Sep -> Actuals-FY2026.xlsx::YTD internal refs=40
+edge Actuals-FY2026.xlsx::YTD -> Variance-Report.xlsx::Dept Variance cross-file refs=5
+edge Actuals-FY2026.xlsx::YTD -> Variance-Report.xlsx::YTD Variance cross-file refs=9
+edge Budget-FY2026.xlsx::Apr -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Apr -> Budget-FY2026.xlsx::May internal refs=6
+edge Budget-FY2026.xlsx::Apr -> Budget-FY2026.xlsx::Q2 internal refs=40
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::AnnualRent named-range refs=60
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::BaseRevenue named-range refs=12
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::BenefitsLoad named-range refs=80
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::Growth named-range refs=12
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::MktgPct named-range refs=60
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::RentShare named-range refs=60
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::SalaryInflation named-range refs=60
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::SoftwarePerHead named-range refs=60
+edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::TravelPerHead named-range refs=60
+edge Budget-FY2026.xlsx::Aug -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Aug -> Budget-FY2026.xlsx::Q3 internal refs=40
+edge Budget-FY2026.xlsx::Aug -> Budget-FY2026.xlsx::Sep internal refs=6
+edge Budget-FY2026.xlsx::Dec -> [nr]Budget-FY2026.xlsx::MonthNum named-range refs=121
+edge Budget-FY2026.xlsx::Dec -> Budget-FY2026.xlsx::Full Year internal refs=45
+edge Budget-FY2026.xlsx::Dec -> Budget-FY2026.xlsx::Q4 internal refs=45
+edge Budget-FY2026.xlsx::Dec -> Variance-Report.xlsx::YTD Variance cross-file refs=9
+edge Budget-FY2026.xlsx::Feb -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Feb -> Budget-FY2026.xlsx::Mar internal refs=6
+edge Budget-FY2026.xlsx::Feb -> Budget-FY2026.xlsx::Q1 internal refs=40
+edge Budget-FY2026.xlsx::Full Year -> Budget-FY2026.xlsx::Summary internal refs=12
+edge Budget-FY2026.xlsx::Full Year -> Variance-Report.xlsx::Dept Variance cross-file refs=5
+edge Budget-FY2026.xlsx::Jan -> Budget-FY2026.xlsx::Feb internal refs=6
+edge Budget-FY2026.xlsx::Jan -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Jan -> Budget-FY2026.xlsx::Q1 internal refs=40
+edge Budget-FY2026.xlsx::Jan -> Variance-Report.xlsx::YTD Variance cross-file refs=9
+edge Budget-FY2026.xlsx::Jul -> Budget-FY2026.xlsx::Aug internal refs=6
+edge Budget-FY2026.xlsx::Jul -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Jul -> Budget-FY2026.xlsx::Q3 internal refs=40
+edge Budget-FY2026.xlsx::Jun -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Jun -> Budget-FY2026.xlsx::Jul internal refs=6
+edge Budget-FY2026.xlsx::Jun -> Budget-FY2026.xlsx::Q2 internal refs=45
+edge Budget-FY2026.xlsx::Mar -> Budget-FY2026.xlsx::Apr internal refs=6
+edge Budget-FY2026.xlsx::Mar -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Mar -> Budget-FY2026.xlsx::Q1 internal refs=45
+edge Budget-FY2026.xlsx::May -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::May -> Budget-FY2026.xlsx::Jun internal refs=6
+edge Budget-FY2026.xlsx::May -> Budget-FY2026.xlsx::Q2 internal refs=40
+edge Budget-FY2026.xlsx::Nov -> Budget-FY2026.xlsx::Dec internal refs=6
+edge Budget-FY2026.xlsx::Nov -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Nov -> Budget-FY2026.xlsx::Q4 internal refs=40
+edge Budget-FY2026.xlsx::Oct -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Oct -> Budget-FY2026.xlsx::Nov internal refs=6
+edge Budget-FY2026.xlsx::Oct -> Budget-FY2026.xlsx::Q4 internal refs=40
+edge Budget-FY2026.xlsx::Q1 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::Q2 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::Q3 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::Q4 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::R1 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::R4 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::S1 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::S4 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::Sep -> Budget-FY2026.xlsx::Full Year internal refs=40
+edge Budget-FY2026.xlsx::Sep -> Budget-FY2026.xlsx::Oct internal refs=6
+edge Budget-FY2026.xlsx::Sep -> Budget-FY2026.xlsx::Q3 internal refs=45
+edge Budget-FY2026.xlsx::T1 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::T4 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::U1 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::U4 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::V1 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Budget-FY2026.xlsx::V4 -> Budget-FY2026.xlsx::Full Year internal refs=1
+edge Variance-Report.xlsx::Control -> [nr]Variance-Report.xlsx::SelMonth named-range refs=18
+edge Variance-Report.xlsx::YTD Variance -> Variance-Report.xlsx::Commentary internal refs=1
+
+## group-consolidation: 26 workbooks, graph 85 nodes / 80 edges
+file Entity-01 UK Ltd.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-02 US Inc.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-03 Canada Corp.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-04 Deutschland GmbH.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-05 France SAS.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-06 Nederland BV.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-07 Espana SL.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-08 Italia Srl.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-09 Ireland DAC.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-10 Sverige AB.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-11 Norge AS.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-12 Danmark ApS.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-13 Schweiz AG.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-14 Polska Sp zoo.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-15 Japan KK.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-16 Singapore Pte.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-17 Australia Pty.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-18 NZ Ltd.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-19 India Pvt.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-20 Brasil Ltda.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-21 Mexico SA.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-22 South Africa Pty.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-23 Hong Kong Ltd.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file Entity-24 UAE FZE.xlsx sheets=3 names=0 tables=0
+  sheet Trial Balance formulas=53 within=0 cross=0 file=0
+  sheet Intercompany formulas=5 within=0 cross=4 file=0
+    -> !Trial Balance x4
+  sheet Mapping formulas=0 within=0 cross=0 file=0
+file FX-Rates.xlsx sheets=1 names=1 tables=0
+  name FxTable -> !Rates $A$5:$C$23
+  sheet Rates formulas=0 within=0 cross=0 file=0
+file Group-Consolidation.xlsx sheets=6 names=1 tables=0
+  name TotalElims -> !Eliminations $F$30
+  sheet Entities formulas=0 within=0 cross=0 file=0
+  sheet FX formulas=48 within=0 cross=0 file=48
+    -> FX-Rates.xlsx!Rates x48
+  sheet Consolidated TB formulas=625 within=0 cross=600 file=600
+    -> !FX x600
+    -> 21!Trial Balance x25
+    -> 22!Trial Balance x25
+    -> 23!Trial Balance x25
+    -> 24!Trial Balance x25
+    -> 25!Trial Balance x25
+    -> Entity-01 UK Ltd.xlsx!Trial Balance x25
+    -> Entity-02 US Inc.xlsx!Trial Balance x25
+    -> Entity-03 Canada Corp.xlsx!Trial Balance x25
+    -> Entity-04 Deutschland GmbH.xlsx!Trial Balance x25
+    -> Entity-05 France SAS.xlsx!Trial Balance x25
+    -> Entity-06 Nederland BV.xlsx!Trial Balance x25
+    -> Entity-07 Espana SL.xlsx!Trial Balance x25
+    -> Entity-08 Italia Srl.xlsx!Trial Balance x25
+    -> Entity-09 Ireland DAC.xlsx!Trial Balance x25
+    -> Entity-10 Sverige AB.xlsx!Trial Balance x25
+    -> Entity-11 Norge AS.xlsx!Trial Balance x25
+    -> Entity-12 Danmark ApS.xlsx!Trial Balance x25
+    -> Entity-13 Schweiz AG.xlsx!Trial Balance x25
+    -> Entity-14 Polska Sp zoo.xlsx!Trial Balance x25
+    -> Entity-15 Japan KK.xlsx!Trial Balance x25
+    -> Entity-16 Singapore Pte.xlsx!Trial Balance x25
+    -> Entity-17 Australia Pty.xlsx!Trial Balance x25
+    -> Entity-18 NZ Ltd.xlsx!Trial Balance x25
+    -> Entity-19 India Pvt.xlsx!Trial Balance x25
+  sheet Eliminations formulas=125 within=0 cross=96 file=96
+    -> !FX x96
+    -> 21!Intercompany x4
+    -> 22!Intercompany x4
+    -> 23!Intercompany x4
+    -> 24!Intercompany x4
+    -> 25!Intercompany x4
+    -> Entity-01 UK Ltd.xlsx!Intercompany x4
+    -> Entity-02 US Inc.xlsx!Intercompany x4
+    -> Entity-03 Canada Corp.xlsx!Intercompany x4
+    -> Entity-04 Deutschland GmbH.xlsx!Intercompany x4
+    -> Entity-05 France SAS.xlsx!Intercompany x4
+    -> Entity-06 Nederland BV.xlsx!Intercompany x4
+    -> Entity-07 Espana SL.xlsx!Intercompany x4
+    -> Entity-08 Italia Srl.xlsx!Intercompany x4
+    -> Entity-09 Ireland DAC.xlsx!Intercompany x4
+    -> Entity-10 Sverige AB.xlsx!Intercompany x4
+    -> Entity-11 Norge AS.xlsx!Intercompany x4
+    -> Entity-12 Danmark ApS.xlsx!Intercompany x4
+    -> Entity-13 Schweiz AG.xlsx!Intercompany x4
+    -> Entity-14 Polska Sp zoo.xlsx!Intercompany x4
+    -> Entity-15 Japan KK.xlsx!Intercompany x4
+    -> Entity-16 Singapore Pte.xlsx!Intercompany x4
+    -> Entity-17 Australia Pty.xlsx!Intercompany x4
+    -> Entity-18 NZ Ltd.xlsx!Intercompany x4
+    -> Entity-19 India Pvt.xlsx!Intercompany x4
+  sheet Consolidated P&L formulas=7 within=0 cross=6 file=0
+    -> !Consolidated TB x6
+  sheet Consolidated BS formulas=11 within=0 cross=11 file=0
+    -> !Consolidated P&L x1
+    -> !Consolidated TB x9
+    -> !Eliminations via TotalElims x1
+edge [file]21 -> Group-Consolidation.xlsx::Consolidated TB external refs=25
+edge [file]21 -> Group-Consolidation.xlsx::Eliminations external refs=4
+edge [file]22 -> Group-Consolidation.xlsx::Consolidated TB external refs=25
+edge [file]22 -> Group-Consolidation.xlsx::Eliminations external refs=4
+edge [file]23 -> Group-Consolidation.xlsx::Consolidated TB external refs=25
+edge [file]23 -> Group-Consolidation.xlsx::Eliminations external refs=4
+edge [file]24 -> Group-Consolidation.xlsx::Consolidated TB external refs=25
+edge [file]24 -> Group-Consolidation.xlsx::Eliminations external refs=4
+edge [file]25 -> Group-Consolidation.xlsx::Consolidated TB external refs=25
+edge [file]25 -> Group-Consolidation.xlsx::Eliminations external refs=4
+edge [nr]Group-Consolidation.xlsx::TotalElims -> Group-Consolidation.xlsx::Consolidated BS named-range refs=1
+edge Entity-01 UK Ltd.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-01 UK Ltd.xlsx::Trial Balance -> Entity-01 UK Ltd.xlsx::Intercompany internal refs=4
+edge Entity-01 UK Ltd.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-02 US Inc.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-02 US Inc.xlsx::Trial Balance -> Entity-02 US Inc.xlsx::Intercompany internal refs=4
+edge Entity-02 US Inc.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-03 Canada Corp.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-03 Canada Corp.xlsx::Trial Balance -> Entity-03 Canada Corp.xlsx::Intercompany internal refs=4
+edge Entity-03 Canada Corp.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-04 Deutschland GmbH.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-04 Deutschland GmbH.xlsx::Trial Balance -> Entity-04 Deutschland GmbH.xlsx::Intercompany internal refs=4
+edge Entity-04 Deutschland GmbH.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-05 France SAS.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-05 France SAS.xlsx::Trial Balance -> Entity-05 France SAS.xlsx::Intercompany internal refs=4
+edge Entity-05 France SAS.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-06 Nederland BV.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-06 Nederland BV.xlsx::Trial Balance -> Entity-06 Nederland BV.xlsx::Intercompany internal refs=4
+edge Entity-06 Nederland BV.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-07 Espana SL.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-07 Espana SL.xlsx::Trial Balance -> Entity-07 Espana SL.xlsx::Intercompany internal refs=4
+edge Entity-07 Espana SL.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-08 Italia Srl.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-08 Italia Srl.xlsx::Trial Balance -> Entity-08 Italia Srl.xlsx::Intercompany internal refs=4
+edge Entity-08 Italia Srl.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-09 Ireland DAC.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-09 Ireland DAC.xlsx::Trial Balance -> Entity-09 Ireland DAC.xlsx::Intercompany internal refs=4
+edge Entity-09 Ireland DAC.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-10 Sverige AB.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-10 Sverige AB.xlsx::Trial Balance -> Entity-10 Sverige AB.xlsx::Intercompany internal refs=4
+edge Entity-10 Sverige AB.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-11 Norge AS.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-11 Norge AS.xlsx::Trial Balance -> Entity-11 Norge AS.xlsx::Intercompany internal refs=4
+edge Entity-11 Norge AS.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-12 Danmark ApS.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-12 Danmark ApS.xlsx::Trial Balance -> Entity-12 Danmark ApS.xlsx::Intercompany internal refs=4
+edge Entity-12 Danmark ApS.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-13 Schweiz AG.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-13 Schweiz AG.xlsx::Trial Balance -> Entity-13 Schweiz AG.xlsx::Intercompany internal refs=4
+edge Entity-13 Schweiz AG.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-14 Polska Sp zoo.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-14 Polska Sp zoo.xlsx::Trial Balance -> Entity-14 Polska Sp zoo.xlsx::Intercompany internal refs=4
+edge Entity-14 Polska Sp zoo.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-15 Japan KK.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-15 Japan KK.xlsx::Trial Balance -> Entity-15 Japan KK.xlsx::Intercompany internal refs=4
+edge Entity-15 Japan KK.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-16 Singapore Pte.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-16 Singapore Pte.xlsx::Trial Balance -> Entity-16 Singapore Pte.xlsx::Intercompany internal refs=4
+edge Entity-16 Singapore Pte.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-17 Australia Pty.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-17 Australia Pty.xlsx::Trial Balance -> Entity-17 Australia Pty.xlsx::Intercompany internal refs=4
+edge Entity-17 Australia Pty.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-18 NZ Ltd.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-18 NZ Ltd.xlsx::Trial Balance -> Entity-18 NZ Ltd.xlsx::Intercompany internal refs=4
+edge Entity-18 NZ Ltd.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-19 India Pvt.xlsx::Intercompany -> Group-Consolidation.xlsx::Eliminations cross-file refs=4
+edge Entity-19 India Pvt.xlsx::Trial Balance -> Entity-19 India Pvt.xlsx::Intercompany internal refs=4
+edge Entity-19 India Pvt.xlsx::Trial Balance -> Group-Consolidation.xlsx::Consolidated TB cross-file refs=25
+edge Entity-20 Brasil Ltda.xlsx::Trial Balance -> Entity-20 Brasil Ltda.xlsx::Intercompany internal refs=4
+edge Entity-21 Mexico SA.xlsx::Trial Balance -> Entity-21 Mexico SA.xlsx::Intercompany internal refs=4
+edge Entity-22 South Africa Pty.xlsx::Trial Balance -> Entity-22 South Africa Pty.xlsx::Intercompany internal refs=4
+edge Entity-23 Hong Kong Ltd.xlsx::Trial Balance -> Entity-23 Hong Kong Ltd.xlsx::Intercompany internal refs=4
+edge Entity-24 UAE FZE.xlsx::Trial Balance -> Entity-24 UAE FZE.xlsx::Intercompany internal refs=4
+edge FX-Rates.xlsx::Rates -> Group-Consolidation.xlsx::FX cross-file refs=48
+edge Group-Consolidation.xlsx::Consolidated P&L -> Group-Consolidation.xlsx::Consolidated BS internal refs=1
+edge Group-Consolidation.xlsx::Consolidated TB -> Group-Consolidation.xlsx::Consolidated BS internal refs=9
+edge Group-Consolidation.xlsx::Consolidated TB -> Group-Consolidation.xlsx::Consolidated P&L internal refs=6
+edge Group-Consolidation.xlsx::Eliminations -> [nr]Group-Consolidation.xlsx::TotalElims named-range refs=1
+edge Group-Consolidation.xlsx::FX -> Group-Consolidation.xlsx::Consolidated TB internal refs=600
+edge Group-Consolidation.xlsx::FX -> Group-Consolidation.xlsx::Eliminations internal refs=96
+
+## large: 1 workbooks, graph 45 nodes / 224 edges
+file Loan-Portfolio-Large.xlsx sheets=40 names=4 tables=0
+  name CDR -> !Assumptions $B$4
+  name CPR -> !Assumptions $B$5
+  name Recovery -> !Assumptions $B$6
+  name ServicingFee -> !Assumptions $B$7
+  sheet Assumptions formulas=0 within=0 cross=0 file=0
+  sheet Loan Tape formulas=400 within=0 cross=0 file=0
+  sheet Month 01 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1600
+  sheet Month 02 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 01 x400
+  sheet Month 03 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 02 x400
+  sheet Month 04 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 03 x400
+  sheet Month 05 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 04 x400
+  sheet Month 06 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 05 x400
+  sheet Month 07 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 06 x400
+  sheet Month 08 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 07 x400
+  sheet Month 09 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 08 x400
+  sheet Month 10 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 09 x400
+  sheet Month 11 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 10 x400
+  sheet Month 12 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 11 x400
+  sheet Month 13 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 12 x400
+  sheet Month 14 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 13 x400
+  sheet Month 15 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 14 x400
+  sheet Month 16 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 15 x400
+  sheet Month 17 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 16 x400
+  sheet Month 18 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 17 x400
+  sheet Month 19 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 18 x400
+  sheet Month 20 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 19 x400
+  sheet Month 21 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 20 x400
+  sheet Month 22 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 21 x400
+  sheet Month 23 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 22 x400
+  sheet Month 24 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 23 x400
+  sheet Month 25 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 24 x400
+  sheet Month 26 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 25 x400
+  sheet Month 27 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 26 x400
+  sheet Month 28 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 27 x400
+  sheet Month 29 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 28 x400
+  sheet Month 30 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 29 x400
+  sheet Month 31 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 30 x400
+  sheet Month 32 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 31 x400
+  sheet Month 33 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 32 x400
+  sheet Month 34 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 33 x400
+  sheet Month 35 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 34 x400
+  sheet Month 36 formulas=3207 within=0 cross=2800 file=0
+    -> !Assumptions via CDR x400
+    -> !Assumptions via CPR x400
+    -> !Assumptions via Recovery x400
+    -> !Loan Tape x1200
+    -> !Month 35 x400
+  sheet Summary formulas=291 within=0 cross=290 file=0
+    -> !Assumptions via ServicingFee x36
+    -> !Month 01 x7
+    -> !Month 01:Month 36 x2
+    -> !Month 02 x7
+    -> !Month 03 x7
+    -> !Month 04 x7
+    -> !Month 05 x7
+    -> !Month 06 x7
+    -> !Month 07 x7
+    -> !Month 08 x7
+    -> !Month 09 x7
+    -> !Month 10 x7
+    -> !Month 11 x7
+    -> !Month 12 x7
+    -> !Month 13 x7
+    -> !Month 14 x7
+    -> !Month 15 x7
+    -> !Month 16 x7
+    -> !Month 17 x7
+    -> !Month 18 x7
+    -> !Month 19 x7
+    -> !Month 20 x7
+    -> !Month 21 x7
+    -> !Month 22 x7
+    -> !Month 23 x7
+    -> !Month 24 x7
+    -> !Month 25 x7
+    -> !Month 26 x7
+    -> !Month 27 x7
+    -> !Month 28 x7
+    -> !Month 29 x7
+    -> !Month 30 x7
+    -> !Month 31 x7
+    -> !Month 32 x7
+    -> !Month 33 x7
+    -> !Month 34 x7
+    -> !Month 35 x7
+    -> !Month 36 x7
+  sheet Stress formulas=7 within=0 cross=12 file=0
+    -> !Assumptions via CDR x5
+    -> !Assumptions via Recovery x6
+    -> !Summary x1
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 01 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 02 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 03 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 04 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 05 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 06 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 07 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 08 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 09 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 10 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 11 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 12 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 13 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 14 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 15 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 16 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 17 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 18 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 19 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 20 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 21 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 22 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 23 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 24 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 25 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 26 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 27 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 28 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 29 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 30 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 31 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 32 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 33 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 34 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 35 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Month 36 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CDR -> Loan-Portfolio-Large.xlsx::Stress named-range refs=5
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 01 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 02 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 03 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 04 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 05 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 06 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 07 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 08 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 09 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 10 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 11 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 12 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 13 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 14 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 15 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 16 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 17 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 18 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 19 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 20 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 21 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 22 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 23 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 24 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 25 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 26 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 27 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 28 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 29 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 30 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 31 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 32 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 33 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 34 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 35 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::CPR -> Loan-Portfolio-Large.xlsx::Month 36 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 01 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 02 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 03 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 04 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 05 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 06 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 07 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 08 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 09 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 10 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 11 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 12 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 13 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 14 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 15 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 16 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 17 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 18 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 19 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 20 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 21 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 22 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 23 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 24 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 25 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 26 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 27 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 28 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 29 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 30 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 31 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 32 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 33 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 34 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 35 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Month 36 named-range refs=400
+edge [nr]Loan-Portfolio-Large.xlsx::Recovery -> Loan-Portfolio-Large.xlsx::Stress named-range refs=6
+edge [nr]Loan-Portfolio-Large.xlsx::ServicingFee -> Loan-Portfolio-Large.xlsx::Summary named-range refs=36
+edge Loan-Portfolio-Large.xlsx::Assumptions -> [nr]Loan-Portfolio-Large.xlsx::CDR named-range refs=14405
+edge Loan-Portfolio-Large.xlsx::Assumptions -> [nr]Loan-Portfolio-Large.xlsx::CPR named-range refs=14400
+edge Loan-Portfolio-Large.xlsx::Assumptions -> [nr]Loan-Portfolio-Large.xlsx::Recovery named-range refs=14406
+edge Loan-Portfolio-Large.xlsx::Assumptions -> [nr]Loan-Portfolio-Large.xlsx::ServicingFee named-range refs=36
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 01 internal refs=1600
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 02 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 03 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 04 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 05 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 06 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 07 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 08 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 09 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 10 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 11 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 12 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 13 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 14 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 15 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 16 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 17 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 18 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 19 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 20 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 21 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 22 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 23 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 24 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 25 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 26 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 27 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 28 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 29 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 30 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 31 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 32 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 33 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 34 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 35 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Loan Tape -> Loan-Portfolio-Large.xlsx::Month 36 internal refs=1200
+edge Loan-Portfolio-Large.xlsx::Month 01 -> Loan-Portfolio-Large.xlsx::Month 02 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 01 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 01:Month 36 -> Loan-Portfolio-Large.xlsx::Summary internal refs=2
+edge Loan-Portfolio-Large.xlsx::Month 02 -> Loan-Portfolio-Large.xlsx::Month 03 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 02 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 03 -> Loan-Portfolio-Large.xlsx::Month 04 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 03 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 04 -> Loan-Portfolio-Large.xlsx::Month 05 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 04 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 05 -> Loan-Portfolio-Large.xlsx::Month 06 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 05 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 06 -> Loan-Portfolio-Large.xlsx::Month 07 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 06 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 07 -> Loan-Portfolio-Large.xlsx::Month 08 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 07 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 08 -> Loan-Portfolio-Large.xlsx::Month 09 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 08 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 09 -> Loan-Portfolio-Large.xlsx::Month 10 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 09 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 10 -> Loan-Portfolio-Large.xlsx::Month 11 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 10 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 11 -> Loan-Portfolio-Large.xlsx::Month 12 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 11 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 12 -> Loan-Portfolio-Large.xlsx::Month 13 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 12 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 13 -> Loan-Portfolio-Large.xlsx::Month 14 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 13 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 14 -> Loan-Portfolio-Large.xlsx::Month 15 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 14 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 15 -> Loan-Portfolio-Large.xlsx::Month 16 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 15 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 16 -> Loan-Portfolio-Large.xlsx::Month 17 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 16 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 17 -> Loan-Portfolio-Large.xlsx::Month 18 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 17 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 18 -> Loan-Portfolio-Large.xlsx::Month 19 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 18 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 19 -> Loan-Portfolio-Large.xlsx::Month 20 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 19 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 20 -> Loan-Portfolio-Large.xlsx::Month 21 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 20 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 21 -> Loan-Portfolio-Large.xlsx::Month 22 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 21 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 22 -> Loan-Portfolio-Large.xlsx::Month 23 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 22 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 23 -> Loan-Portfolio-Large.xlsx::Month 24 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 23 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 24 -> Loan-Portfolio-Large.xlsx::Month 25 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 24 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 25 -> Loan-Portfolio-Large.xlsx::Month 26 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 25 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 26 -> Loan-Portfolio-Large.xlsx::Month 27 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 26 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 27 -> Loan-Portfolio-Large.xlsx::Month 28 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 27 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 28 -> Loan-Portfolio-Large.xlsx::Month 29 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 28 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 29 -> Loan-Portfolio-Large.xlsx::Month 30 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 29 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 30 -> Loan-Portfolio-Large.xlsx::Month 31 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 30 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 31 -> Loan-Portfolio-Large.xlsx::Month 32 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 31 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 32 -> Loan-Portfolio-Large.xlsx::Month 33 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 32 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 33 -> Loan-Portfolio-Large.xlsx::Month 34 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 33 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 34 -> Loan-Portfolio-Large.xlsx::Month 35 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 34 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 35 -> Loan-Portfolio-Large.xlsx::Month 36 internal refs=400
+edge Loan-Portfolio-Large.xlsx::Month 35 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Month 36 -> Loan-Portfolio-Large.xlsx::Summary internal refs=7
+edge Loan-Portfolio-Large.xlsx::Summary -> Loan-Portfolio-Large.xlsx::Stress internal refs=1
