@@ -207,11 +207,14 @@ export function extractReferences(
   // Also match plain TableName\b when not followed by ( (to catch full-table references)
   let tableRe: RegExp | null = null;
   if (tableMap.size > 0) {
-    const escaped = Array.from(tableMap.values()).map((t) =>
-      t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-    );
-    // Match TableName[ (structured ref) or TableName\b not followed by (
-    tableRe = new RegExp(`\\b(${escaped.join('|')})(?:\\[|\\b(?![(!]))`, 'gi');
+    // Longest names first, so Sales.Total wins over Sales
+    const escaped = Array.from(tableMap.values())
+      .map((t) => t.name)
+      .sort((x, y) => y.length - x.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // TableName[ (structured ref, also Query.Result[) or TableName not followed
+    // by more of a name, a function call or a sheet qualifier
+    tableRe = new RegExp(`(?<![\\w.])(${escaped.join('|')})(?:\\[|(?![\\w(!]))`, 'gi');
   }
 
   for (const [cellAddr, cell] of Object.entries(sheet)) {

@@ -185,4 +185,12 @@ describe('review follow-ups', () => {
     expect(references.map((r) => r.namedRangeName)).toEqual(['Tax']);
     expect(shiftFormula("Sales[Open'[Qty]+A1", 0, 1)).toBe("Sales[Open'[Qty]+A2");
   });
+
+  it('matches a whole table name with periods (Sales.Total, not Sales)', () => {
+    const table = (name: string, sheet: string): ExcelTable => ({ name, ref: 'A1:B5', targetSheet: sheet, cells: 'A1:B5' });
+    const tables = new Map([['sales', table('Sales', 'Data')], ['sales.total', table('Sales.Total', 'Totals')]]);
+    const sheet = { A1: { t: 'n', f: 'SUM(Sales.Total[Amount])' } } as unknown as XLSX.WorkSheet;
+    const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map(), new Map(), tables);
+    expect(references.map((r) => r.tableName)).toEqual(['Sales.Total']);
+  });
 });
