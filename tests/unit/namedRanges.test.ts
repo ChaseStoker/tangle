@@ -75,3 +75,24 @@ describe('sheet-scoped names (B3)', () => {
     expect(febRate.data).toMatchObject({ namedRangeScope: 'sheet', namedRangeScopeSheet: 'Feb', namedRangeRef: 'Inputs!$B$2' });
   });
 });
+
+describe('name spellings and workbook qualifiers', () => {
+  const b = new Book('Model.xlsx');
+  b.sheet('Data').set('B1', 1).set('C1', 2);
+  b.sheet('Report').set('A1', '=TaxİRate').set('A2', '=Model.xlsx!Rate').set('A3', "='Model.xlsx'!Rate");
+  b.sheet('Local').set('A1', '=Model.xlsx!Rate');
+  b.name('TaxİRate', 'Data!$B$1');
+  b.name('Rate', 'Data!$C$1');
+  b.name('Rate', 'Local!$A$9', { scope: 'Local' });
+  const wb = parse(b);
+
+  it('matches a name with letters that change when lower-cased', () => {
+    expect(wb.sheets.find((s) => s.sheetName === 'Report')!.references.filter((r) => r.sourceCell === 'A1').map((r) => r.namedRangeName)).toContain('TaxİRate');
+  });
+
+  it('resolves Book.xlsx!Name to the workbook name, even on a sheet with its own', () => {
+    const refs = (sheet: string) => wb.sheets.find((s) => s.sheetName === sheet)!.references.filter((r) => r.namedRangeName === 'Rate');
+    expect(refs('Report').map((r) => `${r.sourceCell}->${r.targetSheet}`).sort()).toEqual(['A2->Data', 'A3->Data']);
+    expect(refs('Local').map((r) => `${r.namedRangeScopeSheet ?? ''}->${r.targetSheet}`)).toEqual(['->Data']);
+  });
+});

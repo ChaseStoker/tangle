@@ -132,13 +132,16 @@ export function namedRangeTargets(nr: NamedRange): NamedRangeTarget[] {
  * The names a formula on `sheetName` can use, keyed by lower-case name: the
  * workbook's names with that sheet's own names in their place. Each
  * sheet-scoped name is also keyed as `sheet!name`, for a formula elsewhere that
- * qualifies it (Jan!MonthNum).
+ * qualifies it (Jan!MonthNum), and each workbook name as `!name`, for one that
+ * qualifies it with the workbook (Book.xlsx!Rate).
  */
 export function namesVisibleFrom(namedRanges: readonly NamedRange[], sheetName: string): Map<string, NamedRange> {
   const map = new Map<string, NamedRange>();
   const own = sheetName.toLowerCase();
   for (const nr of namedRanges) {
-    if (nr.scope === 'workbook' && !map.has(nr.name.toLowerCase())) map.set(nr.name.toLowerCase(), nr);
+    if (nr.scope !== 'workbook' || map.has(nr.name.toLowerCase())) continue;
+    map.set(nr.name.toLowerCase(), nr);
+    map.set(`!${nr.name.toLowerCase()}`, nr);
   }
   for (const nr of namedRanges) {
     if (nr.scope !== 'sheet' || !nr.scopeSheet) continue;
@@ -233,7 +236,13 @@ export function extractReferences(
   // The (?![!(]) avoids matching function calls like SUM() and sheet refs like Sheet2!A1
   let namedRangeRe: RegExp | null = null;
   if (namedRangeMap.size > 0) {
-    const escaped = [...new Set(Array.from(namedRangeMap.values(), (nr) => nr.name.toLowerCase()))].map((name) =>
+    // One spelling per name, as defined: lower-casing can change a name's
+    // letters (İ), and the regex then no longer matches it
+    const spellings = new Map<string, string>();
+    for (const nr of namedRangeMap.values()) {
+      if (!spellings.has(nr.name.toLowerCase())) spellings.set(nr.name.toLowerCase(), nr.name);
+    }
+    const escaped = [...spellings.values()].map((name) =>
       name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     );
     namedRangeRe = new RegExp(`\\b(${escaped.join('|')})\\b(?![!(])`, 'gi');
@@ -376,8 +385,9 @@ export function extractReferences(
           : null;
         const qualifiedSheet = qualifier ? (qualifier[1] ? unescapeQuotedSheetName(qualifier[1]) : qualifier[2]) : null;
         const lower = matchedName.toLowerCase();
+        // Book.xlsx!Rate (or any qualifier without a sheet name of its own) means the workbook name
         const nr = qualifiedSheet
-          ? namedRangeMap.get(`${qualifiedSheet.toLowerCase()}!${lower}`)
+          ? (namedRangeMap.get(`${qualifiedSheet.toLowerCase()}!${lower}`) ?? namedRangeMap.get(`!${lower}`))
           : namedRangeMap.get(lower);
         if (!nr) continue;
         for (const target of namedRangeTargets(nr)) {
