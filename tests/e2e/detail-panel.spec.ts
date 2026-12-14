@@ -77,6 +77,8 @@ test('E2E-32: pane click clears multi-select panel', async ({ page }) => {
   await nodes.nth(1).click({ modifiers: ['Shift'] })
 
   await expect(page.getByTestId('detail-panel-title')).toContainText('selected')
-  await page.locator('.react-flow__pane').click({ position: { x: 50, y: 50 } })
+  // Empty canvas below the header and above the legend, clear of the sidebar and the pane.
+  const pane = await page.locator('.react-flow__pane').boundingBox()
+  await page.locator('.react-flow__pane').click({ position: { x: pane!.width / 2, y: pane!.height - 90 } })
   await expect(page.getByTestId('detail-panel')).toBeHidden()
 })

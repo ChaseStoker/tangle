@@ -40,7 +40,7 @@ src/components/
     edge-helpers.ts   EDGE_KINDS: every edge kind's label and color
     emphasis.ts       which nodes and edges stay bright
     urlState.ts       toolbar state kept in the URL
-src/themes/           the three themes, as CSS variables
+src/themes/           the themes (Light and Dark glass, Refined, Dense, Cinematic), as CSS variables
 src/types.ts          shared types
 tests/unit/           Vitest; tests/e2e/ Playwright; tests/fixtures/ workbooks; tests/golden/ recorded graphs
 ```
@@ -65,7 +65,7 @@ How an import becomes a graph: FilePanel reads each file, `parseWorkbookFromBuff
 
 - Each kind has one table. Edge kinds' labels and colors live in `EDGE_KINDS`; node kinds live in `nodeKind` and `NODE_ACCENTS`. Add a kind there, not in each component.
 - `emphasisFor` alone decides what is dimmed. Its priority is path, then search, then cycle, then focus.
-- Style with the `C` tokens and the themes' `--tg-*` CSS variables.
+- Style with the `C` tokens and the themes' `--tg-*` CSS variables. Floating panels use `glassStyle` from `toolbarStyles.ts`.
 - End-to-end tests find elements by `data-testid`; keep those attributes when markup changes.
 - Delete code rather than keep it for later. Use the existing helper before adding an abstraction. Comments describe the code as it is now, not its history.
 - Commits follow Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`). Keep pull requests small and give each one a single purpose.

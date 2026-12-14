@@ -18,6 +18,9 @@ interface FilePanelProps {
   onStorageErrorDismiss?: () => void;
 }
 
+/** The id of the one file input, so other controls can open the file picker. */
+export const FILE_INPUT_ID = 'tangle-file-input';
+
 // ── Icon helpers ──────────────────────────────────────────────────────────────
 
 function IconUpload() {
@@ -193,7 +196,7 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
   }
 
   return (
-    <div className="flex flex-col h-full" style={{ background: C.bgPanel }}>
+    <div className="flex flex-col h-full">
 
       {/* Upload zone */}
       <div className="p-3">
@@ -250,6 +253,7 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
           </p>
           <input
             ref={inputRef}
+            id={FILE_INPUT_ID}
             type="file"
             accept=".xlsx,.xls,.xlsm,.xlsb"
             multiple

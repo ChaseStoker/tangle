@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Glass layout, with Light and Dark themes.** The canvas fills the window and the controls float over it as translucent panels:
+  - The workbook sidebar slides away behind a button at the top left, and remembers whether you left it open.
+  - The header holds the title, a summary of what is shown, Graph and Overview tabs, the layout tools, a Statistics button and an always-visible search field.
+  - The right-hand pane shows the selected sheet's details, or Statistics when nothing is selected. A selected sheet that the pane would cover slides into view, and fitting the graph leaves room for the pane and the sidebar.
+  - Light and Dark follow the system setting until you pick a theme.
+
 - **Dense theme chrome** — the design-handoff details that didn't make v2.0.0:
   - **Ruler gutter strips** on the canvas top + left edges, mono-spaced tick labels at 100px intervals.
   - **Bottom hotkey strip** pinned to the canvas bottom listing the active keyboard shortcuts (`G`/`L`/`F`/`Ctrl+F`/`Shift+click`/`Ctrl+\`/`Esc`).

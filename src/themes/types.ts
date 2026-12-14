@@ -13,7 +13,7 @@
 
 // Single source of truth for theme ids — derive the union from the array so
 // adding a theme to one place adds it everywhere.
-export const THEME_IDS = ['refined', 'dense', 'cinematic'] as const;
+export const THEME_IDS = ['light', 'dark', 'refined', 'dense', 'cinematic'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export interface Theme {

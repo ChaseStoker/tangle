@@ -163,6 +163,154 @@
   --tg-canvas-pattern-opacity: 0.5;
 }
 
+/* ── Light and Dark: the glass look (floating translucent panels) ── */
+:root[data-theme="light"] {
+  --tg-bg: #eeeef1;
+  --tg-bg-deep: #e4e4e8;
+  --tg-bg-panel: #ffffff;
+  --tg-surface: #ffffff;
+  --tg-surface-raised: #f5f5f7;
+  --tg-surface-hi: rgba(0,0,0,0.05);
+  --tg-border: rgba(0,0,0,0.08);
+  --tg-border-hover: rgba(0,0,0,0.16);
+  --tg-border-strong: rgba(0,0,0,0.12);
+  --tg-text-primary: #1d1d1f;
+  --tg-text-secondary: #6e6e73;
+  --tg-text-muted: #76767b;
+  --tg-text-faint: #c7c7cc;
+
+  --tg-accent: #007aff;
+  --tg-accent-dim: rgba(0,122,255,0.1);
+  --tg-accent-glow: rgba(0,122,255,0.25);
+  --tg-accent-glow-faint: rgba(0,122,255,0.08);
+
+  --tg-amber: #c76b00;
+  --tg-amber-dim: rgba(255,149,0,0.12);
+  --tg-amber-glow: rgba(255,149,0,0.3);
+  --tg-amber-glow-faint: rgba(255,149,0,0.08);
+
+  --tg-emerald: #248a3d;
+  --tg-emerald-dim: rgba(52,199,89,0.12);
+  --tg-emerald-glow: rgba(52,199,89,0.3);
+  --tg-emerald-glow-faint: rgba(52,199,89,0.08);
+
+  --tg-violet: #a347d1;
+  --tg-violet-dim: rgba(175,82,222,0.12);
+  --tg-violet-glow: rgba(175,82,222,0.3);
+  --tg-violet-glow-faint: rgba(175,82,222,0.08);
+
+  --tg-indigo: #5856d6;
+
+  --tg-edge-cross-sheet: #ff3b30;
+  --tg-edge-cross-file: #5856d6;
+  --tg-edge-external: #ff9500;
+  --tg-edge-named: #34c759;
+  --tg-edge-table: #af52de;
+
+  --tg-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", sans-serif;
+  --tg-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --tg-node-radius: 19px;
+  --tg-panel-radius: 20px;
+
+  --tg-canvas-pattern: rgba(0,0,0,0.1);
+  --tg-canvas-pattern-opacity: 1;
+
+  --tg-glass: rgba(250,250,252,0.74);
+  --tg-glass-edge: rgba(255,255,255,0.7);
+  --tg-glass-blur: blur(28px) saturate(180%);
+  --tg-glass-shadow: inset 0 0 0 1px var(--tg-glass-edge), 0 0 0 0.5px rgba(0,0,0,0.08), 0 10px 30px rgba(0,0,0,0.1);
+  --tg-card-shadow: 0 1px 1px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.07);
+  --tg-island: rgba(255,255,255,0.4);
+  --tg-link: rgba(60,60,67,0.28);
+  --tg-on-accent: #ffffff;
+  --tg-pressed: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --tg-bg: #161618;
+  --tg-bg-deep: #0f0f10;
+  --tg-bg-panel: #2c2c2e;
+  --tg-surface: #2c2c2e;
+  --tg-surface-raised: #3a3a3c;
+  --tg-surface-hi: rgba(255,255,255,0.08);
+  --tg-border: rgba(255,255,255,0.1);
+  --tg-border-hover: rgba(255,255,255,0.2);
+  --tg-border-strong: rgba(255,255,255,0.16);
+  --tg-text-primary: #f5f5f7;
+  --tg-text-secondary: #a1a1a6;
+  --tg-text-muted: #8e8e93;
+  --tg-text-faint: #48484a;
+
+  --tg-accent: #0a84ff;
+  --tg-accent-dim: rgba(10,132,255,0.18);
+  --tg-accent-glow: rgba(10,132,255,0.35);
+  --tg-accent-glow-faint: rgba(10,132,255,0.12);
+
+  --tg-amber: #ff9f0a;
+  --tg-amber-dim: rgba(255,159,10,0.16);
+  --tg-amber-glow: rgba(255,159,10,0.35);
+  --tg-amber-glow-faint: rgba(255,159,10,0.1);
+
+  --tg-emerald: #30d158;
+  --tg-emerald-dim: rgba(48,209,88,0.16);
+  --tg-emerald-glow: rgba(48,209,88,0.35);
+  --tg-emerald-glow-faint: rgba(48,209,88,0.1);
+
+  --tg-violet: #bf5af2;
+  --tg-violet-dim: rgba(191,90,242,0.16);
+  --tg-violet-glow: rgba(191,90,242,0.35);
+  --tg-violet-glow-faint: rgba(191,90,242,0.1);
+
+  --tg-indigo: #5e5ce6;
+
+  --tg-edge-cross-sheet: #ff453a;
+  --tg-edge-cross-file: #7d7aff;
+  --tg-edge-external: #ff9f0a;
+  --tg-edge-named: #30d158;
+  --tg-edge-table: #bf5af2;
+
+  --tg-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", sans-serif;
+  --tg-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --tg-node-radius: 19px;
+  --tg-panel-radius: 20px;
+
+  --tg-canvas-pattern: rgba(255,255,255,0.08);
+  --tg-canvas-pattern-opacity: 1;
+
+  --tg-glass: rgba(40,40,44,0.72);
+  --tg-glass-edge: rgba(255,255,255,0.1);
+  --tg-glass-blur: blur(28px) saturate(160%);
+  --tg-glass-shadow: inset 0 0 0 1px var(--tg-glass-edge), 0 0 0 0.5px rgba(0,0,0,0.5), 0 10px 30px rgba(0,0,0,0.4);
+  --tg-card-shadow: 0 1px 1px rgba(0,0,0,0.2), 0 8px 24px rgba(0,0,0,0.35);
+  --tg-island: rgba(255,255,255,0.04);
+  --tg-link: rgba(235,235,245,0.25);
+  --tg-on-accent: #ffffff;
+  --tg-pressed: rgba(255,255,255,0.16);
+  color-scheme: dark;
+}
+
+/* Glass tokens for the dark themes, which draw solid panels. */
+:root {
+  --tg-glass: var(--tg-bg-panel);
+  --tg-glass-edge: var(--tg-border);
+  --tg-glass-blur: none;
+  --tg-glass-shadow: inset 0 0 0 1px var(--tg-border), 0 10px 30px rgba(0,0,0,0.5);
+  --tg-card-shadow: 0 0 0 1px var(--tg-border), 0 8px 24px rgba(0,0,0,0.4);
+  --tg-island: color-mix(in srgb, var(--tg-surface) 40%, transparent);
+  --tg-link: var(--tg-border-hover);
+  --tg-on-accent: #ffffff;
+  --tg-pressed: var(--tg-surface-hi);
+}
+
+/* A floating translucent panel. */
+.tg-glass {
+  background: var(--tg-glass);
+  -webkit-backdrop-filter: var(--tg-glass-blur);
+  backdrop-filter: var(--tg-glass-blur);
+  box-shadow: var(--tg-glass-shadow);
+}
+
 html, body, #root {
   height: 100%;
   margin: 0;
@@ -276,16 +424,6 @@ html, body, #root {
     radial-gradient(ellipse 60% 40% at 60% 40%, rgba(91,140,255,0.08) 0%, transparent 60%),
     radial-gradient(ellipse 40% 30% at 20% 80%, rgba(255,85,119,0.06) 0%, transparent 60%),
     radial-gradient(ellipse 50% 40% at 85% 80%, rgba(192,132,252,0.05) 0%, transparent 60%);
-}
-
-/* Glass panel class used by Toolbar / DetailPanel / StatsPanel in cinematic */
-:root[data-theme="cinematic"] .glass-panel {
-  background: var(--tg-bg-panel) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--tg-border-strong) !important;
-  border-radius: var(--tg-panel-radius) !important;
-  box-shadow: 0 16px 40px rgba(0,0,0,0.5) !important;
 }
 
 /* Dense: monospace UI text. Sharp corners come from --tg-node-radius / --tg-panel-radius. */

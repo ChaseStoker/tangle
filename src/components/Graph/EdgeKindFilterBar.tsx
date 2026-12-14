@@ -1,15 +1,17 @@
 import type { EdgeKind } from '../../lib/graph';
-import { C, alpha } from './constants';
+import { C } from './constants';
 import { EDGE_KINDS, EDGE_KIND_ORDER, edgeAccentColor, kindRecord } from './edge-helpers';
-import { toolbarButtonBaseStyle, toolbarDividerStyle, toolbarRowStyle } from './toolbarStyles';
+import { pressedStyle, toolbarButtonBaseStyle, toolbarDividerStyle, toolbarRowStyle } from './toolbarStyles';
 
 export type EdgeKindFilterState = Record<EdgeKind, boolean>;
 
-export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, showTables }: {
+export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, showTables, counts }: {
   filter: EdgeKindFilterState;
   onFilterChange: (f: EdgeKindFilterState) => void;
   showNamedRanges?: boolean;
   showTables?: boolean;
+  /** Links of each kind in the graph, shown beside its label. */
+  counts?: Partial<Record<EdgeKind, number>>;
 }) {
   const crossOnly = !filter.internal && filter['cross-file'] && !filter.external;
   const visibleKinds = EDGE_KIND_ORDER.filter((kind) => {
@@ -31,31 +33,28 @@ export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, sho
   }
 
   return (
-    <div style={toolbarRowStyle}>
+    <div role="group" aria-label="Link kinds" style={{ ...toolbarRowStyle, flexWrap: 'wrap' }}>
       {/* Per-kind toggles */}
       {visibleKinds.map((kind) => {
         const { label, color } = EDGE_KINDS[kind];
         const on = filter[kind];
         return (
           <button
+            type="button"
             data-testid={`edge-filter-${kind}`}
             key={kind}
+            aria-pressed={on}
             onClick={() => toggleKind(kind)}
             style={{
               ...toolbarButtonBaseStyle,
-              background: on ? alpha(color, 13) : 'transparent',
-              color: on ? color : C.textMuted,
+              ...(on ? pressedStyle : { background: 'transparent', color: C.textMuted }),
             }}
-            onMouseEnter={(e) => { if (!on) (e.currentTarget as HTMLElement).style.color = C.textSecondary; }}
-            onMouseLeave={(e) => { if (!on) (e.currentTarget as HTMLElement).style.color = C.textMuted; }}
           >
-            <div style={{
-              width: 7, height: 7, borderRadius: 2,
-              background: on ? color : 'transparent',
-              border: `1.5px solid ${on ? color : C.textMuted}`,
-              transition: 'all 0.15s',
-            }} />
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: color, opacity: on ? 1 : 0.3 }} />
             {label}
+            {counts?.[kind] !== undefined && (
+              <span style={{ color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>{counts[kind]}</span>
+            )}
           </button>
         );
       })}
@@ -65,16 +64,15 @@ export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, sho
 
       {/* Presets */}
       <button
+        type="button"
         onClick={crossOnly ? setAll : setCrossFileOnly}
         style={{
           ...toolbarButtonBaseStyle,
-          background: crossOnly ? alpha(edgeAccentColor('cross-file'), 13) : 'transparent',
-          color: crossOnly ? edgeAccentColor('cross-file') : C.textMuted,
+          background: 'transparent',
+          color: crossOnly ? edgeAccentColor('cross-file') : C.textSecondary,
         }}
-        onMouseEnter={(e) => { if (!crossOnly) (e.currentTarget as HTMLElement).style.color = C.textSecondary; }}
-        onMouseLeave={(e) => { if (!crossOnly) (e.currentTarget as HTMLElement).style.color = C.textMuted; }}
       >
-        {crossOnly ? 'Show All' : 'Cross-File Only'}
+        {crossOnly ? 'Show all' : 'Cross-file only'}
       </button>
     </div>
   );
