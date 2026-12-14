@@ -188,10 +188,14 @@ describe('SQL reader', () => {
     // A bracketed keyword is a name, not syntax
     expect(names('SELECT [From], [Where] FROM Claims AS [Order]')).toEqual(['Claims']);
     expect(names('SELECT * FROM [Select]')).toEqual(['Select']);
+    // A comma after a joined group starts another source; commas inside ON do not
+    expect(names('SELECT * FROM (Claims INNER JOIN Payments ON Claims.id=Payments.id), Rates')).toEqual(['Claims', 'Payments', 'Rates']);
+    expect(names('SELECT * FROM a INNER JOIN b ON Nz(a.k,0) = b.k WHERE x IN (SELECT k FROM c, d) ORDER BY 1, 2')).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('ACC-15: domain functions and data-definition targets', () => {
     expect(domainSources('DLookUp("A","tblX","k=1") + DSum(\'B\', \'[qry Y]\')').map((d) => d.name)).toEqual(['tblX', 'qry Y']);
+    expect(domainSources('DSum("IIf([Status]=""Open"",[Amount],0)","Payments")').map((d) => d.name)).toEqual(['Payments']);
     expect(ddlTargets('CREATE INDEX i ON factBalance (a)')).toEqual(['factBalance']);
     expect(ddlTargets('ALTER TABLE [Big Table] ADD COLUMN x TEXT')).toEqual(['Big Table']);
   });
@@ -199,11 +203,42 @@ describe('SQL reader', () => {
 
 describe('Rows written directly', () => {
   // Query rows as Access stores them, for cases the fixtures do not cover.
-  const readQueryForTest = (type: 'append' | 'union', rows: Array<Partial<QueryRow>>) => {
+  const FLAGS = { append: 64, union: 128, delete: 32, 'pass-through': 112, crosstab: 16 } as const;
+  const query = (type: keyof typeof FLAGS, rows: Array<Partial<QueryRow>>, name = 'q') => {
     const full = rows.map((r) => ({ attribute: 0, expression: null, flag: null, extra: null, name1: null, name2: null, ...r }));
-    const o = { id: 1, name: 'q', type: 5, flags: type === 'append' ? 64 : 128, database: null, connect: null, foreignName: null };
-    return readQuery(o, full).references.map((r) => `${r.flow} ${r.targetSheet}`);
+    return readQuery({ id: 1, name, type: 5, flags: FLAGS[type], database: null, connect: null, foreignName: null }, full);
   };
+  const readQueryForTest = (type: keyof typeof FLAGS, rows: Array<Partial<QueryRow>>, name = 'q') =>
+    query(type, rows, name).references.map((r) => `${r.flow} ${r.targetWorkbook ? `${r.targetWorkbook}!` : ''}${r.targetSheet}`);
+
+  it('ACC-24: a delete from a table in another database writes it and does not also read it', () => {
+    expect(readQueryForTest('delete', [
+      { attribute: 1, flag: 5 },
+      { attribute: 5, name1: 'Claims', expression: 'C:\\Data\\Claims_BE.accdb' },
+      { attribute: 6, expression: 'Claims.*' },
+    ])).toEqual(['writes Claims_BE.accdb!Claims']);
+  });
+
+  it('ACC-25: a pass-through query named like its server table still reads it', () => {
+    expect(readQueryForTest('pass-through', [
+      { attribute: 1, flag: 8, name1: 'ODBC;SERVER=S1;DATABASE=Sales;', expression: 'SELECT * FROM Orders' },
+    ], 'Orders')).toEqual(['reads Sales on S1 (ODBC)!Orders']);
+  });
+
+  it('ACC-26: a crosstab puts GROUP BY before HAVING and ORDER BY', () => {
+    const sql = query('crosstab', [
+      { attribute: 1, flag: 6 },
+      { attribute: 5, name1: 'Sales' },
+      { attribute: 6, expression: 'Sum(Sales.Amount)', flag: 0 },
+      { attribute: 6, expression: 'Sales.Region', flag: 2 },
+      { attribute: 6, expression: 'Sales.Year', flag: 1 },
+      { attribute: 9, expression: 'Sales.Region' },
+      { attribute: 9, expression: 'Sales.Year' },
+      { attribute: 10, expression: 'Sum(Sales.Amount) > 100' },
+      { attribute: 11, expression: 'Sales.Region' },
+    ]).access.sql!.split('\n');
+    expect(sql.slice(3)).toEqual(['GROUP BY Sales.Region', 'HAVING Sum(Sales.Amount) > 100', 'ORDER BY Sales.Region', 'PIVOT Sales.Year;']);
+  });
 
   it('ACC-23: an append that reads its own target keeps the read; a UNION branch\'s domain function is read', () => {
     expect(readQueryForTest('append', [

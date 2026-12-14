@@ -252,8 +252,9 @@ export function readQuery(o: ObjectRow, rows: QueryRow[], canonical: (name: stri
 
   const refs: SheetReference[] = [];
   const seen = new Set<string>();
-  const add = (name: string, clause: string, path: string | null, flow: 'reads' | 'writes') => {
-    const targetWorkbook = path ? baseName(path) : null;
+  // `workbook`: the other database or server the object lives in; null for this database.
+  const add = (name: string, clause: string, workbook: string | null, flow: 'reads' | 'writes') => {
+    const targetWorkbook = workbook;
     const targetSheet = targetWorkbook ? name : canonical(name);
     const key = `${flow}|${targetWorkbook ?? ''}|${targetSheet.toLowerCase()}`;
     if (seen.has(key)) return;
@@ -293,35 +294,37 @@ export function readQuery(o: ObjectRow, rows: QueryRow[], canonical: (name: stri
   }
   // UPDATE t / DELETE FROM t name their target in FROM; an append or make-table that reads its own target really reads it.
   const changedInPlace = queryType === 'update' || queryType === 'delete';
-  const writtenNames = new Set(written.filter((w) => changedInPlace && !w.path).map((w) => w.name.toLowerCase()));
+  const tableKey = (name: string, path: string | null) => `${path ? baseName(path).toLowerCase() : ''}|${name.toLowerCase()}`;
+  const writtenTargets = new Set(written.filter(() => changedInPlace).map((w) => tableKey(w.name, w.path)));
+  const fileOf = (path: string | null) => (path ? baseName(path) : null);
 
   // What it reads
   if (queryType === 'pass-through') {
     const server = odbcLabel(typeRow?.name1 ?? '');
-    for (const s of sqlSources(typeRow?.expression ?? '')) add(s.name, s.clause, null, 'reads');
     // Pass-through SQL runs on the server, so its tables live there.
-    for (const r of refs) r.targetWorkbook = server;
+    for (const s of sqlSources(typeRow?.expression ?? '')) add(s.name, s.clause, server, 'reads');
   } else {
     for (const t of tableRows) {
       if (!t.name1) continue;
-      if (writtenNames.has(t.name1.toLowerCase())) continue;
-      add(t.name1, 'FROM', t.expression ?? remoteDb, 'reads');
+      const path = t.expression ?? remoteDb;
+      if (writtenTargets.has(tableKey(t.name1, path))) continue;
+      add(t.name1, 'FROM', fileOf(path), 'reads');
     }
     for (const t of of(ATTR.TABLE)) {
       if (t.name2 && UNION_PART.test(t.name2) && t.expression) {
-        for (const s of sqlSources(t.expression)) add(s.name, 'UNION', s.path, 'reads');
+        for (const s of sqlSources(t.expression)) add(s.name, 'UNION', fileOf(s.path), 'reads');
         for (const d of domainSources(t.expression)) add(d.name, d.clause, null, 'reads');
       }
     }
     for (const r of rows) {
       if (!r.expression) continue;
       if (r.attribute === ATTR.TABLE || r.attribute === ATTR.TYPE || r.attribute === ATTR.REMOTEDB) continue;
-      for (const s of sqlSources(r.expression)) add(s.name, 'subquery', s.path, 'reads');
+      for (const s of sqlSources(r.expression)) add(s.name, 'subquery', fileOf(s.path), 'reads');
       for (const d of domainSources(r.expression)) add(d.name, d.clause, null, 'reads');
     }
   }
 
-  for (const w of written) add(w.name, w.clause, w.path, 'writes');
+  for (const w of written) add(w.name, w.clause, fileOf(w.path), 'writes');
 
   return { access: { kind: 'query', queryType, sql }, references: refs };
 }
@@ -347,7 +350,8 @@ function splitIdentifier(ident: string): string[] {
   return parts;
 }
 
-const DOMAIN_RE = /\b(DLookUp|DSum|DCount|DAvg|DMin|DMax|DFirst|DLast|DStDevP?|DVarP?)\s*\(\s*(?:"[^"]*"|'[^']*')\s*,\s*(?:"([^"]+)"|'([^']+)')/gi;
+// String arguments may escape a quote by doubling it: "IIf([S]=""Open"",1,0)".
+const DOMAIN_RE = /\b(DLookUp|DSum|DCount|DAvg|DMin|DMax|DFirst|DLast|DStDevP?|DVarP?)\s*\(\s*(?:"(?:[^"]|"")*"|'(?:[^']|'')*')\s*,\s*(?:"((?:[^"]|"")+)"|'((?:[^']|'')+)')/gi;
 
 /** Tables and queries named in domain functions: DLookUp("Field", "tblParams", ...). */
 export function domainSources(expr: string): Array<{ name: string; clause: string }> {
@@ -395,9 +399,13 @@ export function sqlSources(sql: string): Array<{ name: string; path: string | nu
   const tokens = tokenize(sql);
   const out: Array<{ name: string; path: string | null; clause: string }> = [];
   let i = 0;
+  let depth = 0;
+  // Paren depth of each FROM list still open: a comma at that depth starts another source.
+  const fromDepths: number[] = [];
+  const FROM_END = new Set(['where', 'group', 'having', 'order', 'union', 'pivot', 'select']);
 
   const readName = (): { name: string; path: string | null } | null => {
-    while (tokens[i]?.text === '(') i++;
+    while (tokens[i]?.text === '(') { i++; depth++; }
     const first = tokens[i];
     if (!first || first.kind !== 'ident' || lower(first) === 'select') return null;
     const parts = [first.text];
@@ -418,16 +426,35 @@ export function sqlSources(sql: string): Array<{ name: string; path: string | nu
     return { name: parts.join('.'), path };
   };
 
+  const read = (clause: string) => {
+    const source = readName();
+    if (source) out.push({ ...source, clause });
+  };
+
   while (i < tokens.length) {
-    const word = lower(tokens[i]);
-    if (word === 'from' || word === 'join') {
+    const tok = tokens[i];
+    const word = lower(tok);
+    const open = fromDepths.length > 0 && fromDepths[fromDepths.length - 1] === depth;
+    if (tok.text === '(' && tok.kind === 'punct') {
+      depth++;
       i++;
-      let source = readName();
-      while (source) {
-        out.push({ ...source, clause: word.toUpperCase() });
-        while (tokens[i]?.text === ')') i++;
-        if (word === 'from' && tokens[i]?.text === ',') { i++; source = readName(); } else source = null;
+    } else if (tok.text === ')' && tok.kind === 'punct') {
+      while (fromDepths.length && fromDepths[fromDepths.length - 1] >= depth) fromDepths.pop();
+      depth--;
+      i++;
+    } else if (word === 'from' || word === 'join') {
+      if (word === 'from') {
+        while (fromDepths.length && fromDepths[fromDepths.length - 1] >= depth) fromDepths.pop();
+        fromDepths.push(depth);
       }
+      i++;
+      read(word.toUpperCase());
+    } else if (open && tok.text === ',' && tok.kind === 'punct') {
+      i++;
+      read('FROM');
+    } else if (open && FROM_END.has(word)) {
+      fromDepths.pop();
+      i++;
     } else if (word === 'exec' || word === 'execute') {
       i++;
       const proc = readName();
@@ -490,12 +517,13 @@ function buildSql(type: AccessQueryType, rows: QueryRow[]): string {
   const predicate = () =>
     (flags & 0x10) ? `TOP ${flagRow?.name1 ?? ''}${flags & 0x20 ? ' PERCENT' : ''} ` :
       (flags & 0x02) ? 'DISTINCT ' : (flags & 0x08) ? 'DISTINCTROW ' : '';
-  const tail = () => {
+  /** WHERE, GROUP BY, HAVING, ORDER BY. A crosstab groups by its row headings, not its PIVOT column. */
+  const tail = (skipGroup?: string | null) => {
     const out: string[] = [];
     const where = of(ATTR.WHERE)[0]?.expression;
     if (where) out.push(`WHERE ${where}`);
-    const group = of(ATTR.GROUPBY).map((r) => r.expression);
-    if (group.length && type !== 'crosstab') out.push(`GROUP BY ${group.join(', ')}`);
+    const group = of(ATTR.GROUPBY).map((r) => r.expression).filter((g) => g !== skipGroup);
+    if (group.length) out.push(`GROUP BY ${group.join(', ')}`);
     const having = of(ATTR.HAVING)[0]?.expression;
     if (having) out.push(`HAVING ${having}`);
     const order = of(ATTR.ORDERBY).map((r) => `${r.expression}${r.name1?.toUpperCase() === 'D' ? ' DESC' : ''}`);
@@ -513,9 +541,7 @@ function buildSql(type: AccessQueryType, rows: QueryRow[]): string {
       lines.push(`TRANSFORM ${value ? alias(value) : ''}`);
       lines.push(`SELECT ${heads.join(', ')}`);
       if (fromSql) lines.push(fromSql);
-      lines.push(...tail());
-      const group = of(ATTR.GROUPBY).map((r) => r.expression).filter((g) => g !== pivot?.expression);
-      if (group.length) lines.push(`GROUP BY ${group.join(', ')}`);
+      lines.push(...tail(pivot?.expression));
       if (pivot) lines.push(`PIVOT ${pivot.expression}`);
       break;
     }
