@@ -38,7 +38,8 @@ const EXTERNAL_NAME_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([\p{L}_\\][\p{L}\p{N}
 function insideBrackets(formula: string, index: number): boolean {
   let depth = 0;
   for (let i = 0; i < index; i++) {
-    if (formula[i] === '[') depth++;
+    if (formula[i] === "'" && depth > 0) i++; // '[ or '] escapes a bracket in a column name
+    else if (formula[i] === '[') depth++;
     else if (formula[i] === ']' && depth > 0) depth--;
   }
   return depth > 0;

@@ -343,7 +343,8 @@ export function shiftFormula(formula: string, dc: number, dr: number): string {
       let depth = 0;
       let j = i;
       for (; j < formula.length; j++) {
-        if (formula[j] === '[') depth++;
+        if (formula[j] === "'" && depth > 0) j++; // '[ or '] escapes a bracket in a column name
+        else if (formula[j] === '[') depth++;
         else if (formula[j] === ']' && --depth === 0) break;
       }
       out += formula.slice(i, j + 1);

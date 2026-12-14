@@ -2,7 +2,7 @@ import type * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { buildGraph } from '../../src/lib/graph';
 import { extractReferences } from '../../src/lib/parser';
-import type { ExcelTable, WorkbookFile } from '../../src/types';
+import type { ExcelTable, NamedRange, WorkbookFile } from '../../src/types';
 import { WorkbookParts, readExternalLinks, readTables, repairSharedFormulas, shiftFormula, splitSheetRef } from '../../src/lib/workbookParts';
 
 /** A workbook object carrying only the zip parts, the way SheetJS exposes them with bookFiles. */
@@ -176,5 +176,13 @@ describe('review follow-ups', () => {
     const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map(), new Map(), tables);
     expect(references.map((r) => r.targetSheet).sort()).toEqual(['My Sales', 'Sales']);
     expect(references.some((r) => r.tableName)).toBe(false);
+  });
+
+  it("skips escaped brackets in column names ('[)", () => {
+    const names = new Map([['tax', { name: 'Tax', ref: 'Inputs!$A$1', targetSheet: 'Inputs', targetWorkbook: null, cells: '$A$1', scope: 'workbook' } as NamedRange]]);
+    const sheet = { A1: { t: 'n', f: "SUM(Sales[Open'[Qty])+Tax" } } as unknown as XLSX.WorkSheet;
+    const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map(), names);
+    expect(references.map((r) => r.namedRangeName)).toEqual(['Tax']);
+    expect(shiftFormula("Sales[Open'[Qty]+A1", 0, 1)).toBe("Sales[Open'[Qty]+A2");
   });
 });
