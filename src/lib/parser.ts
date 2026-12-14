@@ -32,7 +32,17 @@ const REF_3D_RE = new RegExp(
 );
 
 // External defined name: [1]!Name or '[1]'!Name (not a function call)
-const EXTERNAL_NAME_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([A-Za-z_\\][\w.]*)(?![\w.([!])/g;
+const EXTERNAL_NAME_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([\p{L}_\\][\p{L}\p{N}_.]*)(?![\p{L}\p{N}_.([!])/gu;
+
+/** Whether `index` falls inside [...], such as a structured reference's column list. */
+function insideBrackets(formula: string, index: number): boolean {
+  let depth = 0;
+  for (let i = 0; i < index; i++) {
+    if (formula[i] === '[') depth++;
+    else if (formula[i] === ']' && depth > 0) depth--;
+  }
+  return depth > 0;
+}
 
 function unescapeQuotedSheetName(sheetName: string): string {
   return sheetName.replace(/''/g, "'");
@@ -309,6 +319,7 @@ export function extractReferences(
       let nrMatch: RegExpExecArray | null;
       while ((nrMatch = namedRangeRe.exec(maskedFormula)) !== null) {
         const matchedName = nrMatch[0];
+        if (insideBrackets(maskedFormula, nrMatch.index)) continue; // a column header: T[Rate]
         // [1]!Name is an external name, read below
         if (maskedFormula.slice(Math.max(0, nrMatch.index - 2), nrMatch.index) === ']!') continue;
         const nr = namedRangeMap.get(matchedName.toLowerCase());
@@ -338,6 +349,7 @@ export function extractReferences(
       tableRe.lastIndex = 0;
       let tMatch: RegExpExecArray | null;
       while ((tMatch = tableRe.exec(maskedFormula)) !== null) {
+        if (insideBrackets(maskedFormula, tMatch.index)) continue; // a column header: Sales[Revenue]
         const matchedName = tMatch[1] ?? tMatch[0].replace(/\[$/, '');
         const table = tableMap.get(matchedName.toLowerCase());
         if (!table) continue;

@@ -1,5 +1,8 @@
 import type * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
+import { buildGraph } from '../../src/lib/graph';
+import { extractReferences } from '../../src/lib/parser';
+import type { ExcelTable, WorkbookFile } from '../../src/types';
 import { WorkbookParts, readExternalLinks, readTables, repairSharedFormulas, shiftFormula, splitSheetRef } from '../../src/lib/workbookParts';
 
 /** A workbook object carrying only the zip parts, the way SheetJS exposes them with bookFiles. */
@@ -114,5 +117,52 @@ describe('repairSharedFormulas', () => {
     expect((sheet.E15 as XLSX.CellObject).f).toBe('SUM(Q1:Q4!E12)-E12');
     // groups that mention no such sheet keep SheetJS's expansion
     expect((sheet.G15 as XLSX.CellObject).f).toBe('untouched');
+  });
+});
+
+describe('review follow-ups', () => {
+  it('keeps a link file name with a literal % instead of failing the import', () => {
+    const links = readExternalLinks(new WorkbookParts(fakeBook({
+      'xl/externalLinks/externalLink1.xml': '<externalLink><externalBook r:id="rId1"/></externalLink>',
+      'xl/externalLinks/_rels/externalLink1.xml.rels': '<Relationships><Relationship Id="rId1" Target="Rates 100%.xlsx" TargetMode="External"/></Relationships>',
+    })));
+    expect(links.get('1')?.file).toBe('Rates 100%.xlsx');
+  });
+
+  it('does not read a column header as another table', () => {
+    const table = (name: string, sheet: string): ExcelTable => ({ name, ref: 'A1:B5', targetSheet: sheet, cells: 'A1:B5' });
+    const tables = new Map([['sales', table('Sales', 'Data')], ['revenue', table('Revenue', 'Other')]]);
+    const sheet = { A1: { t: 'n', f: 'SUM(Sales[Revenue])' } } as unknown as XLSX.WorkSheet;
+    const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map(), new Map(), tables);
+    expect(references.map((r) => r.tableName)).toEqual(['Sales']);
+  });
+
+  it('reads a whole non-ASCII external name', () => {
+    const sheet = { A1: { t: 'n', f: '[1]!Prämie*2' } } as unknown as XLSX.WorkSheet;
+    const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map([['1', 'Target.xlsx']]), new Map());
+    expect(references).toMatchObject([{ targetWorkbook: 'Target.xlsx', namedRangeName: 'Prämie', externalName: true }]);
+  });
+
+  it('gives each loaded copy of a workbook its own node for an external name', () => {
+    const book = (id: string, name: string): WorkbookFile => ({
+      id, name, originalName: 'Target.xlsx', tables: [],
+      namedRanges: [{ name: 'Total', ref: 'Data!$A$1', targetSheet: 'Data', targetWorkbook: null, cells: '$A$1', scope: 'workbook' }],
+      sheets: [{ workbookName: name, sheetName: 'Data', references: [], workload: { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 } }],
+    });
+    const consumer: WorkbookFile = {
+      id: 'c', name: 'Report.xlsx', originalName: 'Report.xlsx', tables: [], namedRanges: [],
+      sheets: [{
+        workbookName: 'Report.xlsx', sheetName: 'Main',
+        workload: { totalFormulas: 1, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 1 },
+        references: [{ targetWorkbook: 'Target.xlsx', targetSheet: '', cells: ['Total'], formula: '[1]!Total', sourceCell: 'A1', namedRangeName: 'Total', externalName: true }],
+      }],
+    };
+    const { edges } = buildGraph([book('a', 'Target.xlsx'), book('b', 'Target (2).xlsx'), consumer], 'graph', new Set(), true, false);
+    expect(edges.map((e) => `${e.source} -> ${e.target}`).sort()).toEqual([
+      'Target (2).xlsx::Data -> [nr]Target (2).xlsx::Total',
+      'Target.xlsx::Data -> [nr]Target.xlsx::Total',
+      '[nr]Target (2).xlsx::Total -> Report.xlsx::Main',
+      '[nr]Target.xlsx::Total -> Report.xlsx::Main',
+    ]);
   });
 });

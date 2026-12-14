@@ -178,7 +178,7 @@ export function readExternalLinks(parts: WorkbookParts): Map<string, ExternalLin
     const rels = parts.rels(path);
     const target = (rid ? rels.get(rid)?.target : undefined) ?? [...rels.values()][0]?.target;
     if (!target) return;
-    const file = decodeURIComponent(target.replace(/\\/g, '/').split('/').pop() ?? target);
+    const file = decodeUriSafe(target.replace(/\\/g, '/').split('/').pop() ?? target);
     if (!file) return;
     const sheetNames = (xml.match(/<(?:\w+:)?sheetName\b[^>]*>/g) ?? []).map((t) => attr(t, 'val') ?? '');
     const names = new Map<string, ExternalName>();
@@ -192,6 +192,15 @@ export function readExternalLinks(parts: WorkbookParts): Map<string, ExternalLin
     out.set(String(i + 1), { file, sheetNames, names });
   });
   return out;
+}
+
+/** Percent-decode a link target's file name; a literal % (Rates 100%.xlsx) is kept as is. */
+function decodeUriSafe(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }
 
 /**

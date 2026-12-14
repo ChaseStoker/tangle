@@ -173,6 +173,8 @@ export function buildGraph(
         };
 
         const dataSourceIds: string[] = [];
+        // For an external name ([1]!Name): the loaded workbook each data source belongs to
+        const sourceBooks: Array<WorkbookFile | undefined> = [];
         if (visibleTargets.length > 0) {
           for (const targetWorkbook of visibleTargets) {
             const targetSheet = ref.externalName && !ref.targetSheet && ref.namedRangeName
@@ -182,6 +184,7 @@ export function buildGraph(
               const fileId = fileNodeId(targetWorkbook.originalName);
               if (!nodesMap.has(fileId)) nodesMap.set(fileId, makeFileNode(fileId, targetWorkbook.originalName));
               dataSourceIds.push(fileId);
+              sourceBooks.push(targetWorkbook);
               continue;
             }
             const dataSourceId = sheetNodeId(targetWorkbook.name, targetSheet);
@@ -190,6 +193,7 @@ export function buildGraph(
             }
             if (dataSourceId !== consumerId) {
               dataSourceIds.push(dataSourceId);
+              sourceBooks.push(targetWorkbook);
             }
           }
         } else {
@@ -200,6 +204,7 @@ export function buildGraph(
           }
           if (dataSourceId !== consumerId) {
             dataSourceIds.push(dataSourceId);
+            sourceBooks.push(undefined);
           }
         }
 
@@ -207,23 +212,27 @@ export function buildGraph(
 
         // Named range: when toggle is ON, create intermediate NR node + two edges
         if (showNamedRanges && ref.namedRangeName) {
-          // An external name ([1]!Name) belongs to the workbook it is defined in.
-          const owner = ref.externalName ? (visibleTargets[0]?.name ?? ref.targetWorkbook ?? wb.name) : wb.name;
-          const nrId = `[nr]${owner}::${ref.namedRangeName}`;
-          if (!nodesMap.has(nrId)) {
-            const nrMeta = namedRangeMap.get(`${owner}::${ref.namedRangeName}`);
-            const ownerBook = ref.externalName ? visibleTargets[0] : undefined;
-            const resolved = ref.targetSheet ? null : ownerBook ? namedRangeOf(ownerBook, ref.namedRangeName) : null;
-            nodesMap.set(nrId, makeNamedRangeNode(
-              nrId, owner, ref.namedRangeName,
-              resolved ? resolved.cells : ref.cells.join(', '),
-              resolved ? resolved.targetSheet : ref.targetSheet,
-              nrMeta?.scope, nrMeta?.scopeSheet,
-            ));
-          }
-          // data source → NR node → consumer
-          for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, nrId, 'named-range', edgeRef);
-          addRef(edgesMap, nrId, consumerId, 'named-range', edgeRef);
+          // An external name ([1]!Name) belongs to the workbook it is defined in,
+          // so each loaded copy of that workbook gets its own name node.
+          const name = ref.namedRangeName;
+          dataSourceIds.forEach((dataSourceId, i) => {
+            const ownerBook = ref.externalName ? sourceBooks[i] : undefined;
+            const owner = ref.externalName ? (ownerBook?.name ?? ref.targetWorkbook ?? wb.name) : wb.name;
+            const nrId = `[nr]${owner}::${name}`;
+            if (!nodesMap.has(nrId)) {
+              const nrMeta = namedRangeMap.get(`${owner}::${name}`);
+              const resolved = !ref.targetSheet && ownerBook ? namedRangeOf(ownerBook, name) : null;
+              nodesMap.set(nrId, makeNamedRangeNode(
+                nrId, owner, name,
+                resolved ? resolved.cells : ref.cells.join(', '),
+                resolved ? resolved.targetSheet : ref.targetSheet,
+                nrMeta?.scope, nrMeta?.scopeSheet,
+              ));
+            }
+            // data source → NR node → consumer
+            addRef(edgesMap, dataSourceId, nrId, 'named-range', edgeRef);
+            addRef(edgesMap, nrId, consumerId, 'named-range', edgeRef);
+          });
         } else if (showTables && ref.tableName) {
           // Table: when toggle is ON, create intermediate table node + two edges
           const tableId = `[table]${wb.name}::${ref.tableName}`;
