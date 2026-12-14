@@ -99,7 +99,8 @@ function SheetNodeImpl({ id, data, selected }: NodeProps<Node<NodeData>>) {
             boxShadow: open
               ? `0 0 0 2px ${C.accent}, 0 24px 60px rgba(0,0,0,0.18)`
               : `0 0 0 1.5px ${C.accent}, 0 12px 32px rgba(0,0,0,0.14)`,
-            pointerEvents: open ? 'auto' : 'none',
+            // The peek takes clicks too: it says "Click for details", and a click on it selects the sheet.
+            pointerEvents: 'auto',
             cursor: 'default',
           }}
         >

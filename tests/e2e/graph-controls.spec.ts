@@ -193,7 +193,8 @@ test('E2E-37b: a selected sheet under the pane slides into view', async ({ page 
   const from = { x: pane.x + pane.width / 2, y: pane.y + pane.height - 90 }
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
-  await page.mouse.move(from.x + (viewportSize.width - 150 - box.x), from.y, { steps: 8 })
+  // Far enough left that the node and its hover peek stay on screen.
+  await page.mouse.move(from.x + (viewportSize.width - 260 - box.x), from.y, { steps: 8 })
   await page.mouse.up()
   // d3 swallows a click that lands in the same tick as the end of a drag; real users are never that fast.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
