@@ -40,7 +40,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "fixtures:generate": "node tests/fixtures/generate.ts",
-    "fixtures:models": "node tests/fixtures/models/generate.ts"
+    "fixtures:models": "node tests/fixtures/models/generate.ts",
+    "fixtures:real-world": "node tests/fixtures/real-world/split.ts"
   },
   "dependencies": {
     "@dagrejs/dagre": "^2.0.4",

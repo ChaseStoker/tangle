@@ -74,6 +74,7 @@ How an import becomes a graph: FilePanel reads each file, `parseWorkbookFromBuff
 
 - Unit tests are `tests/unit/*.test.ts`; end-to-end tests are `tests/e2e/*.spec.ts`. The fixture workbooks come from `npm run fixtures:generate`.
 - `tests/fixtures/models/` holds realistic multi-file models (reserving, life pricing, three-statement, budget, a 26-file consolidation, a large portfolio) from `npm run fixtures:models`; its README lists what each one exercises. `models.test.ts` checks them and records the result in `tests/golden/models.txt`. Re-record with `npx vitest run tests/unit/models.test.ts -u`. Known parser gaps there are `it.fails` tests; a fix that makes one pass turns it into a plain `it`.
+- `tests/fixtures/real-world/` holds published actuarial models from lifelib (MIT, see its README), including a 453,600-formula file, and versions split into linked workbooks by `npm run fixtures:real-world`. `real-world.test.ts` checks them.
 - Rule tests turn the decisions above into failures:
   - `layers.test.ts`: the dependency rule
   - `version.test.ts`: the versions agree
