@@ -585,11 +585,12 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // Apply edge filter + styles
   const styledEdges = useMemo(() => {
     return edges.filter((edge) => {
-      // Focus hides links to parked sheets, unless a path or cycle being shown needs them.
+      // Focus hides links to parked sheets, unless a path, cycle or search being shown needs them.
       if (focus && (focus.parked.has(edge.source) || focus.parked.has(edge.target))) {
         const onPath = pathResult?.pathEdgeIds.has(edge.id) ?? false;
         const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
-        if (!onPath && !inCycle) return false;
+        const searched = searchMatchIds !== null && searchMatchIds.has(edge.source) && searchMatchIds.has(edge.target);
+        if (!onPath && !inCycle && !searched) return false;
       }
       const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
       return edgeKindFilter[kind];
@@ -631,7 +632,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         },
       };
     });
-  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, cycleHighlightIds, pathResult, focus]);
+  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, cycleHighlightIds, pathResult, focus, searchMatchIds]);
 
   // Dim nodes outside the active emphasis
   const styledNodes = useMemo((): Node<NodeData>[] => {
