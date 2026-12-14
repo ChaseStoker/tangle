@@ -193,4 +193,12 @@ describe('review follow-ups', () => {
     const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map(), new Map(), tables);
     expect(references.map((r) => r.tableName)).toEqual(['Sales.Total']);
   });
+
+  it('does not read an external name as a local table of the same name', () => {
+    const tables = new Map([['total', { name: 'Total', ref: 'A1:B5', targetSheet: 'LocalData', cells: 'A1:B5' } as ExcelTable]]);
+    const sheet = { A1: { t: 'n', f: "[1]!Total+'[2]'!Total" } } as unknown as XLSX.WorkSheet;
+    const links = new Map([['1', 'One.xlsx'], ['2', 'Two.xlsx']]);
+    const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', links, new Map(), tables);
+    expect(references.map((r) => r.targetWorkbook).sort()).toEqual(['One.xlsx', 'Two.xlsx']);
+  });
 });

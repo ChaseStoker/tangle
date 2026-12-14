@@ -225,10 +225,14 @@ export function extractReferences(
     // Mask string literals so regex passes don't produce false-positive refs
     // from ref-like patterns inside "..." segments. Keep original for display.
     const maskedFormula = maskStringLiterals(formula);
-    // For the name and table passes, quoted sheet names ('Sales Data'!A1) are blanked too
-    const namesFormula = maskedFormula.includes("'")
-      ? maskedFormula.replace(/'(?:[^']|'')*'(?=!)/g, (m) => ' '.repeat(m.length))
+    // For the local name and table passes, external names ([1]!Total) and
+    // quoted sheet names ('Sales Data'!A1) are blanked too
+    let namesFormula = maskedFormula.includes(']!')
+      ? maskedFormula.replace(EXTERNAL_NAME_RE, (m) => ' '.repeat(m.length))
       : maskedFormula;
+    if (namesFormula.includes("'")) {
+      namesFormula = namesFormula.replace(/'(?:[^']|'')*'(?=!)/g, (m) => ' '.repeat(m.length));
+    }
 
     workload.totalFormulas++;
 
