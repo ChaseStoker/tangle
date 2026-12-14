@@ -841,54 +841,54 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
             {hasTables && nodeToggle(showTables, C.violet, 'Tables', () => setShowTables((v) => !v))}
           </div>
         )}
+        {/* Focus controls flow with the filters, so neither covers the other on a narrow window */}
+        {focusNodeId && (
+          <div data-testid="focus-panel" style={{
+            ...glassStyle,
+            display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 2,
+            padding: '3px 3px 3px 14px', borderRadius: 17, fontSize: 12, pointerEvents: 'auto',
+          }}>
+            <span style={{ color: C.textSecondary, marginRight: 6 }}>Focus · steps</span>
+            {[1, 2, 3].map((d) => (
+              <button
+                type="button"
+                key={d}
+                aria-pressed={focusDepth === d}
+                onClick={() => setFocusDepth(d)}
+                style={{ ...toolbarButtonBaseStyle, width: 28, padding: 0, justifyContent: 'center', ...(focusDepth === d ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
+              >
+                {d}
+              </button>
+            ))}
+            <span aria-hidden="true" style={{ width: 1, height: 14, background: C.border, margin: '0 4px' }} />
+            {(['upstream', 'both', 'downstream'] as const).map((dir) => {
+              const active = focusDirection === dir;
+              const labels = { upstream: 'Feeds it', both: 'Both', downstream: 'Reads from it' };
+              return (
+                <button
+                  type="button"
+                  key={dir}
+                  aria-pressed={active}
+                  onClick={() => setFocusDirection(dir)}
+                  style={{ ...toolbarButtonBaseStyle, ...(active ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
+                >
+                  {labels[dir]}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setFocusNodeId(null)}
+              style={{ ...toolbarButtonBaseStyle, marginLeft: 4, background: C.surfaceHi, color: C.textPrimary, fontWeight: 600 }}
+            >
+              Exit focus
+            </button>
+          </div>
+        )}
       </div>
 
       <Legend showNamedRanges={showNamedRanges} showTables={showTables} left={canvasLeft} />
 
-      {/* Focus Mode Controls */}
-      {focusNodeId && (
-        <div data-testid="focus-panel" style={{
-          ...glassStyle,
-          position: 'absolute', top: HEADER_BOTTOM + 8, left: '50%', transform: 'translateX(-50%)', zIndex: 30,
-          display: 'flex', alignItems: 'center', gap: 2, padding: '3px 3px 3px 14px', borderRadius: 17, fontSize: 12,
-        }}>
-          <span style={{ color: C.textSecondary, marginRight: 6 }}>Focus · steps</span>
-          {[1, 2, 3].map((d) => (
-            <button
-              type="button"
-              key={d}
-              aria-pressed={focusDepth === d}
-              onClick={() => setFocusDepth(d)}
-              style={{ ...toolbarButtonBaseStyle, width: 28, padding: 0, justifyContent: 'center', ...(focusDepth === d ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
-            >
-              {d}
-            </button>
-          ))}
-          <span aria-hidden="true" style={{ width: 1, height: 14, background: C.border, margin: '0 4px' }} />
-          {(['upstream', 'both', 'downstream'] as const).map((dir) => {
-            const active = focusDirection === dir;
-            const labels = { upstream: 'Feeds it', both: 'Both', downstream: 'Reads from it' };
-            return (
-              <button
-                type="button"
-                key={dir}
-                aria-pressed={active}
-                onClick={() => setFocusDirection(dir)}
-                style={{ ...toolbarButtonBaseStyle, ...(active ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
-              >
-                {labels[dir]}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setFocusNodeId(null)}
-            style={{ ...toolbarButtonBaseStyle, marginLeft: 4, background: C.surfaceHi, color: C.textPrimary, fontWeight: 600 }}
-          >
-            Exit focus
-          </button>
-        </div>
-      )}
 
       {/* Right pane */}
       {paneOpen && (
