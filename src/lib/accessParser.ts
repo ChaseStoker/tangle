@@ -375,13 +375,15 @@ type Token = { text: string; kind: 'ident' | 'string' | 'punct'; bracketed?: boo
 
 function tokenize(sql: string): Token[] {
   const tokens: Token[] = [];
-  const re = /\[([^\]]*)\]|"((?:[^"]|"")*)"|'((?:[^']|'')*)'|([A-Za-z0-9_$#@\u00C0-\uFFFF]+)|(\S)/g;
+  // Comments (-- line, /* block */) are matched so they can be dropped; inside strings and [names] they are text.
+  const re = /\[([^\]]*)\]|"((?:[^"]|"")*)"|'((?:[^']|'')*)'|(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|([A-Za-z0-9_$#@\u00C0-\uFFFF]+)|(\S)/g;
   for (const m of sql.matchAll(re)) {
+    if (m[4] !== undefined) continue;
     if (m[1] !== undefined) tokens.push({ text: m[1], kind: 'ident', bracketed: true });
     else if (m[2] !== undefined) tokens.push({ text: m[2].replace(/""/g, '"'), kind: 'string' });
     else if (m[3] !== undefined) tokens.push({ text: m[3].replace(/''/g, "'"), kind: 'string' });
-    else if (m[4] !== undefined) tokens.push({ text: m[4], kind: 'ident' });
-    else tokens.push({ text: m[5], kind: 'punct' });
+    else if (m[5] !== undefined) tokens.push({ text: m[5], kind: 'ident' });
+    else tokens.push({ text: m[6], kind: 'punct' });
   }
   return tokens;
 }

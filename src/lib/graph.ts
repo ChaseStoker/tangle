@@ -190,7 +190,7 @@ export function buildGraph(
               sourceBooks.push(targetWorkbook);
               continue;
             }
-            const dataSourceId = sheetNodeId(targetWorkbook.name, targetSheet);
+            const dataSourceId = sheetNodeId(targetWorkbook.name, accessObjectName(targetWorkbook, targetSheet));
             if (!nodesMap.has(dataSourceId)) {
               nodesMap.set(dataSourceId, sheetNode(dataSourceId, targetWorkbook.name, targetSheet));
             }
@@ -433,11 +433,19 @@ function edgeId(source: string, target: string): string {
   return `${source}->${target}`;
 }
 
+/** Access names are case-insensitive: a reference into a loaded database uses the object's own spelling. */
+function accessObjectName(wb: WorkbookFile, name: string): string {
+  if (wb.format !== 'access') return name;
+  const lower = name.toLowerCase();
+  return wb.sheets.find((s) => s.sheetName.toLowerCase() === lower)?.sheetName ?? name;
+}
+
 type EdgeMap = Map<string, { source: string; target: string; data: EdgeData }>;
 
 /** Record one reference on the source → target edge, creating the edge on first use. */
 function addRef(edges: EdgeMap, source: string, target: string, edgeKind: EdgeKind, ref: EdgeReference) {
-  const id = edgeId(source, target);
+  // A write and a read between the same two nodes stay separate edges, so each keeps its kind.
+  const id = edgeKind === 'writes' ? `${edgeId(source, target)}#writes` : edgeId(source, target);
   let edge = edges.get(id);
   if (!edge) {
     edge = { source, target, data: { references: [], refCount: 0, edgeKind } };

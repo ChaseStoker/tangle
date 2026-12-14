@@ -185,6 +185,9 @@ describe('SQL reader', () => {
     expect(names('SELECT * FROM (SELECT k FROM inner1) AS s')).toEqual(['inner1']);
     expect(names("SELECT 'FROM fake' AS s FROM real1")).toEqual(['real1']);
     expect(names('EXEC dbo.usp_Load @p = 1')).toEqual(['dbo.usp_Load']);
+    // Comments are not SQL; comment-like text in strings and names is
+    expect(names('SELECT * FROM dbo.Orders -- FROM dbo.OldOrders\n/* JOIN dbo.Gone */ WHERE x = \'-- FROM y\'')).toEqual(['dbo.Orders']);
+    expect(names('SELECT * FROM [a--b]')).toEqual(['a--b']);
     // A bracketed keyword is a name, not syntax
     expect(names('SELECT [From], [Where] FROM Claims AS [Order]')).toEqual(['Claims']);
     expect(names('SELECT * FROM [Select]')).toEqual(['Select']);
@@ -311,6 +314,33 @@ describe('Access in the graph', () => {
       out.push(`graph: ${nodes.length} nodes, ${edges.length} edges`);
     }
     await expect(out.join('\n') + '\n').toMatchFileSnapshot('../golden/access.txt');
+  });
+});
+
+describe('Between databases', () => {
+  const wb = (name: string, sheets: ParsedSheet[]): WorkbookFile => ({ id: name, name, originalName: name, sheets, namedRanges: [], tables: [], format: 'access' });
+  const object = (workbookName: string, sheetName: string, references: ParsedSheet['references'] = []): ParsedSheet => ({
+    workbookName, sheetName, references, access: { kind: references.length ? 'query' : 'table' },
+    workload: { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 },
+  });
+  const ref = (targetWorkbook: string, targetSheet: string, flow: 'reads' | 'writes') =>
+    ({ targetWorkbook, targetSheet, cells: [], formula: '', sourceCell: '', flow });
+
+  it('ACC-27: a reference into another loaded database matches its object names case-insensitively', () => {
+    const a = wb('A.accdb', [object('A.accdb', 'q', [ref('B.accdb', 'TBLCLAIM', 'reads')])]);
+    const b = wb('B.accdb', [object('B.accdb', 'tblClaim')]);
+    const { edges, nodes } = buildGraph([a, b], 'graph');
+    expect(edges.map((e) => `${e.source} -> ${e.target}`)).toEqual(['B.accdb::tblClaim -> A.accdb::q']);
+    expect(nodes.some((n) => n.id === 'B.accdb::TBLCLAIM')).toBe(false);
+  });
+
+  it('ACC-28: a write and a read between two files stay separate edges, whatever the load order', () => {
+    const a = wb('A.accdb', [object('A.accdb', 'qapp', [ref('B.accdb', 't', 'writes')]), object('A.accdb', 'src')]);
+    const b = wb('B.accdb', [object('B.accdb', 'lnk', [{ ...ref('A.accdb', 'src', 'reads'), flow: undefined }]), object('B.accdb', 't')]);
+    for (const order of [[a, b], [b, a]]) {
+      const kinds = buildGraph(order, 'overview').edges.map((e) => `${e.source} -> ${e.target} ${e.data?.edgeKind}`).sort();
+      expect(kinds).toEqual(['[file]A.accdb -> [file]B.accdb cross-file', '[file]A.accdb -> [file]B.accdb writes']);
+    }
   });
 });
 
