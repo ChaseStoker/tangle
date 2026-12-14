@@ -210,7 +210,7 @@ export function extractReferences(
       t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     );
     // Match TableName[ (structured ref) or TableName\b not followed by (
-    tableRe = new RegExp(`\\b(${escaped.join('|')})(?:\\[|\\b(?!\\())`, 'gi');
+    tableRe = new RegExp(`\\b(${escaped.join('|')})(?:\\[|\\b(?![(!]))`, 'gi');
   }
 
   for (const [cellAddr, cell] of Object.entries(sheet)) {
@@ -221,6 +221,10 @@ export function extractReferences(
     // Mask string literals so regex passes don't produce false-positive refs
     // from ref-like patterns inside "..." segments. Keep original for display.
     const maskedFormula = maskStringLiterals(formula);
+    // For the name and table passes, quoted sheet names ('Sales Data'!A1) are blanked too
+    const namesFormula = maskedFormula.includes("'")
+      ? maskedFormula.replace(/'(?:[^']|'')*'(?=!)/g, (m) => ' '.repeat(m.length))
+      : maskedFormula;
 
     workload.totalFormulas++;
 
@@ -317,9 +321,9 @@ export function extractReferences(
     if (namedRangeRe) {
       namedRangeRe.lastIndex = 0;
       let nrMatch: RegExpExecArray | null;
-      while ((nrMatch = namedRangeRe.exec(maskedFormula)) !== null) {
+      while ((nrMatch = namedRangeRe.exec(namesFormula)) !== null) {
         const matchedName = nrMatch[0];
-        if (insideBrackets(maskedFormula, nrMatch.index)) continue; // a column header: T[Rate]
+        if (insideBrackets(namesFormula, nrMatch.index)) continue; // a column header: T[Rate]
         // [1]!Name is an external name, read below
         if (maskedFormula.slice(Math.max(0, nrMatch.index - 2), nrMatch.index) === ']!') continue;
         const nr = namedRangeMap.get(matchedName.toLowerCase());
@@ -348,8 +352,8 @@ export function extractReferences(
     if (tableRe) {
       tableRe.lastIndex = 0;
       let tMatch: RegExpExecArray | null;
-      while ((tMatch = tableRe.exec(maskedFormula)) !== null) {
-        if (insideBrackets(maskedFormula, tMatch.index)) continue; // a column header: Sales[Revenue]
+      while ((tMatch = tableRe.exec(namesFormula)) !== null) {
+        if (insideBrackets(namesFormula, tMatch.index)) continue; // a column header: Sales[Revenue]
         const matchedName = tMatch[1] ?? tMatch[0].replace(/\[$/, '');
         const table = tableMap.get(matchedName.toLowerCase());
         if (!table) continue;

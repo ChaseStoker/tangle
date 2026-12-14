@@ -294,6 +294,14 @@ function indexToCol(index: number): string {
   return s;
 }
 
+const MAX_COL = 16383; // XFD
+const MAX_ROW = 1048576;
+
+function inGrid(col: string, row: string): boolean {
+  const r = Number(row);
+  return colToIndex(col) <= MAX_COL && r >= 1 && r <= MAX_ROW;
+}
+
 function parseAddress(a: string): { col: number; row: number } | null {
   const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(a);
   return m ? { col: colToIndex(m[1]), row: Number(m[2]) } : null;
@@ -346,7 +354,7 @@ export function shiftFormula(formula: string, dc: number, dr: number): string {
       const [a, b] = cols.split(':');
       const [, aAbs, aCol] = /^(\$?)([A-Z]+)$/.exec(a)!;
       const [, bAbs, bCol] = /^(\$?)([A-Z]+)$/.exec(b)!;
-      out += `${shiftCol(aAbs, aCol)}:${shiftCol(bAbs, bCol)}`;
+      out += inGrid(aCol, '1') && inGrid(bCol, '1') ? `${shiftCol(aAbs, aCol)}:${shiftCol(bAbs, bCol)}` : cols;
     } else if (rows) {
       const [a, b] = rows.split(':');
       const [, aAbs, aRow] = /^(\$?)(\d+)$/.exec(a)!;
@@ -354,7 +362,8 @@ export function shiftFormula(formula: string, dc: number, dr: number): string {
       out += `${shiftRow(aAbs, aRow)}:${shiftRow(bAbs, bRow)}`;
     } else if (cell) {
       const [, cAbs, col, rAbs, row] = /^(\$?)([A-Z]+)(\$?)(\d+)$/.exec(cell)!;
-      out += shiftCol(cAbs, col) + shiftRow(rAbs, row);
+      // XFE1 or A1048577 is outside the grid, so it is a name, not a cell
+      out += inGrid(col, row) ? shiftCol(cAbs, col) + shiftRow(rAbs, row) : cell;
     } else {
       out += whole;
     }

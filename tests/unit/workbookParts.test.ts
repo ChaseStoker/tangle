@@ -165,4 +165,16 @@ describe('review follow-ups', () => {
       '[nr]Target.xlsx::Total -> Report.xlsx::Main',
     ]);
   });
+
+  it('leaves names outside the grid alone when shifting', () => {
+    expect(shiftFormula('Q1!A1+XFE1+A1048577+XFC1', 1, 0)).toBe('Q1!B1+XFE1+A1048577+XFD1');
+  });
+
+  it('does not read a sheet qualifier as a table of the same name', () => {
+    const tables = new Map([['sales', { name: 'Sales', ref: 'A1:B5', targetSheet: 'Data', cells: 'A1:B5' } as ExcelTable]]);
+    const sheet = { A1: { t: 'n', f: "Sales!A1+'Sales'!B1+'My Sales'!C1" } } as unknown as XLSX.WorkSheet;
+    const { references } = extractReferences(sheet, 'Report', 'Book.xlsx', new Map(), new Map(), tables);
+    expect(references.map((r) => r.targetSheet).sort()).toEqual(['My Sales', 'Sales']);
+    expect(references.some((r) => r.tableName)).toBe(false);
+  });
 });
