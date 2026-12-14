@@ -29,6 +29,7 @@ CI runs every one of these except `tauri:build`, with end-to-end tests in all th
 ```
 src/lib/              the core: plain TypeScript, no React
   parser.ts           workbook bytes → WorkbookFile (sheets, references, named ranges, tables)
+  workbookParts.ts    reads the .xlsx parts SheetJS CE skips: tables, external links and their names, raw shared formulas
   graph.ts            WorkbookFile[] → React Flow nodes and edges, and the layouts
   pathfinder.ts       paths between two nodes; cycles in the built edges
   storage.ts          IndexedDB copies of imported files, keyed by id
@@ -104,11 +105,5 @@ Release tags are protected: a published tag never moves. Fix a bad release with 
 - Parser bugs, deferred:
   - B2: named ranges defined by formulas are not resolved.
   - B3: sheet-scoped names can resolve to the wrong scope.
-  - B4: only the first 20 external links are read.
-  - B5: Excel tables are not read (SheetJS Community Edition does not expose table parts), so structured references like `GL[Amount]` give no edge.
-  - B6: a name that points into another workbook (`[1]Control!$B$5`) becomes a local sheet named `[1]Control`.
-  - B7: SheetJS shifts sheet names that look like cells (`Q1`, `M01`, `FY24`) when it expands shared formulas, so `SUM(Q1:Q4!C12)` filled right reads as `SUM(R1:R4!D12)` and invents sheets.
-  - B8: a quoted 3D reference (`'Month 01:Month 36'!C5`) is read as one sheet named `Month 01:Month 36`.
-  - B9: external defined names (`[1]!TotalIBNR`) give no reference.
 - Large workbooks parse on the main thread (#31).
 - The desktop app has no Content Security Policy (`csp: null`); see SECURITY.md.

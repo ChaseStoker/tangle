@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **No more user-drawn edges.** Dragging between node handles could add an edge with no reference behind it.
 - **Reference counts are no longer inflated.** Structured table references (`Table[[#Headers],[Col]]`) and spill references (`Sheet!A1#`) were each counted twice per formula; a 3D reference and a plain reference to the same sheet were counted separately.
 - **3D references include every sheet in the range.** `SUM(Jan:Dec!B5)` now links to each sheet from `Jan` to `Dec` in workbook order, not only the first and last.
+- **Excel tables are read.** Structured references like `GL[Amount]` now link to the table's sheet.
+- **Sheets named like cells (`Q1`, `M01`, `FY24`) stay themselves.** Filled formulas such as `SUM(Q1:Q4!C12)` no longer turn into references to invented sheets `R1`, `S1`... With monthly sheets `M01` to `M36` that flood of invented sheets made the graph take minutes to build.
+- **Quoted 3D references cover every sheet in the span.** `SUM('Month 01:Month 36'!C5)` was read as one sheet named `Month 01:Month 36`.
+- **Names that point into another workbook link to it.** A name like `LOB` defined as `[Assumptions.xlsx]Control!$B$5` no longer becomes a local sheet called `[1]Control`.
+- **External names link across files.** `[Reserving-Model.xlsx]!TotalIBNR` now links to the sheet the name points at.
+- **Every external link is read,** not only the first 20.
 - **Circular references across files are found when a formula spells the file name differently** (case, or no extension). Cycles now follow the graph as shown, including hidden files and the overview.
 - **Choosing a layout keeps your selection.** Picking another layout used to rebuild the graph, snapping nodes into place and clearing the selected node.
 - **Highlights agree.** With search and a cycle both active, edges could stay lit while their nodes were dimmed.

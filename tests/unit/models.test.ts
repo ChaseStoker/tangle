@@ -5,6 +5,7 @@ import { buildGraph } from '../../src/lib/graph';
 import { parseWorkbookFromBuffer } from '../../src/lib/parser';
 import { detectCycles } from '../../src/lib/pathfinder';
 import type { WorkbookFile } from '../../src/types';
+import { Book, toXlsx } from '../fixtures/models/xlsx-writer';
 
 // The realistic model sets in tests/fixtures/models (see README.md there).
 // tests/golden/models.txt records what the parser and graph make of each set:
@@ -121,12 +122,12 @@ describe('actuarial reserving', () => {
     expect(ibnr.references.some((r) => r.namedRangeName === 'SelectedUlt' && r.targetSheet === 'Selected Ultimates')).toBe(true);
   });
 
-  it.fails('B9: an external defined name ([1]!TotalIBNR) gives a cross-file reference', () => {
+  it('B9: an external defined name ([1]!TotalIBNR) gives a cross-file reference', () => {
     const e1 = sheet('actuarial-reserving', 'Board-Exhibits.xlsx', 'Exhibit 1 - Summary');
     expect(e1.references.some((r) => r.sourceCell === 'B16')).toBe(true);
   });
 
-  it.fails('B6: a name that points into another workbook targets that workbook', () => {
+  it('B6: a name that points into another workbook targets that workbook', () => {
     const lob = book('actuarial-reserving', 'Reserving-Model.xlsx').namedRanges.find((n) => n.name === 'LOB');
     expect(lob).toMatchObject({ targetWorkbook: 'Assumptions.xlsx', targetSheet: 'Control' });
   });
@@ -136,7 +137,7 @@ describe('actuarial reserving', () => {
     expect(ids.filter((id) => id.includes('('))).toEqual([]);
   });
 
-  it.fails('B5: Excel tables are read', () => {
+  it('B5: Excel tables are read', () => {
     expect(book('actuarial-reserving', 'Claims-Data.xlsx').tables.map((t) => t.name)).toEqual(['ClaimsLedger']);
   });
 });
@@ -200,12 +201,12 @@ describe('annual budget', () => {
     expect(monthNum.length).toBe(0); // MonthNum on Jan points at Jan!$B$2, a within-sheet reference
   });
 
-  it.fails('B7: sheets named like cells (Q1..Q4) survive shared formulas', () => {
+  it('B7: sheets named like cells (Q1..Q4) survive shared formulas', () => {
     const t = targets('annual-budget', 'Budget-FY2026.xlsx', 'Full Year');
     expect([...t].filter((x) => /^!([R-V])\d$/.test(x))).toEqual([]);
   });
 
-  it.fails('B5: structured references to the GL table reach the GL sheet', () => {
+  it('B5: structured references to the GL table reach the GL sheet', () => {
     expect(targets('annual-budget', 'Actuals-FY2026.xlsx', 'Jan')).toContain('!GL Export');
   });
 });
@@ -218,7 +219,7 @@ describe('group consolidation', () => {
     expect(targets('group-consolidation', 'Group-Consolidation.xlsx', 'FX')).toEqual(new Set(['FX-Rates.xlsx!Rates']));
   });
 
-  it.fails('B4: links past the twentieth resolve to their files', () => {
+  it('B4: links past the twentieth resolve to their files', () => {
     const tb = targets('group-consolidation', 'Group-Consolidation.xlsx', 'Consolidated TB');
     expect(tb).toContain('Entity-24 UAE FZE.xlsx!Trial Balance');
   });
@@ -231,7 +232,27 @@ describe('large loan portfolio (#31)', () => {
     );
   }, 60_000);
 
-  it.fails("B8: a quoted 3D span ('Month 01:Month 36'!C5) covers every sheet in it", () => {
+  it("B8: a quoted 3D span ('Month 01:Month 36'!C5) covers every sheet in it", () => {
     expect(targets('large', 'Loan-Portfolio-Large.xlsx', 'Summary')).not.toContain('!Month 01:Month 36');
+  }, 60_000);
+
+  it('B7: 36 monthly sheets named M01..M36 graph quickly without phantom sheets', () => {
+    // Each month rolls forward from the one before through shared formulas,
+    // which SheetJS used to rewrite as M02!, N01!, O01!... inventing sheets.
+    const b = new Book('Monthly.xlsx');
+    const mname = (m: number) => `M${String(m).padStart(2, '0')}`;
+    for (let m = 1; m <= 36; m++) {
+      b.sheet(mname(m)).fill('B2:H200', m === 1 ? '=A2' : `=${mname(m - 1)}!H2+B1`);
+    }
+    b.sheet('Summary').fill('B5:H5', '=SUM(M01:M36!B201)');
+    const bytes = toXlsx(b).bytes;
+    const wb = parseWorkbookFromBuffer(new Uint8Array(bytes).buffer, 'Monthly.xlsx', 'monthly');
+    const sheetNames = new Set(wb.sheets.map((s) => s.sheetName));
+    const phantom = wb.sheets.flatMap((s) => s.references.map((r) => r.targetSheet)).filter((t) => !sheetNames.has(t));
+    expect([...new Set(phantom)]).toEqual([]);
+    const start = performance.now();
+    const g = buildGraph([wb], 'graph', new Set(), true, true, 'LR');
+    expect(g.nodes).toHaveLength(37);
+    expect(performance.now() - start).toBeLessThan(10_000);
   }, 60_000);
 });

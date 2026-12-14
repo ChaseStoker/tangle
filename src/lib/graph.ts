@@ -77,6 +77,19 @@ function getMatchedWorkbooks(map: Map<string, WorkbookFile[]>, rawWorkbookName: 
   return map.get(normWb(rawWorkbookName)) ?? [];
 }
 
+/** A workbook-scope name or table defined in `wb`, for resolving an external name ([1]!Name). */
+function namedRangeOf(wb: WorkbookFile, name: string): { targetSheet: string; cells: string } | null {
+  const lower = name.toLowerCase();
+  const nr = wb.namedRanges.find((n) => n.scope === 'workbook' && !n.targetWorkbook && n.targetSheet && n.name.toLowerCase() === lower);
+  if (nr) return { targetSheet: nr.targetSheet, cells: nr.cells };
+  const table = wb.tables.find((t) => t.name.toLowerCase() === lower);
+  return table ? { targetSheet: table.targetSheet, cells: table.cells } : null;
+}
+
+function sheetOfName(wb: WorkbookFile, name: string): string {
+  return namedRangeOf(wb, name)?.targetSheet ?? '';
+}
+
 export function buildGraph(
   workbooks: WorkbookFile[],
   layoutMode: LayoutMode = 'graph',
@@ -162,9 +175,18 @@ export function buildGraph(
         const dataSourceIds: string[] = [];
         if (visibleTargets.length > 0) {
           for (const targetWorkbook of visibleTargets) {
-            const dataSourceId = sheetNodeId(targetWorkbook.name, ref.targetSheet);
+            const targetSheet = ref.externalName && !ref.targetSheet && ref.namedRangeName
+              ? sheetOfName(targetWorkbook, ref.namedRangeName)
+              : ref.targetSheet;
+            if (ref.externalName && !targetSheet) {
+              const fileId = fileNodeId(targetWorkbook.originalName);
+              if (!nodesMap.has(fileId)) nodesMap.set(fileId, makeFileNode(fileId, targetWorkbook.originalName));
+              dataSourceIds.push(fileId);
+              continue;
+            }
+            const dataSourceId = sheetNodeId(targetWorkbook.name, targetSheet);
             if (!nodesMap.has(dataSourceId)) {
-              nodesMap.set(dataSourceId, makeSheetNode(dataSourceId, targetWorkbook.name, ref.targetSheet, workloadMap.get(dataSourceId) ?? null));
+              nodesMap.set(dataSourceId, makeSheetNode(dataSourceId, targetWorkbook.name, targetSheet, workloadMap.get(dataSourceId) ?? null));
             }
             if (dataSourceId !== consumerId) {
               dataSourceIds.push(dataSourceId);
@@ -185,10 +207,19 @@ export function buildGraph(
 
         // Named range: when toggle is ON, create intermediate NR node + two edges
         if (showNamedRanges && ref.namedRangeName) {
-          const nrId = `[nr]${wb.name}::${ref.namedRangeName}`;
+          // An external name ([1]!Name) belongs to the workbook it is defined in.
+          const owner = ref.externalName ? (visibleTargets[0]?.name ?? ref.targetWorkbook ?? wb.name) : wb.name;
+          const nrId = `[nr]${owner}::${ref.namedRangeName}`;
           if (!nodesMap.has(nrId)) {
-            const nrMeta = namedRangeMap.get(`${wb.name}::${ref.namedRangeName}`);
-            nodesMap.set(nrId, makeNamedRangeNode(nrId, wb.name, ref.namedRangeName, ref.cells.join(', '), ref.targetSheet, nrMeta?.scope, nrMeta?.scopeSheet));
+            const nrMeta = namedRangeMap.get(`${owner}::${ref.namedRangeName}`);
+            const ownerBook = ref.externalName ? visibleTargets[0] : undefined;
+            const resolved = ref.targetSheet ? null : ownerBook ? namedRangeOf(ownerBook, ref.namedRangeName) : null;
+            nodesMap.set(nrId, makeNamedRangeNode(
+              nrId, owner, ref.namedRangeName,
+              resolved ? resolved.cells : ref.cells.join(', '),
+              resolved ? resolved.targetSheet : ref.targetSheet,
+              nrMeta?.scope, nrMeta?.scopeSheet,
+            ));
           }
           // data source → NR node → consumer
           for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, nrId, 'named-range', edgeRef);

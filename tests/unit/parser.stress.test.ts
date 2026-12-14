@@ -108,9 +108,8 @@ describe('extractReferences — many externals beyond limit (STRESS-02)', () => 
     expect(workload.crossSheetRefs).toBe(0)
   })
 
-  it('STRESS-02d: buildExternalLinkMap hard limit of 20 does not crash with >20 links', () => {
-    // buildExternalLinkMap loops i=1..20 and breaks when no rels file found.
-    // With bracketed filenames (not numeric indices), it won't find rels files anyway.
+  it('STRESS-02d: buildExternalLinkMap does not crash with >20 links', () => {
+    // With bracketed filenames (not numeric indices) there are no link parts to read.
     // Key test: it should not throw when called with a workbook that has >20 ext refs.
     const map = buildExternalLinkMap(wb)
     expect(map).toBeInstanceOf(Map)
