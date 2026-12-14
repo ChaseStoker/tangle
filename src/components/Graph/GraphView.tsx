@@ -755,6 +755,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         <Controls
           position="bottom-right"
           showInteractive={false}
+          fitViewOptions={{ padding: viewPadding }}
           style={{ right: paneOpen ? PANE_WIDTH + 12 : 4, bottom: 4, transition: 'right 0.3s' }}
         />
       </ReactFlow>
@@ -831,7 +832,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
 
       {/* Link kinds, and the named range and table toggles */}
-      <div style={{ position: 'absolute', left: canvasLeft, top: 66, display: 'flex', gap: 8, zIndex: 30, transition: slide }}>
+      {/* Stops short of the right-hand pane and wraps, so the pane never covers a filter. */}
+      <div style={{ position: 'absolute', left: canvasLeft, right: paneOpen ? PANE_WIDTH + 16 : 8, top: 66, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, zIndex: 30, pointerEvents: 'none', transition: slide }}>
         <EdgeKindFilterBar filter={edgeKindFilter} onFilterChange={setEdgeKindFilter} showNamedRanges={showNamedRanges} showTables={showTables} counts={kindCounts} />
         {(hasNamedRanges || hasTables) && viewMode !== 'overview' && (
           <div role="group" aria-label="Show as nodes" style={toolbarRowStyle}>

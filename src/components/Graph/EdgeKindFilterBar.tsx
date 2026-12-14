@@ -33,7 +33,7 @@ export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, sho
   }
 
   return (
-    <div role="group" aria-label="Link kinds" style={toolbarRowStyle}>
+    <div role="group" aria-label="Link kinds" style={{ ...toolbarRowStyle, flexWrap: 'wrap' }}>
       {/* Per-kind toggles */}
       {visibleKinds.map((kind) => {
         const { label, color } = EDGE_KINDS[kind];
