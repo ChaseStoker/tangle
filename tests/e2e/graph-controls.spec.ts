@@ -61,24 +61,25 @@ test('E2E-20: legacy grouping URL params are ignored', async ({ page }) => {
   expect(page.url()).not.toContain('group=')
 })
 
-// E2E-21: Direction buttons are hidden in Overview mode
-test('E2E-21: direction buttons hidden in overview mode', async ({ page }) => {
+// E2E-21: Canvas tools are hidden in Matrix, which has no canvas
+test('E2E-21: direction, fit and export are hidden in Matrix', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
-  // Switch to overview — direction buttons should disappear
-  await page.getByTestId('view-overview').click()
+  await page.getByTestId('view-matrix').click()
 
   await expect(page.getByTestId('direction-LR')).not.toBeVisible()
   await expect(page.getByTestId('direction-TB')).not.toBeVisible()
+  await expect(page.getByTestId('fit-toggle')).not.toBeVisible()
+  await expect(page.getByTestId('export-png')).not.toBeVisible()
 })
 
-// E2E-22: Direction buttons reappear after switching back from Overview to Graph
-test('E2E-22: direction buttons reappear after leaving overview mode', async ({ page }) => {
+// E2E-22: Direction buttons reappear after switching back from Matrix to Graph
+test('E2E-22: direction buttons reappear after leaving Matrix', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
-  await page.getByTestId('view-overview').click()
+  await page.getByTestId('view-matrix').click()
   await expect(page.getByTestId('direction-LR')).not.toBeVisible()
 
   await page.getByTestId('view-graph').click()
@@ -108,14 +109,21 @@ test('E2E-24: finance model renders multiple nodes', async ({ page }) => {
   expect(count).toBeGreaterThanOrEqual(5)
 })
 
-// E2E-25: Overview mode shows one node per workbook (finance model)
-test('E2E-25: overview mode collapses finance model to one node', async ({ page }) => {
+// E2E-25: Clicking a Matrix cell shows that link's formulas in the right pane
+test('E2E-25: clicking a matrix cell shows its formulas', async ({ page }) => {
   await uploadFile(page, 'finance-model.xlsx')
   await waitForNodes(page)
 
-  await page.getByTestId('view-overview').click()
+  await page.getByTestId('view-matrix').click()
+  await expect(page.getByTestId('matrix-row')).toHaveCount(5)
+  const cell = page.getByRole('button', { name: /^Income reads Assumptions/ })
+  await cell.click()
+  await expect(cell).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('detail-panel')).toContainText(/formula reference/)
 
-  await expect(page.getByTestId('sheet-node')).toHaveCount(1)
+  // Back on Graph, nothing is left selected.
+  await page.getByTestId('view-graph').click()
+  await expect(page.getByTestId('stats-panel')).toBeVisible()
 })
 
 // E2E-26: Structured ref fixture renders graph nodes correctly
@@ -133,13 +141,13 @@ test('E2E-36: URL state is preserved after page reload', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
-  // Switch to overview mode — this writes to the URL
-  await page.getByTestId('view-overview').click()
-  await expect(page.getByTestId('sheet-node')).toHaveCount(1)
+  // Switch to Matrix — this writes to the URL
+  await page.getByTestId('view-matrix').click()
+  await expect(page.getByTestId('matrix-view')).toBeVisible()
 
   // Capture the URL with state encoded
   const urlWithState = page.url()
-  expect(urlWithState).toContain('view=overview')
+  expect(urlWithState).toContain('view=matrix')
 })
 
 // E2E-37: Selecting a node must not refit the canvas. Regression: auto-fit

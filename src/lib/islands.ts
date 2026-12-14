@@ -239,3 +239,10 @@ export function islandBounds(
       };
     });
 }
+
+/** Longest chain of links leading into each node, ignoring the links that close a cycle. */
+export function flowDepths(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Map<string, number> {
+  const back = backEdges(nodes, edges);
+  const edgeIndex = new Map(edges.map((e, i) => [e, i]));
+  return depths(nodes.map((n) => n.id), edges, back, edgeIndex);
+}

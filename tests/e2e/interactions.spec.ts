@@ -5,21 +5,16 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-// E2E-05: Switching layout mode updates graph node count
-test('E2E-05: switching to Overview mode reduces node count', async ({ page }) => {
-  // cross-sheet.xlsx has 2 sheets (Sheet1 + Sheet2) — in graph mode = 2 nodes, overview = 1 node
+// E2E-05: The Matrix tab shows one row per sheet and one cell per link
+test('E2E-05: Matrix shows a row per sheet and a cell per link', async ({ page }) => {
+  // cross-sheet.xlsx has 2 sheets, and Sheet1 reads from Sheet2
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
-  // Count in Graph mode (default) — should be 2 for a 2-sheet workbook
-  const graphCount = await page.getByTestId('sheet-node').count()
-  expect(graphCount).toBeGreaterThan(1)
-
-  // Switch to Overview mode — one node per workbook
-  await page.getByTestId('view-overview').click()
-
-  // Overview should have exactly 1 node (1 per uploaded workbook, no external refs)
-  await expect(page.getByTestId('sheet-node')).toHaveCount(1)
+  await page.getByTestId('view-matrix').click()
+  await expect(page.getByTestId('matrix-row')).toHaveCount(2)
+  await expect(page.getByTestId('matrix-cell')).toHaveCount(1)
+  await expect(page.getByTestId('matrix-cell')).toHaveAccessibleName(/^Sheet1 reads Sheet2, \d+ references?$/)
 })
 
 // E2E-06: Toggling edge kind filter removes those edges from graph

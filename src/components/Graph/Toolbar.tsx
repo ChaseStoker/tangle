@@ -134,11 +134,11 @@ function CycleWarningBadge({
   );
 }
 
-export type ViewMode = 'graph' | 'overview';
+export type ViewMode = 'graph' | 'matrix';
 
 const VIEW_OPTIONS: { mode: ViewMode; label: string }[] = [
   { mode: 'graph', label: 'Graph' },
-  { mode: 'overview', label: 'Overview' },
+  { mode: 'matrix', label: 'Matrix' },
 ];
 
 const DIRECTION_OPTIONS: { dir: LayoutDirection; label: string; title: string }[] = [
@@ -190,7 +190,7 @@ function ToolbarBtn({
   );
 }
 
-/** Graph and Overview, as tabs centred at the top of the window. */
+/** Graph and Matrix, as tabs centred at the top of the window. */
 export function ViewTabs({ viewMode, onViewModeChange }: { viewMode: ViewMode; onViewModeChange: (m: ViewMode) => void }) {
   return (
     <div role="tablist" aria-label="View" style={{ ...toolbarRowStyle, padding: 3 }}>
@@ -265,10 +265,11 @@ export function Toolbar({
     color: C.textPrimary,
   };
 
+  const graph = viewMode === 'graph';
   return (
     <div role="toolbar" aria-label="Graph controls" style={toolbarRowStyle}>
-      {/* Layout direction — hidden in overview mode */}
-      {viewMode !== 'overview' && (
+      {/* Canvas tools — the matrix has no canvas to lay out, fit or export */}
+      {graph && (
         <>
           <div role="group" aria-label="Layout direction" style={toolbarGroupStyle}>
             {DIRECTION_OPTIONS.map(({ dir, label, title }) => (
@@ -287,7 +288,7 @@ export function Toolbar({
         </>
       )}
 
-      <ToolbarBtn
+      {graph && <ToolbarBtn
         testId="fit-toggle"
         active={fitEnabled}
         onClick={onFitToggle}
@@ -296,9 +297,9 @@ export function Toolbar({
         iconOnly
       >
         <Icon d={ICONS.fit} />
-      </ToolbarBtn>
+      </ToolbarBtn>}
 
-      {showReorganizeMenu && (
+      {showReorganizeMenu && graph && (
         <div ref={reorganizeRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <ToolbarBtn
             testId="reorganize"
@@ -412,11 +413,11 @@ export function Toolbar({
         </div>
       )}
 
-      {cycles.length > 0 && onSelectCycle && (
+      {graph && cycles.length > 0 && onSelectCycle && (
         <CycleWarningBadge cycles={cycles} onSelectCycle={onSelectCycle} selectedCycleIndex={selectedCycleIndex ?? null} />
       )}
 
-      {onExportPng && (
+      {graph && onExportPng && (
         <ToolbarBtn testId="export-png" active={false} onClick={onExportPng} title="Export graph as PNG image" ariaLabel="Export PNG" iconOnly>
           <Icon d={ICONS.export} />
         </ToolbarBtn>

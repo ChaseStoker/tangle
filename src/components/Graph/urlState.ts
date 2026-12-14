@@ -11,7 +11,7 @@ export interface UrlState {
 export function parseUrlState(search: string): UrlState {
   const p = new URLSearchParams(search);
   return {
-    viewMode: p.get('view') === 'overview' ? 'overview' : 'graph',
+    viewMode: p.get('view') === 'matrix' ? 'matrix' : 'graph',
     dir: p.get('dir') === 'TB' ? 'TB' : 'LR',
     fit: p.get('fit') !== 'false',
   };
