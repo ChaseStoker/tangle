@@ -852,7 +852,7 @@ function makeOperatingModel(): Book {
   b.name('DIO', `[${DRIVERS}]Financing!$B$9`)
   b.name('DPO', `[${DRIVERS}]Financing!$B$10`)
   b.name('PayoutRatio', `[${DRIVERS}]Financing!$B$11`)
-  b.name('UsefulLife', `[${DRIVERS}]'Capex Plan'!$B$10`)
+  b.name('UsefulLife', ext(DRIVERS, 'Capex Plan', '$B$10'))
   b.name('CircSwitch', 'Cover!$B$7')
   b.name('EBITDA', "'Income Statement'!$C$11:$I$11")
   b.name('NetDebt', "'Balance Sheet'!$I$14+'Balance Sheet'!$I$15-'Balance Sheet'!$I$6", { comment: 'Formula name' })
