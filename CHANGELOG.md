@@ -16,11 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - The right-hand pane shows the selected sheet's details, or Statistics when nothing is selected. A selected sheet that the pane would cover slides into view, and fitting the graph leaves room for the pane and the sidebar.
   - Light and Dark follow the system setting until you pick a theme.
 
-- **Dense theme chrome** — the design-handoff details that didn't make v2.0.0:
-  - **Ruler gutter strips** on the canvas top + left edges, mono-spaced tick labels at 100px intervals.
-  - **Bottom hotkey strip** pinned to the canvas bottom listing the active keyboard shortcuts (`G`/`L`/`F`/`Ctrl+F`/`Shift+click`/`Ctrl+\`/`Esc`).
-  - Both render only when `theme.chrome.gutter` / `theme.chrome.statusStrip` are true (Dense only); Refined and Cinematic are unchanged.
-
 ### Fixed
 
 - **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.
@@ -60,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
+- **The Refined, Dense and Cinematic themes.** The glass Light and Dark themes replace them. A saved choice of one of them falls back to Light or Dark to match the system.
 - Unused code paths with no UI: the grouped/by-table layouts and cluster nodes, layout reorganize/randomize helpers, the standalone structured-reference resolver, rename and topological-sort helpers. The README no longer mentions a "Grouped" layout.
 - The filename sanitizer. Names are never written to disk, so it only served to make duplicate names unique.
 - Docs that described removed code or past plans: `CONTRIBUTING.md` (folded into the README and `AGENTS.md`), `docs/architecture.md`, `docs/system-design-review.md`, the pull request template and the separate Copilot and Gemini instruction files.

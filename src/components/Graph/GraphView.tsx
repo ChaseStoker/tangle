@@ -22,7 +22,6 @@ import type { WorkbookFile } from '../../types';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha } from './constants';
-import { useTheme } from '../../themes/useTheme';
 import { edgeStrokeWidth, edgeAccentColor, edgeRestColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
@@ -38,101 +37,12 @@ import { emphasisFor, isEdgeEmphasized } from './emphasis';
 
 const nodeTypes = { sheet: SheetNode };
 const edgeTypes = { weighted: WeightedEdge };
-
-// React Flow background variant per non-stars theme pattern.
-const RF_BG_VARIANT: Record<'dots' | 'lines' | 'cross', BackgroundVariant> = {
-  dots:  BackgroundVariant.Dots,
-  lines: BackgroundVariant.Lines,
-  cross: BackgroundVariant.Cross,
+// Module-level, so React Flow never sees a new options object.
+const defaultEdgeOptions = {
+  type: 'default',
+  style: { stroke: C.border, strokeWidth: 1.5 },
+  markerEnd: { type: MarkerType.ArrowClosed, color: C.border },
 };
-
-// ── Cinematic starfield (static SVG overlay behind the canvas) ───────────────
-
-function StarfieldBackground() {
-  const stars = useMemo(() => {
-    const out: { x: number; y: number; r: number; o: number }[] = [];
-    // Seeded LCG (not Math.random) so the starfield is identical across users,
-    // sessions, snapshots, and PNG exports. Reproducibility, not just stability.
-    let seed = 42;
-    const rand = () => {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280;
-    };
-    for (let i = 0; i < 140; i++) {
-      out.push({
-        x: rand() * 100,
-        y: rand() * 100,
-        r: rand() * 1.2 + 0.2,
-        o: rand() * 0.6 + 0.2,
-      });
-    }
-    return out;
-  }, []);
-  return (
-    <svg
-      width="100%"
-      height="100%"
-      style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}
-      preserveAspectRatio="none"
-      viewBox="0 0 100 100"
-    >
-      {stars.map((s, i) => (
-        <circle key={i} cx={s.x} cy={s.y} r={s.r * 0.15} fill="#fff" opacity={s.o} />
-      ))}
-    </svg>
-  );
-}
-
-// ── Dense theme chrome — ruler gutter + bottom hotkey strip ──────────────────
-
-function RulerGutter() {
-  // Tick density: major every 100px, minor every 20px. Decorative, not tied to
-  // canvas coordinates — they signal "precision tool" without the cost of
-  // tracking viewport transforms.
-  const ticks = Array.from({ length: 60 }, (_, i) => i);
-  return (
-    <>
-      <div className="tg-ruler tg-ruler-top" aria-hidden="true">
-        {ticks.map((i) => (
-          <div key={i} className={i % 5 === 0 ? 'tg-tick tg-tick-major' : 'tg-tick'}>
-            {i % 5 === 0 ? <span className="tg-tick-label">{i * 100}</span> : null}
-          </div>
-        ))}
-      </div>
-      <div className="tg-ruler tg-ruler-left" aria-hidden="true">
-        {ticks.map((i) => (
-          <div key={i} className={i % 5 === 0 ? 'tg-tick tg-tick-major' : 'tg-tick'}>
-            {i % 5 === 0 ? <span className="tg-tick-label">{i * 100}</span> : null}
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-function HotkeyStrip() {
-  // Keys + actions match the keyboard handler in GraphViewInner below. Keep in
-  // sync with the switch on `e.key` so the strip never lies.
-  const items: { key: string; label: string }[] = [
-    { key: 'G', label: 'view' },
-    { key: 'L', label: 'layout' },
-    { key: 'F', label: 'fit' },
-    { key: 'Ctrl+F', label: 'search' },
-    { key: 'Shift+click', label: 'multi-select' },
-    { key: 'Ctrl+\\', label: 'theme' },
-    { key: 'Esc', label: 'clear' },
-  ];
-  return (
-    <div className="tg-hotkey-strip" aria-hidden="true">
-      {items.map(({ key, label }) => (
-        <span key={key} className="tg-hotkey-item">
-          <kbd className="tg-hotkey-key">{key}</kbd>
-          <span className="tg-hotkey-label">{label}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
@@ -158,7 +68,6 @@ type Px = `${number}px`;
 type ViewPadding = { top: Px; right: Px; bottom: Px; left: Px };
 
 function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFiles, onToggleHidden, sidebarOpen = false }: GraphViewProps) {
-  const { theme } = useTheme();
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NodeData>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<EdgeData>>([]);
   const [selectedNodes, setSelectedNodes] = useState<Node<NodeData>[]>([]);
@@ -667,12 +576,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     setPathResult(null);
   }, [clearSelection]);
 
-  // Memoize so React Flow doesn't see a new options ref every render.
-  const defaultEdgeOptions = useMemo(() => ({
-    type: theme.edge.type,
-    style: { stroke: C.border, strokeWidth: 1.5 },
-    markerEnd: { type: MarkerType.ArrowClosed, color: C.border },
-  }), [theme.edge.type]);
 
   // A selected sheet slides into view when the pane or the header would cover it.
   useEffect(() => {
@@ -742,16 +645,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         style={{ width: '100%', height: '100%', background: C.bg }}
         defaultEdgeOptions={defaultEdgeOptions}
       >
-        {theme.canvas.pattern === 'stars' ? (
-          <StarfieldBackground />
-        ) : (
-          <Background
-            variant={RF_BG_VARIANT[theme.canvas.pattern]}
-            color={'var(--tg-canvas-pattern)'}
-            gap={theme.canvas.gap}
-            size={theme.canvas.size}
-          />
-        )}
+        <Background variant={BackgroundVariant.Dots} color={'var(--tg-canvas-pattern)'} gap={22} size={1} />
         <Controls
           position="bottom-right"
           showInteractive={false}
@@ -760,8 +654,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         />
       </ReactFlow>
 
-      {theme.chrome.gutter && <RulerGutter />}
-      {theme.chrome.statusStrip && <HotkeyStrip />}
 
       {/* Header: title, tools, statistics, search */}
       <header style={{ position: 'absolute', left: headerLeft, right: 8, top: 8, height: 48, display: 'flex', alignItems: 'center', gap: 8, zIndex: 40, pointerEvents: 'none', transition: slide }}>
