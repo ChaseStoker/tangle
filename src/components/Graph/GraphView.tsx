@@ -764,7 +764,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       {theme.chrome.statusStrip && <HotkeyStrip />}
 
       {/* Header: title, tools, statistics, search */}
-      <header style={{ position: 'absolute', left: headerLeft, right: 8, top: 8, height: 48, display: 'flex', alignItems: 'center', gap: 8, zIndex: 30, pointerEvents: 'none', transition: slide }}>
+      <header style={{ position: 'absolute', left: headerLeft, right: 8, top: 8, height: 48, display: 'flex', alignItems: 'center', gap: 8, zIndex: 40, pointerEvents: 'none', transition: slide }}>
         <div style={{ paddingLeft: 6, minWidth: 0, overflow: 'hidden', pointerEvents: 'auto' }}>
           <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em', color: C.textPrimary }}>Tangle</div>
           <div data-testid="graph-subtitle" style={{ fontSize: 11, color: C.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</div>
