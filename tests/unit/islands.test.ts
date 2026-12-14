@@ -96,4 +96,14 @@ describe('islandsLayout', () => {
     const at = (sheet: string) => placed.find((n) => n.data.sheetName === sheet)!.position
     expect(at('Revenue').y).toBeGreaterThan(at('Inputs').y)
   })
+
+  it('ISL-08: a cycle lays out the same whatever order its edges come in', () => {
+    // A feeds B and C; B and C read each other.
+    const { nodes, edges } = buildGraph([
+      workbook('Loop.xlsx', { A: [], B: [ref(null, 'A'), ref(null, 'C')], C: [ref(null, 'A'), ref(null, 'B')] }),
+    ])
+    const pos = (es: typeof edges) =>
+      Object.fromEntries(islandsLayout(nodes, es).map((n) => [n.id, n.position]))
+    expect(pos([...edges].reverse())).toEqual(pos(edges))
+  })
 })

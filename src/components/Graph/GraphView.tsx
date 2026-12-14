@@ -21,7 +21,7 @@ import { toPng } from 'html-to-image';
 
 import type { WorkbookFile } from '../../types';
 import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds } from '../../lib/islands';
-import { SheetCardContext, type SheetCardContextValue } from './sheetCard';
+import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './sheetCard';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha } from './constants';
@@ -629,7 +629,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   }, [clearSelection]);
 
 
-  // A selected sheet slides into view when the pane or the header would cover it.
+  // A selected sheet slides into view, with its opened card, when the pane or the header would cover it.
   useEffect(() => {
     if (selectedNodes.length !== 1) return;
     const node = getInternalNode(selectedNodes[0].id);
@@ -638,8 +638,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     const vp = getViewport();
     const x0 = node.internals.positionAbsolute.x * vp.zoom + vp.x;
     const y0 = node.internals.positionAbsolute.y * vp.zoom + vp.y;
-    const x1 = x0 + (node.measured.width ?? 0) * vp.zoom;
-    const y1 = y0 + (node.measured.height ?? 0) * vp.zoom;
+    const x1 = x0 + Math.max(node.measured.width ?? 0, CARD_W) * vp.zoom;
+    const y1 = y0 + Math.max(node.measured.height ?? 0, CARD_H) * vp.zoom;
     const left = canvasLeft + 8, right = box.width - PANE_WIDTH - 24;
     const top = HEADER_BOTTOM + 8, bottom = box.height - 56;
     const dx = x1 > right ? right - x1 : x0 < left ? left - x0 : 0;

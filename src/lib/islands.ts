@@ -37,6 +37,8 @@ function backEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Set<number
     list.push(i);
     out.set(e.source, list);
   });
+  // Walk targets in id order too, so the edges' order never changes which edge closes a cycle.
+  for (const list of out.values()) list.sort((a, b) => (edges[a].target < edges[b].target ? -1 : edges[a].target > edges[b].target ? 1 : a - b));
   const state = new Map<string, 1 | 2>();
   const back = new Set<number>();
   const visit = (start: string) => {

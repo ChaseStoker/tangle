@@ -3,9 +3,8 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { NodeData } from '../../lib/graph';
 import { CAPSULE_H, CAPSULE_W } from '../../lib/islands';
 import { C, accessColor, accessLabel, nodeAccent, nodeKind } from './constants';
-import { SheetCardContext } from './sheetCard';
+import { CARD_W, SheetCardContext } from './sheetCard';
 
-const CARD_W = 236;
 
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
