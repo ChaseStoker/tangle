@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Access databases.** Drop `.accdb` or `.mdb` files to see their tables, linked tables and saved queries as a graph. Each query links to what it reads (FROM and JOIN tables, other queries, subqueries, UNION parts, `DLookUp`-style functions) and action queries link to the table they change, in their own colors. Linked tables connect to the Access file, Excel sheet, CSV or ODBC source they come from, so a front end, its back end and the workbooks it links load as one graph. Click a query to read its SQL.
 - **Glass layout, with Light and Dark themes.** The canvas fills the window and the controls float over it as translucent panels:
   - The workbook sidebar slides away behind a button at the top left, and remembers whether you left it open.
   - The header holds the title, a summary of what is shown, Graph and Overview tabs, the layout tools, a Statistics button and an always-visible search field.

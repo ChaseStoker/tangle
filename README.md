@@ -42,6 +42,7 @@
 - 📊 Visualize sheet-to-sheet and file-to-file references as an interactive graph
 - 🔍 Click any node or edge to see formula details
 - 📁 Drag-and-drop multiple `.xlsx` files
+- 🗄️ Access databases (`.accdb`, `.mdb`): tables, linked tables and saved queries, with the flows between them
 - 🔀 Sheet and file-level views, left-right or top-bottom, with several layout styles
 - 🎯 Focus mode — isolate a sheet and its neighbors
 - 🙈 Hide/show workbooks to reduce clutter
@@ -95,6 +96,8 @@ Each edge is color-coded by the kind of reference it represents:
 | Amber / orange | Reference to an external file not uploaded |
 | Emerald / green | Named range reference |
 | Violet / purple | Excel table reference |
+| Cyan | An Access query reads a table or query |
+| Pink | An Access action query (append, update, delete, make-table) writes a table |
 
 Edge thickness scales with reference count — a thicker edge means more formulas share that connection. A number badge on an edge shows the exact count when greater than 1.
 
@@ -181,6 +184,7 @@ The installer will be at `src-tauri/target/release/bundle/nsis/`.
 | UI | React 19, TypeScript, Tailwind CSS v4 |
 | Graph | React Flow (@xyflow/react v12), Dagre |
 | Excel parsing | SheetJS (xlsx) — client-side only |
+| Access parsing | mdb-reader — client-side only |
 | Desktop | Tauri v2 (Rust + WebView2) |
 | Build | Vite 7 |
 

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeReference } from '../../types';
 import type { NodeData, EdgeData, EdgeKind } from '../../lib/graph';
-import { C, alpha, nodeAccent, nodeKind } from './constants';
+import { C, accessColor, accessLabel, alpha, nodeAccent, nodeKind } from './constants';
 import { EDGE_KINDS, EDGE_KIND_ORDER, kindRecord } from './edge-helpers';
 
 interface DetailPanelProps {
@@ -109,7 +109,7 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
         borderBottom: `1px solid ${C.border}`,
       }}>
         <span data-testid="detail-panel-title" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
-          {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named Range' : 'Sheet') : 'References'}
+          {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.access ? accessLabel(node.data.access) : node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named Range' : 'Sheet') : 'References'}
         </span>
         <button
           data-testid="detail-panel-close"
@@ -384,8 +384,32 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
               ))}
             </div>
 
+            {/* Access object: what it is, where a link points, a query's SQL */}
+            {node.data.access && (
+              <div data-testid="access-details" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
+                  {accessLabel(node.data.access)}
+                </div>
+                {node.data.access.linkedTo && (
+                  <div style={{ fontSize: 11, color: C.textSecondary, wordBreak: 'break-all' }}>
+                    Linked to {node.data.access.linkedTo}
+                  </div>
+                )}
+                {node.data.access.sql && (
+                  <pre data-testid="access-sql" style={{
+                    margin: 0, fontSize: 11, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                    fontFamily: 'var(--tg-font-mono)', color: C.textPrimary,
+                    background: C.surface, border: `1px solid ${alpha(accessColor(node.data.access), 27)}`,
+                    borderRadius: 10, padding: '8px 10px', maxHeight: 260, overflow: 'auto',
+                  }}>
+                    {node.data.access.sql}
+                  </pre>
+                )}
+              </div>
+            )}
+
             {/* Workload stats */}
-            {node.data.workload && (
+            {node.data.workload && !node.data.access && (
               <>
                 <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
                   Workload

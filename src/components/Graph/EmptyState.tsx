@@ -17,7 +17,7 @@ export function EmptyState() {
           See how your workbooks connect.
         </h1>
         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: C.textSecondary }}>
-          No files loaded. Add Excel files and Tangle maps every formula that reaches into another sheet or file.
+          No files loaded. Add Excel files or Access databases and Tangle maps every formula that reaches into another sheet or file, and every query that reads or writes a table.
         </p>
         <button
           type="button"

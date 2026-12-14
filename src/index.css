@@ -44,6 +44,8 @@
   --tg-edge-external: #ff9500;
   --tg-edge-named: #34c759;
   --tg-edge-table: #af52de;
+  --tg-edge-query: #0891b2;
+  --tg-edge-writes: #db2777;
 
   --tg-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", sans-serif;
   --tg-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -107,6 +109,8 @@
   --tg-edge-external: #ff9f0a;
   --tg-edge-named: #30d158;
   --tg-edge-table: #bf5af2;
+  --tg-edge-query: #5ac8fa;
+  --tg-edge-writes: #ff6482;
 
   --tg-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", sans-serif;
   --tg-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;

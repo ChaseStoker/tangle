@@ -2,7 +2,7 @@ import { memo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { NodeData } from '../../lib/graph';
 import { stripExcelExt } from '../../lib/graph';
-import { C, alpha, nodeAccent, nodeKind, type NodeKind } from './constants';
+import { C, accessColor, accessLabel, alpha, nodeAccent, nodeKind, type NodeKind } from './constants';
 
 const TABLE_ICON = (
   <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h18M3 18h18M9 3v18M15 3v18" />
@@ -152,7 +152,17 @@ function SheetNodeImpl({ data, selected }: NodeProps<Node<NodeData>>) {
   // Sheet badges have an extra workload chip + external marker.
   const badges = kind === 'sheet' ? (
     <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-      {data.workload && data.workload.totalFormulas > 0 && (
+      {data.access && (
+        <span data-testid="access-chip" style={{
+          fontSize: 10, fontWeight: 600,
+          color: accessColor(data.access), background: C.surfaceHi,
+          border: `1px solid ${alpha(accessColor(data.access), 27)}`,
+          borderRadius: 99, padding: '2px 7px',
+        }}>
+          {accessLabel(data.access)}
+        </span>
+      )}
+      {!data.access && data.workload && data.workload.totalFormulas > 0 && (
         <span style={{
           fontSize: 10, fontWeight: 600,
           color: C.textPrimary, background: C.surfaceHi,

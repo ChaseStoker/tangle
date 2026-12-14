@@ -22,14 +22,14 @@ function libImports() {
 }
 
 /** Modules src/lib may load at runtime. */
-const RUNTIME_ALLOWED = ['xlsx', '@dagrejs/dagre', '../types'];
+const RUNTIME_ALLOWED = ['xlsx', 'mdb-reader', 'buffer', '@dagrejs/dagre', '../types'];
 
 describe('src/lib layer', () => {
   it('finds the imports it checks', () => {
     expect(libImports().length).toBeGreaterThan(3);
   });
 
-  it('loads only its own files, the shared types, SheetJS and dagre at runtime', () => {
+  it('loads only its own files, the shared types, SheetJS, mdb-reader and dagre at runtime', () => {
     const bad = libImports()
       .filter((i) => !i.typeOnly)
       .filter((i) => !i.from.startsWith('./') && !RUNTIME_ALLOWED.includes(i.from))
