@@ -108,6 +108,18 @@ describe('THEME-01: ThemeProvider — defaults & localStorage', () => {
     expect(captured().themeId).toBe('light');
   });
 
+  it('saves nothing until a theme is picked, so the next visit follows the system again', () => {
+    mount();
+    expect(captured().themeId).toBe('light');
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('persists a cycled theme to localStorage', () => {
+    mount();
+    act(() => captured().cycleTheme());
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dark');
+  });
+
   it('persists the theme to localStorage on change', () => {
     mount();
     act(() => captured().setTheme('dense'));

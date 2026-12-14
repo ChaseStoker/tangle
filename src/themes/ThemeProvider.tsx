@@ -30,19 +30,21 @@ export function ThemeProvider({ children, initial }: ThemeProviderProps) {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', themeId);
+  }, [themeId]);
+
+  // Only a theme the user picks is saved; until then Light or Dark follows the system on every visit.
+  const chooseTheme = useCallback((id: ThemeId) => {
+    setThemeId(id);
     try {
-      window.localStorage.setItem(STORAGE_KEY, themeId);
+      window.localStorage.setItem(STORAGE_KEY, id);
     } catch (err) {
       console.warn('[tangle] theme persistence failed — choice will not survive refresh:', err);
     }
-  }, [themeId]);
+  }, []);
 
   const cycleTheme = useCallback(() => {
-    setThemeId((prev) => {
-      const i = THEME_IDS.indexOf(prev);
-      return THEME_IDS[(i + 1) % THEME_IDS.length];
-    });
-  }, []);
+    chooseTheme(THEME_IDS[(THEME_IDS.indexOf(themeId) + 1) % THEME_IDS.length]);
+  }, [chooseTheme, themeId]);
 
   // Ctrl+\ (or Cmd+\) cycles themes globally
   useEffect(() => {
@@ -60,10 +62,10 @@ export function ThemeProvider({ children, initial }: ThemeProviderProps) {
   const value = useMemo<ThemeContextValue>(() => ({
     theme: THEMES[themeId],
     themeId,
-    setTheme: setThemeId,
+    setTheme: chooseTheme,
     cycleTheme,
     themes: THEMES,
-  }), [themeId, cycleTheme]);
+  }), [themeId, chooseTheme, cycleTheme]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -764,9 +764,14 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
       {/* Header: title, tools, statistics, search */}
       <header style={{ position: 'absolute', left: headerLeft, right: 8, top: 8, height: 48, display: 'flex', alignItems: 'center', gap: 8, zIndex: 30, pointerEvents: 'none', transition: slide }}>
-        <div style={{ paddingLeft: 6, minWidth: 0, pointerEvents: 'auto' }}>
+        <div style={{ paddingLeft: 6, minWidth: 0, overflow: 'hidden', pointerEvents: 'auto' }}>
           <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em', color: C.textPrimary }}>Tangle</div>
           <div data-testid="graph-subtitle" style={{ fontSize: 11, color: C.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</div>
+        </div>
+        {/* Graph | Overview, in the header's flow so it never covers the toolbar on a narrow window */}
+        <div style={{ flex: 1 }} />
+        <div style={{ pointerEvents: 'auto', flexShrink: 0 }}>
+          <ViewTabs viewMode={viewMode} onViewModeChange={setViewMode} />
         </div>
         <div style={{ flex: 1 }} />
         <Toolbar
@@ -803,7 +808,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         </button>
         <label
           data-testid="search-bar"
-          style={{ ...glassStyle, display: 'flex', alignItems: 'center', gap: 6, width: 210, height: 36, padding: '0 12px', boxSizing: 'border-box', borderRadius: 18, color: C.textSecondary, pointerEvents: 'auto' }}
+          style={{ ...glassStyle, display: 'flex', alignItems: 'center', gap: 6, width: 210, minWidth: 36, flexShrink: 1, height: 36, padding: '0 12px', boxSizing: 'border-box', borderRadius: 18, color: C.textSecondary, pointerEvents: 'auto' }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
           <input
@@ -824,10 +829,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         </label>
       </header>
 
-      {/* Graph | Overview */}
-      <div style={{ position: 'absolute', left: '50%', top: 14, transform: 'translateX(-50%)', zIndex: 31 }}>
-        <ViewTabs viewMode={viewMode} onViewModeChange={setViewMode} />
-      </div>
 
       {/* Link kinds, and the named range and table toggles */}
       <div style={{ position: 'absolute', left: canvasLeft, top: 66, display: 'flex', gap: 8, zIndex: 30, transition: slide }}>
