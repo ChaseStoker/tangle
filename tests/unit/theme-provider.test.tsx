@@ -97,9 +97,18 @@ describe('THEME-01: ThemeProvider — defaults & localStorage', () => {
   });
 
   it('reads a valid stored theme on mount', () => {
-    window.localStorage.setItem(STORAGE_KEY, 'cinematic');
+    window.localStorage.setItem(STORAGE_KEY, 'dark');
     mount();
-    expect(captured().themeId).toBe('cinematic');
+    expect(captured().themeId).toBe('dark');
+  });
+
+  it('falls back to the system theme when a retired theme is stored', () => {
+    for (const retired of ['refined', 'dense', 'cinematic']) {
+      window.localStorage.setItem(STORAGE_KEY, retired);
+      mount();
+      expect(captured().themeId).toBe('light');
+      unmount();
+    }
   });
 
   it('falls back to the system theme when an invalid theme is stored', () => {
@@ -122,15 +131,15 @@ describe('THEME-01: ThemeProvider — defaults & localStorage', () => {
 
   it('persists the theme to localStorage on change', () => {
     mount();
-    act(() => captured().setTheme('dense'));
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dense');
+    act(() => captured().setTheme('dark'));
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('dark');
   });
 
   it('sets the document data-theme attribute on mount and on change', () => {
     mount();
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
-    act(() => captured().setTheme('cinematic'));
-    expect(document.documentElement.getAttribute('data-theme')).toBe('cinematic');
+    act(() => captured().setTheme('dark'));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 });
 
@@ -142,17 +151,11 @@ describe('THEME-02: cycleTheme — order', () => {
   });
   afterEach(() => unmount());
 
-  it('advances light → dark → refined → dense → cinematic → light', () => {
+  it('toggles light → dark → light', () => {
     mount();
     expect(captured().themeId).toBe('light');
     act(() => captured().cycleTheme());
     expect(captured().themeId).toBe('dark');
-    act(() => captured().cycleTheme());
-    expect(captured().themeId).toBe('refined');
-    act(() => captured().cycleTheme());
-    expect(captured().themeId).toBe('dense');
-    act(() => captured().cycleTheme());
-    expect(captured().themeId).toBe('cinematic');
     act(() => captured().cycleTheme());
     expect(captured().themeId).toBe('light');
   });

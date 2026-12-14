@@ -40,7 +40,7 @@ src/components/
     edge-helpers.ts   EDGE_KINDS: every edge kind's label and color
     emphasis.ts       which nodes and edges stay bright
     urlState.ts       toolbar state kept in the URL
-src/themes/           the themes (Light and Dark glass, Refined, Dense, Cinematic), as CSS variables
+src/themes/           the Light and Dark glass themes, as CSS variables
 src/types.ts          shared types
 tests/unit/           Vitest; tests/e2e/ Playwright; tests/fixtures/ workbooks; tests/golden/ recorded graphs
 ```
