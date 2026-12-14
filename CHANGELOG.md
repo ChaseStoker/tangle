@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - Overview draws your loaded workbooks as workbooks, not as external files, and fitting the graph no longer zooms in past 125%.
   - **Reset** in the layout menu returns to islands; the older layouts are still under the same menu.
 
+- **Focus columns.** Focusing a sheet moves the sheets that feed it into columns on its left and the sheets that read from it into columns on its right, one column per step, and parks unconnected sheets underneath. The focus bar picks **Neighbours**, **Two steps** or **Everything**, **Back** returns to the sheet focused before, and **Exit focus** or Escape animates the graph back. This replaces the hop slider and direction toggle.
+
 ### Fixed
 
 - **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.

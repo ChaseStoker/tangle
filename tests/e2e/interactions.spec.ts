@@ -96,8 +96,7 @@ test('E2E-09: clicking Focus activates focus mode panel', async ({ page }) => {
   await waitForDetailPanel(page, firstNode)
 
   // Click Focus on the sheet's card
-  // The button text is 'Focus' (or 'Focused' if already focused)
-  await page.getByRole('button', { name: 'Focus' }).click()
+  await page.getByTestId('sheet-card').getByRole('button', { name: 'Focus' }).click()
 
   // Focus panel should appear (data-testid="focus-panel")
   await expect(page.getByTestId('focus-panel')).toBeVisible()

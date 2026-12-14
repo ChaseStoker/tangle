@@ -44,7 +44,7 @@
 - 📁 Drag-and-drop multiple `.xlsx` files
 - 🗄️ Access databases (`.accdb`, `.mdb`): tables, linked tables and saved queries, with the flows between them
 - 🔀 Sheet and file-level views, left-right or top-bottom, with several layout styles
-- 🎯 Focus mode — isolate a sheet and its neighbors
+- 🎯 Focus mode — line up what feeds a sheet and what reads from it
 - 🙈 Hide/show workbooks to reduce clutter
 - 🔎 Search sheets, workbooks, named ranges and tables
 - 🧭 Trace the paths between two sheets and step through circular references
@@ -103,17 +103,13 @@ Edge thickness scales with reference count — a thicker edge means more formula
 
 ### Focus mode
 
-Focus mode narrows the graph to a single node's neighborhood so you can trace dependencies without distraction.
+Focus lines up everything around one sheet so you can trace where its numbers come from and where they go.
 
-1. Click any node to select it, then open the detail panel (it appears on the right).
-2. Click the **Focus** button in the detail panel to enter focus mode centered on that node.
-3. Use the **hop-depth slider** (1–3) to expand how many hops away from the selected node remain visible.
-4. Use the **direction toggle** to control which connections are shown:
-   - **Upstream** — what does this sheet depend on?
-   - **Downstream** — what depends on this sheet?
-   - **Both** — show the full neighborhood in both directions
-5. All other nodes and edges dim; only the neighborhood stays highlighted.
-6. Click the canvas background or press Escape to exit focus mode.
+1. Click a sheet to open its card, then click **Focus**.
+2. The sheets that feed it move into columns on the left, the sheets that read from it into columns on the right, one column per step. Sheets with no link either way park in a row underneath.
+3. Pick **Neighbours**, **Two steps** or **Everything** in the focus bar to follow links further.
+4. Open another sheet's card and click **Focus** to move on; **Back** returns to the sheet before.
+5. Click **Exit focus** or press Escape to put the graph back.
 
 ### Filtering edges
 

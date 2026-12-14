@@ -9,8 +9,8 @@ export interface SheetCardContextValue {
   /** The one selected node, which shows its card; null with no or several selected. */
   cardNodeId: string | null;
   focusNodeId: string | null;
+  /** Focus on this sheet; while focused, focusing another one remembers the last for Back. */
   onFocus: (nodeId: string) => void;
-  onExitFocus: () => void;
   onClose: () => void;
 }
 
@@ -18,6 +18,5 @@ export const SheetCardContext = createContext<SheetCardContextValue>({
   cardNodeId: null,
   focusNodeId: null,
   onFocus: () => {},
-  onExitFocus: () => {},
   onClose: () => {},
 });
