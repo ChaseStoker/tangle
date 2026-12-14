@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, ExcelTable } from '../types';
+import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, NamedRangeTarget, ExcelTable } from '../types';
 import {
   CELL_LIKE_SHEET_RE, WorkbookParts, readExternalLinks, readTables, repairSharedFormulas, splitSheetRef,
   type ExternalLink,
@@ -65,7 +65,9 @@ export function buildExternalLinkMap(wb: XLSX.WorkBook): Map<string, string> {
 /**
  * Defined names. A name that points into another workbook (`[2]Control!$B$5`)
  * gets that workbook as its target, resolved through `linkMap` when the
- * qualifier is a link index.
+ * qualifier is a link index. A name defined by a formula
+ * (`OFFSET(Ledger!$B$2,0,0,COUNTA(Ledger!$A:$A)-1,1)`) targets every sheet the
+ * formula reads, and a constant (`0.035`) targets none.
  */
 export function extractNamedRanges(wb: XLSX.WorkBook, linkMap: Map<string, string> = new Map()): NamedRange[] {
   const names = (wb.Workbook?.Names ?? []) as Array<{
@@ -80,37 +82,71 @@ export function extractNamedRanges(wb: XLSX.WorkBook, linkMap: Map<string, strin
     // Skip Excel built-in names like _xlnm.Print_Area
     if (entry.Name.startsWith('_xlnm.') || entry.Name.startsWith('_xlnm\\')) continue;
 
-    const ref = entry.Ref;
-    // Parse the ref: could be "Sheet1!A1:B10", "'Sheet Name'!C3", "[2]Control!$B$5" or just "A1:B10"
-    let targetSheet = '';
-    let targetWorkbook: string | null = null;
-    let cells = ref;
-
-    const split = splitSheetRef(ref);
-    if (split) {
-      targetSheet = split.sheet;
-      cells = split.cells;
-      if (split.workbook) targetWorkbook = linkMap.get(split.workbook) ?? split.workbook;
-    } else {
-      const bangIdx = ref.indexOf('!');
-      if (bangIdx !== -1) {
-        let sheetPart = ref.slice(0, bangIdx);
-        cells = ref.slice(bangIdx + 1);
-        // Strip surrounding quotes from sheet name
-        if (sheetPart.startsWith("'") && sheetPart.endsWith("'")) {
-          sheetPart = unescapeQuotedSheetName(sheetPart.slice(1, -1));
-        }
-        targetSheet = sheetPart;
-      }
-    }
-
+    const ref = entry.Ref.replace(/^=/, '');
     const scope: 'workbook' | 'sheet' = entry.Sheet != null ? 'sheet' : 'workbook';
     const scopeSheet = entry.Sheet != null ? (wb.SheetNames[entry.Sheet] ?? undefined) : undefined;
 
-    ranges.push({ name: entry.Name, ref, targetSheet, targetWorkbook, cells, scope, scopeSheet });
+    // A single range: "Sheet1!A1:B10", "'Sheet Name'!C3" or "[2]Control!$B$5"
+    const split = splitSheetRef(ref);
+    if (split) {
+      const targetWorkbook = split.workbook ? (linkMap.get(split.workbook) ?? split.workbook) : null;
+      ranges.push({ name: entry.Name, ref, targetSheet: split.sheet, targetWorkbook, cells: split.cells, scope, scopeSheet });
+      continue;
+    }
+
+    const targets = formulaTargets(ref, wb.SheetNames, linkMap);
+    const first = targets[0];
+    ranges.push({
+      name: entry.Name,
+      ref,
+      targetSheet: first?.targetSheet ?? '',
+      targetWorkbook: first?.targetWorkbook ?? null,
+      cells: first?.cells ?? ref,
+      scope,
+      scopeSheet,
+      targets,
+      formula: true,
+    });
   }
 
   return ranges;
+}
+
+/** The ranges a name's defining formula reads, one entry per sheet. */
+function formulaTargets(formula: string, sheetNames: readonly string[], linkMap: Map<string, string>): NamedRangeTarget[] {
+  const definition = { A1: { t: 'n', v: 0, f: formula } } as unknown as XLSX.WorkSheet;
+  // No sheet is the formula's own, so every sheet reference comes back
+  const { references } = extractReferences(definition, '', '', linkMap, new Map(), new Map(), sheetNames);
+  return references
+    .filter((r) => !r.namedRangeName && !r.tableName)
+    .map((r) => ({ targetWorkbook: r.targetWorkbook, targetSheet: r.targetSheet, cells: r.cells.join(', ') }));
+}
+
+/** Every range a name reads: its targets, or the one range in targetSheet. */
+export function namedRangeTargets(nr: NamedRange): NamedRangeTarget[] {
+  if (nr.targets) return nr.targets;
+  return nr.targetSheet ? [{ targetWorkbook: nr.targetWorkbook, targetSheet: nr.targetSheet, cells: nr.cells }] : [];
+}
+
+/**
+ * The names a formula on `sheetName` can use, keyed by lower-case name: the
+ * workbook's names with that sheet's own names in their place. Each
+ * sheet-scoped name is also keyed as `sheet!name`, for a formula elsewhere that
+ * qualifies it (Jan!MonthNum).
+ */
+export function namesVisibleFrom(namedRanges: readonly NamedRange[], sheetName: string): Map<string, NamedRange> {
+  const map = new Map<string, NamedRange>();
+  const own = sheetName.toLowerCase();
+  for (const nr of namedRanges) {
+    if (nr.scope === 'workbook' && !map.has(nr.name.toLowerCase())) map.set(nr.name.toLowerCase(), nr);
+  }
+  for (const nr of namedRanges) {
+    if (nr.scope !== 'sheet' || !nr.scopeSheet) continue;
+    const scopeSheet = nr.scopeSheet.toLowerCase();
+    map.set(`${scopeSheet}!${nr.name.toLowerCase()}`, nr);
+    if (scopeSheet === own) map.set(nr.name.toLowerCase(), nr);
+  }
+  return map;
 }
 
 // ── Excel table extraction ───────────────────────────────────────────────────
@@ -197,8 +233,8 @@ export function extractReferences(
   // The (?![!(]) avoids matching function calls like SUM() and sheet refs like Sheet2!A1
   let namedRangeRe: RegExp | null = null;
   if (namedRangeMap.size > 0) {
-    const escaped = Array.from(namedRangeMap.values()).map((nr) =>
-      nr.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    const escaped = [...new Set(Array.from(namedRangeMap.values(), (nr) => nr.name.toLowerCase()))].map((name) =>
+      name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     );
     namedRangeRe = new RegExp(`\\b(${escaped.join('|')})\\b(?![!(])`, 'gi');
   }
@@ -334,22 +370,33 @@ export function extractReferences(
         if (insideBrackets(namesFormula, nrMatch.index)) continue; // a column header: T[Rate]
         // [1]!Name is an external name, read below
         if (maskedFormula.slice(Math.max(0, nrMatch.index - 2), nrMatch.index) === ']!') continue;
-        const nr = namedRangeMap.get(matchedName.toLowerCase());
+        // Jan!MonthNum names the sheet whose name it means
+        const qualifier = maskedFormula[nrMatch.index - 1] === '!'
+          ? /(?:'((?:[^']|'')+)'|([\p{L}\p{N}_.]+))!$/u.exec(maskedFormula.slice(0, nrMatch.index))
+          : null;
+        const qualifiedSheet = qualifier ? (qualifier[1] ? unescapeQuotedSheetName(qualifier[1]) : qualifier[2]) : null;
+        const lower = matchedName.toLowerCase();
+        const nr = qualifiedSheet
+          ? namedRangeMap.get(`${qualifiedSheet.toLowerCase()}!${lower}`)
+          : namedRangeMap.get(lower);
         if (!nr) continue;
-        // Skip if the named range targets the same sheet (within-sheet ref)
-        if (!nr.targetWorkbook && nr.targetSheet.toLowerCase() === selfSheet) {
-          workload.withinSheetRefs++;
-          continue;
-        }
-        const key = `NR|${nr.name}|${nr.targetWorkbook ?? ''}|${nr.targetSheet}`;
-        if (!byTarget.has(key)) {
+        for (const target of namedRangeTargets(nr)) {
+          // A range on this sheet is a within-sheet reference
+          if (!target.targetWorkbook && target.targetSheet.toLowerCase() === selfSheet) {
+            workload.withinSheetRefs++;
+            continue;
+          }
+          const scopeKey = nr.scope === 'sheet' ? `${nr.scopeSheet ?? ''}!` : '';
+          const key = `NR|${scopeKey}${nr.name}|${target.targetWorkbook ?? ''}|${target.targetSheet}`;
+          if (byTarget.has(key)) continue;
           byTarget.set(key, {
-            targetWorkbook: nr.targetWorkbook,
-            targetSheet: nr.targetSheet,
-            cells: [nr.cells],
+            targetWorkbook: target.targetWorkbook,
+            targetSheet: target.targetSheet,
+            cells: [target.cells],
             formula: formulaText,
             sourceCell: cellAddr,
             namedRangeName: nr.name,
+            ...(nr.scope === 'sheet' && nr.scopeSheet ? { namedRangeScopeSheet: nr.scopeSheet } : {}),
           });
         }
       }
@@ -454,11 +501,6 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
   const linkMap = linkFiles(externalLinks);
   repairCellLikeSheetNames(wb, parts, externalLinks);
   const namedRanges = extractNamedRanges(wb, linkMap);
-  // Build lookup map: lowercase name → NamedRange
-  const namedRangeMap = new Map<string, NamedRange>();
-  for (const nr of namedRanges) {
-    namedRangeMap.set(nr.name.toLowerCase(), nr);
-  }
   const tables = extractTables(wb, parts);
   // Build lookup map: lowercase name → ExcelTable
   const tableMap = new Map<string, ExcelTable>();
@@ -467,7 +509,7 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
   }
   const sheets: ParsedSheet[] = wb.SheetNames.map((sheetName) => {
     const { references, workload } = extractReferences(
-      wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap, wb.SheetNames, externalLinks,
+      wb.Sheets[sheetName], sheetName, fileName, linkMap, namesVisibleFrom(namedRanges, sheetName), tableMap, wb.SheetNames, externalLinks,
     );
     return { workbookName: fileName, sheetName, references, workload };
   });

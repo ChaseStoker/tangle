@@ -102,8 +102,6 @@ Release tags are protected: a published tag never moves. Fix a bad release with 
 
 ## Known gaps and roadmap
 
-- Parser bugs, deferred:
-  - B2: named ranges defined by formulas are not resolved.
-  - B3: sheet-scoped names can resolve to the wrong scope.
+- A name defined in terms of another name (`Total = Subtotal*2`) links to the sheets its formula names directly, not through the other name.
 - Large workbooks parse on the main thread (#31).
 - The desktop app has no Content Security Policy (`csp: null`); see SECURITY.md.

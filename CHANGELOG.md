@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Quoted 3D references cover every sheet in the span.** `SUM('Month 01:Month 36'!C5)` was read as one sheet named `Month 01:Month 36`.
 - **Names that point into another workbook link to it.** A name like `LOB` defined as `[Assumptions.xlsx]Control!$B$5` no longer becomes a local sheet called `[1]Control`.
 - **External names link across files.** `[Reserving-Model.xlsx]!TotalIBNR` now links to the sheet the name points at.
+- **Names defined by formulas link to the sheets they read.** A name like `OFFSET(Ledger!$B$2,0,0,COUNTA(Ledger!$A:$A)-1,1)` no longer becomes a sheet called `OFFSET(Ledger`; it links to `Ledger`, and to every sheet a formula such as `'Balance Sheet'!$I$14+Debt!$B$3` reads. A constant name (`0.035`) adds no reference and no empty sheet node.
+- **Sheet-scoped names resolve to their own sheet.** When several sheets each define `MonthNum`, a formula uses its own sheet's definition, and `Jan!MonthNum` from another sheet uses Jan's. Each scope gets its own name node, labelled like `Jan!MonthNum`.
 - **Every external link is read,** not only the first 20.
 - **Circular references across files are found when a formula spells the file name differently** (case, or no extension). Cycles now follow the graph as shown, including hidden files and the overview.
 - **Choosing a layout keeps your selection.** Picking another layout used to rebuild the graph, snapping nodes into place and clearing the selected node.
