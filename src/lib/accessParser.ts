@@ -54,7 +54,7 @@ const PARAM_TYPES: Record<number, string> = {
 const APPEND_VALUE_FLAG = 0x8000;
 const UNION_PART = /^X7YZ_____\d$/;
 
-interface QueryRow {
+export interface QueryRow {
   attribute: number;
   expression: string | null;
   flag: number | null;
@@ -63,7 +63,7 @@ interface QueryRow {
   name2: string | null;
 }
 
-interface ObjectRow {
+export interface ObjectRow {
   id: number;
   name: string;
   type: number;
@@ -242,7 +242,8 @@ function queryTypeOf(o: ObjectRow, rows: QueryRow[]): AccessQueryType {
   return fromRow ?? OBJECT_TYPES[o.flags & 0xf0] ?? 'select';
 }
 
-function readQuery(o: ObjectRow, rows: QueryRow[], canonical: (name: string) => string): ReadQuery {
+/** One saved query: its type, rebuilt SQL, and what it reads and writes. `canonical` spells an object name the way the database does. */
+export function readQuery(o: ObjectRow, rows: QueryRow[], canonical: (name: string) => string = (n) => n): ReadQuery {
   const queryType = queryTypeOf(o, rows);
   const sql = buildSql(queryType, rows);
   const of = (attr: number) => rows.filter((r) => r.attribute === attr);
@@ -290,7 +291,9 @@ function readQuery(o: ObjectRow, rows: QueryRow[], canonical: (name: string) => 
   } else if (queryType === 'data-definition' && typeRow?.expression) {
     for (const t of ddlTargets(typeRow.expression)) written.push({ name: t, path: null, clause: 'DDL' });
   }
-  const writtenNames = new Set(written.filter((w) => !w.path).map((w) => w.name.toLowerCase()));
+  // UPDATE t / DELETE FROM t name their target in FROM; an append or make-table that reads its own target really reads it.
+  const changedInPlace = queryType === 'update' || queryType === 'delete';
+  const writtenNames = new Set(written.filter((w) => changedInPlace && !w.path).map((w) => w.name.toLowerCase()));
 
   // What it reads
   if (queryType === 'pass-through') {
@@ -301,12 +304,13 @@ function readQuery(o: ObjectRow, rows: QueryRow[], canonical: (name: string) => 
   } else {
     for (const t of tableRows) {
       if (!t.name1) continue;
-      if (writtenNames.has(t.name1.toLowerCase())) continue; // UPDATE t / DELETE FROM t: the target, not a source
+      if (writtenNames.has(t.name1.toLowerCase())) continue;
       add(t.name1, 'FROM', t.expression ?? remoteDb, 'reads');
     }
     for (const t of of(ATTR.TABLE)) {
       if (t.name2 && UNION_PART.test(t.name2) && t.expression) {
         for (const s of sqlSources(t.expression)) add(s.name, 'UNION', s.path, 'reads');
+        for (const d of domainSources(t.expression)) add(d.name, d.clause, null, 'reads');
       }
     }
     for (const r of rows) {
@@ -362,13 +366,14 @@ const KEYWORDS = new Set([
   'as', 'in', 'select', 'from', 'pivot', 'transform', 'with', 'into', 'values', 'set', 'full', 'cross',
 ]);
 
-type Token = { text: string; kind: 'ident' | 'string' | 'punct' };
+/** `bracketed`: written as [name], so never a keyword. */
+type Token = { text: string; kind: 'ident' | 'string' | 'punct'; bracketed?: boolean };
 
 function tokenize(sql: string): Token[] {
   const tokens: Token[] = [];
   const re = /\[([^\]]*)\]|"((?:[^"]|"")*)"|'((?:[^']|'')*)'|([A-Za-z0-9_$#@\u00C0-\uFFFF]+)|(\S)/g;
   for (const m of sql.matchAll(re)) {
-    if (m[1] !== undefined) tokens.push({ text: m[1], kind: 'ident' });
+    if (m[1] !== undefined) tokens.push({ text: m[1], kind: 'ident', bracketed: true });
     else if (m[2] !== undefined) tokens.push({ text: m[2].replace(/""/g, '"'), kind: 'string' });
     else if (m[3] !== undefined) tokens.push({ text: m[3].replace(/''/g, "'"), kind: 'string' });
     else if (m[4] !== undefined) tokens.push({ text: m[4], kind: 'ident' });
@@ -377,7 +382,8 @@ function tokenize(sql: string): Token[] {
   return tokens;
 }
 
-const lower = (t: Token | undefined) => (t && t.kind === 'ident' ? t.text.toLowerCase() : '');
+/** A keyword-comparable form of an unbracketed name; '' for anything else. */
+const lower = (t: Token | undefined) => (t && t.kind === 'ident' && !t.bracketed ? t.text.toLowerCase() : '');
 const isPath = (s: string) => /[\\/:]|\.(accdb|mdb|xlsx?|xlsm|xlsb)$/i.test(s);
 
 /**
@@ -408,7 +414,7 @@ export function sqlSources(sql: string): Array<{ name: string; path: string | nu
     }
     // Optional alias: AS x, or a bare name that is not a keyword
     if (lower(tokens[i]) === 'as') i += 2;
-    else if (tokens[i]?.kind === 'ident' && !KEYWORDS.has(lower(tokens[i]))) i++;
+    else if (tokens[i]?.kind === 'ident' && (tokens[i].bracketed || !KEYWORDS.has(lower(tokens[i])))) i++;
     return { name: parts.join('.'), path };
   };
 

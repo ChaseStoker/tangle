@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ddlTargets, domainSources, odbcLabel, parseAccessFromBuffer, sqlSources } from '../../src/lib/accessParser';
+import { ddlTargets, domainSources, odbcLabel, parseAccessFromBuffer, readQuery, sqlSources, type QueryRow } from '../../src/lib/accessParser';
 import { buildGraph } from '../../src/lib/graph';
 import { isSupportedFile, parseFileFromBuffer } from '../../src/lib/importFile';
 import { parseWorkbookFromBuffer } from '../../src/lib/parser';
@@ -185,12 +185,37 @@ describe('SQL reader', () => {
     expect(names('SELECT * FROM (SELECT k FROM inner1) AS s')).toEqual(['inner1']);
     expect(names("SELECT 'FROM fake' AS s FROM real1")).toEqual(['real1']);
     expect(names('EXEC dbo.usp_Load @p = 1')).toEqual(['dbo.usp_Load']);
+    // A bracketed keyword is a name, not syntax
+    expect(names('SELECT [From], [Where] FROM Claims AS [Order]')).toEqual(['Claims']);
+    expect(names('SELECT * FROM [Select]')).toEqual(['Select']);
   });
 
   it('ACC-15: domain functions and data-definition targets', () => {
     expect(domainSources('DLookUp("A","tblX","k=1") + DSum(\'B\', \'[qry Y]\')').map((d) => d.name)).toEqual(['tblX', 'qry Y']);
     expect(ddlTargets('CREATE INDEX i ON factBalance (a)')).toEqual(['factBalance']);
     expect(ddlTargets('ALTER TABLE [Big Table] ADD COLUMN x TEXT')).toEqual(['Big Table']);
+  });
+});
+
+describe('Rows written directly', () => {
+  // Query rows as Access stores them, for cases the fixtures do not cover.
+  const readQueryForTest = (type: 'append' | 'union', rows: Array<Partial<QueryRow>>) => {
+    const full = rows.map((r) => ({ attribute: 0, expression: null, flag: null, extra: null, name1: null, name2: null, ...r }));
+    const o = { id: 1, name: 'q', type: 5, flags: type === 'append' ? 64 : 128, database: null, connect: null, foreignName: null };
+    return readQuery(o, full).references.map((r) => `${r.flow} ${r.targetSheet}`);
+  };
+
+  it('ACC-23: an append that reads its own target keeps the read; a UNION branch\'s domain function is read', () => {
+    expect(readQueryForTest('append', [
+      { attribute: 1, flag: 3, name1: 'T' },
+      { attribute: 5, name1: 'T' },
+      { attribute: 6, expression: 'T.x', name2: 'x' },
+    ])).toEqual(['reads T', 'writes T']);
+    expect(readQueryForTest('union', [
+      { attribute: 1, flag: 9 },
+      { attribute: 5, name2: 'X7YZ_____1', expression: 'SELECT DLookUp("Rate","Rates") FROM Claims' },
+      { attribute: 5, name2: 'X7YZ_____2', expression: 'SELECT 1 FROM Other' },
+    ])).toEqual(['reads Claims', 'reads Rates', 'reads Other']);
   });
 });
 
