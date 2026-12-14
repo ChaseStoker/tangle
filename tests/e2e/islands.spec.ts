@@ -73,3 +73,19 @@ test('E2E-53: focus columns, Back and Exit focus', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(bar).toBeHidden()
 })
+
+// E2E-54: picking a layout while focused leaves focus and lays the whole graph out again.
+test('E2E-54: Reset during focus returns to islands', async ({ page }) => {
+  await uploadFiles(page, ['finance-model.xlsx'])
+  await waitForNodes(page)
+  await page.getByTestId('sheet-node').filter({ hasText: 'Balance' }).first().click()
+  await page.getByTestId('sheet-card').getByRole('button', { name: 'Focus' }).click()
+  await expect(page.getByTestId('focus-panel')).toBeVisible()
+  await expect(page.getByTestId('island')).toHaveCount(0)
+
+  await page.getByTestId('reorganize').click()
+  await page.getByTestId('layout-reset').click()
+  await expect(page.getByTestId('focus-panel')).toBeHidden()
+  await expect(page.getByTestId('focus-label')).toHaveCount(0)
+  await expect(page.getByTestId('island').first()).toBeVisible()
+})

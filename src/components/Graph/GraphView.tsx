@@ -156,6 +156,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const [focusDepth, setFocusDepth] = useState<FocusDepth>(1);
   // Sheets focused before the current one, for Back.
   const [focusTrail, setFocusTrail] = useState<string[]>([]);
+  const wasFocusedRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [selectedCycleIndex, setSelectedCycleIndex] = useState<number | null>(null);
@@ -474,6 +475,10 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   }, [fitView, setNodes]);
 
   const applyLayout = useCallback((algorithm: LayoutAlgorithm, seed: number) => {
+    // A new layout ends focus; the layout below replaces the focus columns, so nothing animates back.
+    wasFocusedRef.current = false;
+    setFocusNodeId(null);
+    setFocusTrail([]);
     layoutRef.current = { algorithm, seed };
     setLayoutAlgorithm(algorithm);
     animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
@@ -535,7 +540,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     if (!focusNodeId || !base.nodes.some((n) => n.id === focusNodeId)) return null;
     return focusLayout(base.nodes, base.edges, focusNodeId, focusDepth);
   }, [base, focusNodeId, focusDepth]);
-  const wasFocusedRef = useRef(false);
   useEffect(() => {
     if (focus) {
       wasFocusedRef.current = true;
@@ -581,7 +585,12 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // Apply edge filter + styles
   const styledEdges = useMemo(() => {
     return edges.filter((edge) => {
-      if (focus && (focus.parked.has(edge.source) || focus.parked.has(edge.target))) return false;
+      // Focus hides links to parked sheets, unless a path or cycle being shown needs them.
+      if (focus && (focus.parked.has(edge.source) || focus.parked.has(edge.target))) {
+        const onPath = pathResult?.pathEdgeIds.has(edge.id) ?? false;
+        const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
+        if (!onPath && !inCycle) return false;
+      }
       const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
       return edgeKindFilter[kind];
     }).map((edge) => {
