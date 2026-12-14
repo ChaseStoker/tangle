@@ -1,10 +1,10 @@
-## actuarial-reserving: 4 workbooks, graph 42 nodes / 63 edges
+## actuarial-reserving: 4 workbooks, graph 40 nodes / 63 edges
 file Assumptions.xlsx sheets=5 names=10 tables=1
   name ValDate -> !Control $B$3
   name Scenario -> !Control $B$6
   name DiscountFlag -> !Control $B$7
   name Trend -> ! 0.035
-  name ValYearA -> !YEAR(Control $B$3)
+  name ValYearA -> !Control $B$3
   name SpotCurve -> !Discount Curve $E$5:$E$14
   name ELR_Table -> !ELR $A$5:$D$14
   name Tail -> !Tail Factors $B$7
@@ -12,10 +12,9 @@ file Assumptions.xlsx sheets=5 names=10 tables=1
   name Tail@ELR -> !Tail Factors $C$5
   sheet Control formulas=1 within=0 cross=1 file=0
     -> !Tail Factors via Tail x1
-  sheet ELR formulas=11 within=0 cross=21 file=0
-    -> ! via Trend x10
+  sheet ELR formulas=11 within=0 cross=11 file=0
+    -> !Control via ValYearA x10
     -> !Tail Factors via Tail x1
-    -> !YEAR(Control via ValYearA x10
   sheet Tail Factors formulas=0 within=0 cross=0 file=0
   sheet Discount Curve formulas=31 within=0 cross=10 file=0
     -> !Control via Scenario x10
@@ -36,7 +35,7 @@ file Claims-Data.xlsx sheets=5 names=5 tables=1
   name EarnedPremium -> !Exposure $B$5:$B$14
   name PaidTri -> !Paid Triangle $C$5:$L$14
   name IncTri -> !Incurred Triangle $C$5:$L$14
-  name LedgerAY -> !OFFSET(Ledger $B$2,0,0,COUNTA(Ledger!$A:$A)-1,1)
+  name LedgerAY -> !Ledger $B$2, $A:$A
   name ValYear -> ! 2025
   sheet Ledger formulas=600 within=900 cross=0 file=0
   sheet Paid Triangle formulas=20 within=0 cross=10 file=0
@@ -50,7 +49,7 @@ file Claims-Data.xlsx sheets=5 names=5 tables=1
     -> !Ledger via table ClaimsLedger x20
 file Reserving-Model.xlsx sheets=13 names=7 tables=0
   name LOB -> Assumptions.xlsx!Control $B$5
-  name ValYear -> !YEAR([2]Control $B$3)
+  name ValYear -> Assumptions.xlsx!Control $B$3
   name CapeCodELR -> !Cape Cod $B$16
   name SelectedUlt -> !Selected Ultimates $H$5:$H$14
   name TotalIBNR -> !IBNR Summary $E$15
@@ -71,11 +70,11 @@ file Reserving-Model.xlsx sheets=13 names=7 tables=0
     -> !Paid ATA x9
     -> Assumptions.xlsx!Control via LOB x2
     -> Assumptions.xlsx!Tail Factors x2
-  sheet Chain Ladder formulas=74 within=0 cross=70 file=0
+  sheet Chain Ladder formulas=74 within=0 cross=40 file=30
     -> !CDFs x20
     -> !Incurred Data x10
     -> !Paid Data x10
-    -> !YEAR([2]Control via ValYear x30
+    -> Assumptions.xlsx!Control via ValYear x30
   sheet BF formulas=60 within=0 cross=20 file=20
     -> !Chain Ladder x20
     -> Assumptions.xlsx!ELR x10
@@ -103,12 +102,11 @@ file Reserving-Model.xlsx sheets=13 names=7 tables=0
   sheet _Calc formulas=1 within=0 cross=2 file=0
     -> !BF x1
     -> !Chain Ladder x1
+edge [nr]Assumptions.xlsx::'LDF Selections'!Tail -> Assumptions.xlsx::LDF Selections named-range refs=1
 edge [nr]Assumptions.xlsx::DiscountFlag -> Reserving-Model.xlsx::Discounting named-range refs=1
+edge [nr]Assumptions.xlsx::ELR!Tail -> Assumptions.xlsx::ELR named-range refs=1
 edge [nr]Assumptions.xlsx::Scenario -> Assumptions.xlsx::Discount Curve named-range refs=10
 edge [nr]Assumptions.xlsx::Tail -> Assumptions.xlsx::Control named-range refs=1
-edge [nr]Assumptions.xlsx::Tail -> Assumptions.xlsx::ELR named-range refs=1
-edge [nr]Assumptions.xlsx::Tail -> Assumptions.xlsx::LDF Selections named-range refs=1
-edge [nr]Assumptions.xlsx::Trend -> Assumptions.xlsx::ELR named-range refs=10
 edge [nr]Assumptions.xlsx::ValYearA -> Assumptions.xlsx::ELR named-range refs=10
 edge [nr]Claims-Data.xlsx::EarnedPremium -> Claims-Data.xlsx::Claim Counts named-range refs=10
 edge [nr]Claims-Data.xlsx::EarnedPremium -> Claims-Data.xlsx::Incurred Triangle named-range refs=10
@@ -120,18 +118,20 @@ edge [nr]Reserving-Model.xlsx::TotalIBNR -> Reserving-Model.xlsx::Checks named-r
 edge [nr]Reserving-Model.xlsx::TotalReserve -> Reserving-Model.xlsx::Discounting named-range refs=11
 edge [nr]Reserving-Model.xlsx::ValYear -> Reserving-Model.xlsx::Chain Ladder named-range refs=30
 edge [table]Claims-Data.xlsx::ClaimsLedger -> Claims-Data.xlsx::Exposure table refs=20
-edge Assumptions.xlsx:: -> [nr]Assumptions.xlsx::Trend named-range refs=10
 edge Assumptions.xlsx::Control -> [nr]Assumptions.xlsx::DiscountFlag named-range refs=1
 edge Assumptions.xlsx::Control -> [nr]Assumptions.xlsx::Scenario named-range refs=10
+edge Assumptions.xlsx::Control -> [nr]Assumptions.xlsx::ValYearA named-range refs=10
 edge Assumptions.xlsx::Control -> [nr]Reserving-Model.xlsx::LOB named-range refs=2
+edge Assumptions.xlsx::Control -> [nr]Reserving-Model.xlsx::ValYear named-range refs=30
 edge Assumptions.xlsx::Control -> Board-Exhibits.xlsx::Exhibit 1 - Summary cross-file refs=1
 edge Assumptions.xlsx::Discount Curve -> Reserving-Model.xlsx::Discounting cross-file refs=20
 edge Assumptions.xlsx::ELR -> Reserving-Model.xlsx::BF cross-file refs=10
 edge Assumptions.xlsx::LDF Selections -> Reserving-Model.xlsx::Incurred ATA cross-file refs=9
 edge Assumptions.xlsx::LDF Selections -> Reserving-Model.xlsx::Paid ATA cross-file refs=9
-edge Assumptions.xlsx::Tail Factors -> [nr]Assumptions.xlsx::Tail named-range refs=3
+edge Assumptions.xlsx::Tail Factors -> [nr]Assumptions.xlsx::'LDF Selections'!Tail named-range refs=1
+edge Assumptions.xlsx::Tail Factors -> [nr]Assumptions.xlsx::ELR!Tail named-range refs=1
+edge Assumptions.xlsx::Tail Factors -> [nr]Assumptions.xlsx::Tail named-range refs=1
 edge Assumptions.xlsx::Tail Factors -> Reserving-Model.xlsx::CDFs cross-file refs=2
-edge Assumptions.xlsx::YEAR(Control -> [nr]Assumptions.xlsx::ValYearA named-range refs=10
 edge Claims-Data.xlsx::Exposure -> [nr]Claims-Data.xlsx::EarnedPremium named-range refs=30
 edge Claims-Data.xlsx::Exposure -> Reserving-Model.xlsx::BF cross-file refs=10
 edge Claims-Data.xlsx::Incurred Triangle -> Reserving-Model.xlsx::Incurred Data cross-file refs=100
@@ -165,7 +165,6 @@ edge Reserving-Model.xlsx::Paid Data -> Reserving-Model.xlsx::Checks internal re
 edge Reserving-Model.xlsx::Paid Data -> Reserving-Model.xlsx::Paid ATA internal refs=90
 edge Reserving-Model.xlsx::Selected Ultimates -> [nr]Reserving-Model.xlsx::SelectedUlt named-range refs=10
 edge Reserving-Model.xlsx::Selected Ultimates -> Board-Exhibits.xlsx::Exhibit 2 - Methods cross-file refs=60
-edge Reserving-Model.xlsx::YEAR([2]Control -> [nr]Reserving-Model.xlsx::ValYear named-range refs=30
 
 ## life-pricing: 3 workbooks, graph 24 nodes / 39 edges
 file Lapse-Expense.xlsx sheets=3 names=2 tables=1
@@ -328,7 +327,7 @@ file Operating-Model.xlsx sheets=11 names=12 tables=0
   name UsefulLife -> Drivers.xlsx!Capex Plan $B$10
   name CircSwitch -> !Cover $B$7
   name EBITDA -> !Income Statement $C$11:$I$11
-  name NetDebt -> !Balance Sheet $I$14+'Balance Sheet'!$I$15-'Balance Sheet'!$I$6
+  name NetDebt -> !Balance Sheet $I$14, $I$15, $I$6
   sheet Cover formulas=2 within=0 cross=1 file=1
     -> !Checks x1
     -> Board-Pack.xlsx!KPIs x1
@@ -465,7 +464,7 @@ edge Operating-Model.xlsx::Shareholders' Equity -> Operating-Model.xlsx::Cash Fl
 edge Operating-Model.xlsx::Working Capital -> Operating-Model.xlsx::Balance Sheet internal refs=21
 edge Operating-Model.xlsx::Working Capital -> Operating-Model.xlsx::Cash Flow internal refs=7
 
-## annual-budget: 3 workbooks, graph 52 nodes / 206 edges
+## annual-budget: 3 workbooks, graph 51 nodes / 194 edges
 file Actuals-FY2026.xlsx sheets=14 names=0 tables=1
   sheet GL Export formulas=0 within=0 cross=0 file=0
   sheet Jan formulas=54 within=0 cross=35 file=0
@@ -530,7 +529,7 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
   sheet Assumptions formulas=1 within=0 cross=0 file=0
   sheet Headcount formulas=80 within=160 cross=80 file=0
     -> !Assumptions via BenefitsLoad x80
-  sheet Jan formulas=54 within=0 cross=53 file=0
+  sheet Jan formulas=54 within=16 cross=42 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -539,9 +538,8 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
-  sheet Feb formulas=66 within=0 cross=59 file=0
+  sheet Feb formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -550,10 +548,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !Jan x6
-  sheet Mar formulas=66 within=0 cross=59 file=0
+  sheet Mar formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -562,10 +559,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Feb x6
     -> !Headcount via table Staff x10
-  sheet Apr formulas=66 within=0 cross=59 file=0
+  sheet Apr formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -574,10 +570,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !Mar x6
-  sheet May formulas=66 within=0 cross=59 file=0
+  sheet May formulas=66 within=16 cross=48 file=0
     -> !Apr x6
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
@@ -587,9 +582,8 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
-  sheet Jun formulas=66 within=0 cross=59 file=0
+  sheet Jun formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -598,10 +592,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !May x6
-  sheet Jul formulas=66 within=0 cross=59 file=0
+  sheet Jul formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -610,10 +603,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !Jun x6
-  sheet Aug formulas=66 within=0 cross=59 file=0
+  sheet Aug formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -622,10 +614,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !Jul x6
-  sheet Sep formulas=66 within=0 cross=59 file=0
+  sheet Sep formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -635,9 +626,8 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
     -> !Aug x6
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
-  sheet Oct formulas=66 within=0 cross=59 file=0
+  sheet Oct formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -646,10 +636,9 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !Sep x6
-  sheet Nov formulas=66 within=0 cross=59 file=0
+  sheet Nov formulas=66 within=16 cross=48 file=0
     -> !Assumptions via AnnualRent x5
     -> !Assumptions via BaseRevenue x1
     -> !Assumptions via Growth x1
@@ -658,7 +647,6 @@ file Budget-FY2026.xlsx sheets=20 names=21 tables=1
     -> !Assumptions via SalaryInflation x5
     -> !Assumptions via SoftwarePerHead x5
     -> !Assumptions via TravelPerHead x5
-    -> !Dec via MonthNum x11
     -> !Headcount via table Staff x10
     -> !Oct x6
   sheet Dec formulas=66 within=16 cross=48 file=0
@@ -772,17 +760,6 @@ edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::May named-range refs
 edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Nov named-range refs=5
 edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Oct named-range refs=5
 edge [nr]Budget-FY2026.xlsx::MktgPct -> Budget-FY2026.xlsx::Sep named-range refs=5
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Apr named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Aug named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Feb named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Jan named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Jul named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Jun named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Mar named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::May named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Nov named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Oct named-range refs=11
-edge [nr]Budget-FY2026.xlsx::MonthNum -> Budget-FY2026.xlsx::Sep named-range refs=11
 edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Apr named-range refs=5
 edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Aug named-range refs=5
 edge [nr]Budget-FY2026.xlsx::RentShare -> Budget-FY2026.xlsx::Dec named-range refs=5
@@ -888,7 +865,6 @@ edge Budget-FY2026.xlsx::Assumptions -> [nr]Budget-FY2026.xlsx::TravelPerHead na
 edge Budget-FY2026.xlsx::Aug -> Budget-FY2026.xlsx::Full Year internal refs=40
 edge Budget-FY2026.xlsx::Aug -> Budget-FY2026.xlsx::Q3 internal refs=40
 edge Budget-FY2026.xlsx::Aug -> Budget-FY2026.xlsx::Sep internal refs=6
-edge Budget-FY2026.xlsx::Dec -> [nr]Budget-FY2026.xlsx::MonthNum named-range refs=121
 edge Budget-FY2026.xlsx::Dec -> Budget-FY2026.xlsx::Full Year internal refs=45
 edge Budget-FY2026.xlsx::Dec -> Budget-FY2026.xlsx::Q4 internal refs=45
 edge Budget-FY2026.xlsx::Dec -> Variance-Report.xlsx::YTD Variance cross-file refs=9

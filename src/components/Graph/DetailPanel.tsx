@@ -260,8 +260,8 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
                     </span>
                   )}
                 </div>
-                {/* Address breakdown */}
-                {node.data.namedRangeRef && (() => {
+                {/* Address breakdown; a name defined by a formula (=OFFSET(...)) has none */}
+                {node.data.namedRangeRef && !node.data.namedRangeRef.startsWith('=') && (() => {
                   const bangIdx = node.data.namedRangeRef!.indexOf('!');
                   const sheet = bangIdx >= 0 ? node.data.namedRangeRef!.slice(0, bangIdx) : undefined;
                   const range = bangIdx >= 0 ? node.data.namedRangeRef!.slice(bangIdx + 1) : node.data.namedRangeRef!;

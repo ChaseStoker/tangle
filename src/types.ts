@@ -8,6 +8,8 @@ export interface SheetReference {
   tableName?: string;      // set when this ref was detected via an Excel table
   /** The name is defined in targetWorkbook ([1]!Name). An empty targetSheet means the link did not say where it points. */
   externalName?: boolean;
+  /** The sheet a sheet-scoped name belongs to (Jan for Jan!MonthNum). */
+  namedRangeScopeSheet?: string;
 }
 
 export interface NamedRange {
@@ -18,6 +20,21 @@ export interface NamedRange {
   cells: string;         // cell/range portion, e.g. "A1:B10"
   scope: 'workbook' | 'sheet';
   scopeSheet?: string;   // sheet name when scope is 'sheet'
+  /**
+   * Every range the definition reads. A plain range has one; a name defined by
+   * a formula (OFFSET(Data!$A$1,0,0,COUNTA(Data!$A:$A),1)) has one per sheet it
+   * reads, and a constant (0.035) has none. targetSheet and cells repeat the first.
+   * Absent means the one range in targetSheet and cells.
+   */
+  targets?: NamedRangeTarget[];
+  /** The definition is a formula or a constant rather than a single range. */
+  formula?: boolean;
+}
+
+export interface NamedRangeTarget {
+  targetWorkbook: string | null;
+  targetSheet: string;
+  cells: string;
 }
 
 export interface ExcelTable {
