@@ -145,6 +145,7 @@ test('E2E-36: URL state is preserved after page reload', async ({ page }) => {
 // E2E-37: Selecting a node must not refit the canvas. Regression: auto-fit
 // reran on every node change, so after zooming in, a click snapped the view
 // back to fit-all (and moved nodes under the pointer mid multi-select).
+// The view may pan to keep the selection clear of the pane, but never zooms.
 test('E2E-37: selecting a node keeps the user\'s zoom', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
@@ -169,10 +170,36 @@ test('E2E-37: selecting a node keeps the user\'s zoom', async ({ page }) => {
   const zoomed = await settle()
   expect(zoomed).not.toBe(fitted)
 
+  const scale = (matrix: string) => matrix.split(/[(,]/)[1]
   await page.getByTestId('sheet-node').first().click()
   await expect(page.getByTestId('detail-panel')).toBeVisible()
   await page.waitForTimeout(500) // longer than the 300 ms fit animation
-  expect(await transform()).toBe(zoomed)
+  expect(scale(await transform())).toBe(scale(zoomed))
+})
+
+// E2E-37b: The pane never hides the sheet it describes: selecting a sheet
+// under the right-hand pane pans it into the free canvas.
+test('E2E-37b: a selected sheet under the pane slides into view', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+  // Close Statistics so the pane only appears on selection.
+  await page.getByTestId('stats-toggle').click()
+
+  const node = page.getByTestId('sheet-node').first()
+  const viewportSize = page.viewportSize()!
+  // Drag the canvas so the node sits where the 300 px pane will open.
+  const box = (await node.boundingBox())!
+  const pane = (await page.locator('.react-flow__pane').boundingBox())!
+  const from = { x: pane.x + pane.width / 2, y: pane.y + pane.height - 90 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + (viewportSize.width - 150 - box.x), from.y, { steps: 8 })
+  await page.mouse.up()
+
+  await node.click({ force: true })
+  await expect(page.getByTestId('detail-panel')).toBeVisible()
+  await expect.poll(async () => (await node.boundingBox())!.x + (await node.boundingBox())!.width)
+    .toBeLessThan(viewportSize.width - 300)
 })
 
 // E2E-38: The graph is read-only; dragging between handles must not invent an edge.

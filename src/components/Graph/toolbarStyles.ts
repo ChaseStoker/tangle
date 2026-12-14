@@ -1,57 +1,69 @@
 import type { CSSProperties } from 'react';
 import { C } from './constants';
 
-export const toolbarStackStyle: CSSProperties = {
-  position: 'absolute',
-  top: 12,
-  left: '50%',
-  transform: 'translateX(-50%)',
-  zIndex: 10,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 6,
-  pointerEvents: 'none',
+/** A floating translucent panel: the glass look in Light and Dark, a solid panel in the other themes. */
+export const glassStyle: CSSProperties = {
+  background: 'var(--tg-glass)',
+  WebkitBackdropFilter: 'var(--tg-glass-blur)',
+  backdropFilter: 'var(--tg-glass-blur)',
+  boxShadow: 'var(--tg-glass-shadow)',
 };
 
+/** A pill-shaped row of buttons. */
 export const toolbarRowStyle: CSSProperties = {
+  ...glassStyle,
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'center',
-  flexWrap: 'wrap',
-  gap: 6,
-  padding: 4,
-  background: C.bgPanel,
-  border: `1px solid ${C.border}`,
-  borderRadius: 10,
-  boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
+  gap: 2,
+  padding: 3,
+  borderRadius: 18,
+  pointerEvents: 'auto',
+};
+
+/** A dropdown that opens below a toolbar button. */
+export const menuStyle: CSSProperties = {
+  ...glassStyle,
+  position: 'absolute',
+  top: 'calc(100% + 8px)',
+  right: 0,
+  zIndex: 50,
+  borderRadius: 16,
   pointerEvents: 'auto',
 };
 
 export const toolbarGroupStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 6,
+  gap: 2,
 };
 
 export const toolbarDividerStyle: CSSProperties = {
   width: 1,
-  alignSelf: 'stretch',
+  height: 16,
+  alignSelf: 'center',
   background: C.border,
-  margin: '4px 4px',
+  margin: '0 4px',
 };
 
 export const toolbarButtonBaseStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  gap: 5,
-  padding: '5px 12px',
-  borderRadius: 7,
+  gap: 6,
+  height: 28,
+  padding: '0 11px',
+  borderRadius: 14,
   border: 'none',
   cursor: 'pointer',
-  fontSize: 11,
-  fontWeight: 600,
-  letterSpacing: '0.01em',
+  fontSize: 12,
+  fontWeight: 500,
   lineHeight: 1.2,
-  transition: 'all 0.15s',
+  whiteSpace: 'nowrap',
+  transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
+};
+
+/** The look of a pressed segment in a pill row. */
+export const pressedStyle: CSSProperties = {
+  background: 'var(--tg-pressed)',
+  color: C.textPrimary,
+  boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
 };

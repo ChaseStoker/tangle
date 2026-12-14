@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, type ReactNode } from 'react';
-import { THEMES, DEFAULT_THEME } from './themes';
+import { THEMES, systemTheme } from './themes';
 import type { ThemeId } from './types';
 import { THEME_IDS } from './types';
 import { ThemeContext, type ThemeContextValue } from './ThemeContext';
@@ -7,7 +7,7 @@ import { ThemeContext, type ThemeContextValue } from './ThemeContext';
 const STORAGE_KEY = 'tangle.theme';
 
 function readStored(): ThemeId {
-  if (typeof window === 'undefined') return DEFAULT_THEME;
+  if (typeof window === 'undefined') return systemTheme();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     // Validate against THEME_IDS so hand-edited localStorage and pre-v2
@@ -16,7 +16,7 @@ function readStored(): ThemeId {
   } catch {
     // localStorage blocked (private browsing, sandboxed iframe) — fall through.
   }
-  return DEFAULT_THEME;
+  return systemTheme();
 }
 
 interface ThemeProviderProps {
