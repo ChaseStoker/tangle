@@ -22,6 +22,7 @@ import { toPng } from 'html-to-image';
 import type { WorkbookFile } from '../../types';
 import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds } from '../../lib/islands';
 import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './sheetCard';
+import { focusLayout, type FocusDepth, type FocusLayout } from '../../lib/focus';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha } from './constants';
@@ -113,6 +114,21 @@ function IslandLayer({ nodes, edges, dimmed }: { nodes: Node<NodeData>[]; edges:
     </ViewportPortal>
   );
 }
+/** Column headings for Focus: what feeds the sheet, what reads from it, and the rest. */
+function FocusLabels({ labels }: { labels: FocusLayout['labels'] }) {
+  const style = (x: number, y: number): CSSProperties => ({
+    position: 'absolute', transform: `translate(${x}px, ${y}px)`, zIndex: -1, pointerEvents: 'none',
+    fontSize: 11, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: C.textMuted, whiteSpace: 'nowrap',
+  });
+  return (
+    <ViewportPortal>
+      {labels.feedsX !== null && <div data-testid="focus-label" style={style(labels.feedsX, labels.top)}>Feeds it</div>}
+      {labels.readsX !== null && <div data-testid="focus-label" style={style(labels.readsX, labels.top)}>Reads from it</div>}
+      {labels.parkedY !== null && <div data-testid="focus-label" style={style(0, labels.parkedY)}>Not connected</div>}
+    </ViewportPortal>
+  );
+}
+
 type ViewPadding = { top: Px; right: Px; bottom: Px; left: Px };
 
 function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFiles, onToggleHidden, sidebarOpen = false }: GraphViewProps) {
@@ -137,8 +153,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const [showNamedRanges, setShowNamedRanges] = useState(false);
   const [showTables, setShowTables] = useState(false);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
-  const [focusDepth, setFocusDepth] = useState(1);
-  const [focusDirection, setFocusDirection] = useState<'both' | 'upstream' | 'downstream'>('both');
+  const [focusDepth, setFocusDepth] = useState<FocusDepth>(1);
+  // Sheets focused before the current one, for Back.
+  const [focusTrail, setFocusTrail] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [selectedCycleIndex, setSelectedCycleIndex] = useState<number | null>(null);
@@ -152,7 +169,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const paneOpen = statsOpen || selectedNodes.length > 0 || selectedEdge !== null;
   const canvasLeft = sidebarOpen ? SIDEBAR_EDGE : 24;
   // Islands reach past their sheets: room for the label above and a margin around.
-  const islandsShown = layoutFor(layoutAlgorithm, layoutMode) === 'islands';
+  const islandsShown = layoutFor(layoutAlgorithm, layoutMode) === 'islands' && focusNodeId === null;
   const islandTop = islandsShown ? ISLAND_PAD.top + ARC_ROOM : 0;
   const islandSide = islandsShown ? ISLAND_PAD.x : 0;
   const viewPadding = useMemo<ViewPadding>(() => ({
@@ -319,6 +336,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     setSelectedNodes([]);
     setSelectedEdge(null);
     setFocusNodeId(null);
+    setFocusTrail([]);
     setPathResult(null);
   }, [base, layoutDirection, layoutMode, setNodes, setEdges, fitView]);
 
@@ -430,7 +448,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   }, [closeSearch, searchMatchIds, fitView, getViewport]);
 
 
-  const animateLayoutUpdate = useCallback((nextNodes: Node<NodeData>[]) => {
+  const animateLayoutUpdate = useCallback((nextNodes: Node<NodeData>[], fitIds?: string[]) => {
     setNodes((current) => {
       const nextById = new Map(nextNodes.map((node) => [node.id, node]));
       return current.map((node) => {
@@ -444,7 +462,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     });
     clearTimeout(reorganizeTimerRef.current);
     reorganizeTimerRef.current = setTimeout(() => {
-      fitView({ padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 350 });
+      fitView({ nodes: fitIds?.map((id) => ({ id })), padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 350 });
       setNodes((current) =>
         current.map((n) => {
           const s = { ...(n.style ?? {}) } as Record<string, unknown>;
@@ -511,30 +529,49 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     return () => clearTimeout(reorganizeTimerRef.current);
   }, []);
 
-  // Focus mode: directional BFS to find N-hop neighbors
-  const focusNeighborIds = useMemo(() => {
-    if (!focusNodeId) return null;
-    const neighbors = new Set<string>([focusNodeId]);
-    let frontier = [focusNodeId];
-    const dir = focusDirection;
-    for (let hop = 0; hop < focusDepth; hop++) {
-      const next: string[] = [];
-      for (const nid of frontier) {
-        for (const edge of edges) {
-          if ((dir === 'both' || dir === 'downstream') && edge.source === nid && !neighbors.has(edge.target)) {
-            neighbors.add(edge.target);
-            next.push(edge.target);
-          }
-          if ((dir === 'both' || dir === 'upstream') && edge.target === nid && !neighbors.has(edge.source)) {
-            neighbors.add(edge.source);
-            next.push(edge.source);
-          }
-        }
-      }
-      frontier = next;
+  // Focus: the focused sheet's feeders and readers move into columns around it,
+  // everything else parks below. Leaving focus puts the chosen layout back.
+  const focus = useMemo<FocusLayout | null>(() => {
+    if (!focusNodeId || !base.nodes.some((n) => n.id === focusNodeId)) return null;
+    return focusLayout(base.nodes, base.edges, focusNodeId, focusDepth);
+  }, [base, focusNodeId, focusDepth]);
+  const wasFocusedRef = useRef(false);
+  useEffect(() => {
+    if (focus) {
+      wasFocusedRef.current = true;
+      animateLayoutUpdate(focus.nodes, [...focus.level.keys()]);
+    } else if (wasFocusedRef.current) {
+      wasFocusedRef.current = false;
+      const { algorithm, seed } = layoutRef.current;
+      animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
     }
-    return neighbors;
-  }, [focusNodeId, focusDepth, focusDirection, edges]);
+  }, [focus, animateLayoutUpdate, base, layoutMode, layoutDirection]);
+
+  const focusOn = useCallback((id: string) => {
+    if (focusNodeId === id) return;
+    if (focusNodeId) setFocusTrail((trail) => [...trail, focusNodeId]);
+    setFocusNodeId(id);
+  }, [focusNodeId]);
+  const focusBack = useCallback(() => {
+    setFocusNodeId(focusTrail.length > 0 ? focusTrail[focusTrail.length - 1] : null);
+    setFocusTrail(focusTrail.slice(0, -1));
+  }, [focusTrail]);
+  const exitFocus = useCallback(() => {
+    setFocusNodeId(null);
+    setFocusTrail([]);
+  }, []);
+  const focusNeighborIds = useMemo(() => (focus ? new Set(focus.level.keys()) : null), [focus]);
+
+  // Escape leaves focus, unless it is clearing a path or the search field first.
+  useEffect(() => {
+    if (!focusNodeId || pathResult) return;
+    function onKeyDown(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === 'Escape' && tag !== 'INPUT' && tag !== 'TEXTAREA') exitFocus();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusNodeId, pathResult, exitFocus]);
 
   const emphasis = useMemo(
     () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds),
@@ -544,6 +581,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // Apply edge filter + styles
   const styledEdges = useMemo(() => {
     return edges.filter((edge) => {
+      if (focus && (focus.parked.has(edge.source) || focus.parked.has(edge.target))) return false;
       const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
       return edgeKindFilter[kind];
     }).map((edge) => {
@@ -584,7 +622,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         },
       };
     });
-  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, cycleHighlightIds, pathResult]);
+  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, cycleHighlightIds, pathResult, focus]);
 
   // Dim nodes outside the active emphasis
   const styledNodes = useMemo((): Node<NodeData>[] => {
@@ -595,12 +633,12 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         ...node,
         style: {
           ...node.style,
-          opacity: emphasis.nodeIds.has(node.id) ? 1 : 0.08,
+          opacity: emphasis.nodeIds.has(node.id) ? 1 : emphasis.nodeIds === focusNeighborIds ? 0.45 : 0.08,
           transition: existingTransition ? `${existingTransition}, opacity 0.2s` : 'opacity 0.2s',
         },
       };
     });
-  }, [nodes, emphasis]);
+  }, [nodes, emphasis, focusNeighborIds]);
 
   // Skip the no-op selection events React Flow fires during hover passes —
   // saves a styledEdges/styledNodes recompute on every hovered edge.
@@ -623,7 +661,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
   const onPaneClick = useCallback(() => {
     clearSelection();
-    setFocusNodeId(null);
     setSelectedCycleIndex(null);
     setPathResult(null);
   }, [clearSelection]);
@@ -659,10 +696,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const sheetCard = useMemo<SheetCardContextValue>(() => ({
     cardNodeId: selectedNodes.length === 1 ? selectedNodes[0].id : null,
     focusNodeId,
-    onFocus: setFocusNodeId,
-    onExitFocus: () => setFocusNodeId(null),
+    onFocus: focusOn,
     onClose: clearSelection,
-  }), [selectedNodes, focusNodeId, clearSelection]);
+  }), [selectedNodes, focusNodeId, clearSelection, focusOn]);
 
   // Islands whose sheets are all dimmed fade with them.
   const dimmedIslands = useMemo(() => {
@@ -716,6 +752,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       >
         <Background variant={BackgroundVariant.Dots} color={'var(--tg-canvas-pattern)'} gap={22} size={1} />
         {islandsShown && <IslandLayer nodes={nodes} edges={edges} dimmed={dimmedIslands} />}
+        {focus && <FocusLabels labels={focus.labels} />}
         <Controls
           position="bottom-right"
           showInteractive={false}
@@ -805,42 +842,37 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         )}
         {/* Focus controls flow with the filters, so neither covers the other on a narrow window */}
         {focusNodeId && (
-          <div data-testid="focus-panel" style={{
+          <div data-testid="focus-panel" role="toolbar" aria-label="Focus" style={{
             ...glassStyle,
-            display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 2,
-            padding: '3px 3px 3px 14px', borderRadius: 17, fontSize: 12, pointerEvents: 'auto',
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2,
+            padding: '3px 3px 3px 6px', borderRadius: 17, fontSize: 12, pointerEvents: 'auto',
           }}>
-            <span style={{ color: C.textSecondary, marginRight: 6 }}>Focus · steps</span>
-            {[1, 2, 3].map((d) => (
-              <button
-                type="button"
-                key={d}
-                aria-pressed={focusDepth === d}
-                onClick={() => setFocusDepth(d)}
-                style={{ ...toolbarButtonBaseStyle, width: 28, padding: 0, justifyContent: 'center', ...(focusDepth === d ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
-              >
-                {d}
-              </button>
-            ))}
-            <span aria-hidden="true" style={{ width: 1, height: 14, background: C.border, margin: '0 4px' }} />
-            {(['upstream', 'both', 'downstream'] as const).map((dir) => {
-              const active = focusDirection === dir;
-              const labels = { upstream: 'Feeds it', both: 'Both', downstream: 'Reads from it' };
-              return (
-                <button
-                  type="button"
-                  key={dir}
-                  aria-pressed={active}
-                  onClick={() => setFocusDirection(dir)}
-                  style={{ ...toolbarButtonBaseStyle, ...(active ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
-                >
-                  {labels[dir]}
-                </button>
-              );
-            })}
             <button
               type="button"
-              onClick={() => setFocusNodeId(null)}
+              data-testid="focus-back"
+              onClick={focusBack}
+              aria-label={focusTrail.length > 0 ? 'Back to the previous sheet' : 'Back to the whole graph'}
+              style={{ ...toolbarButtonBaseStyle, background: 'transparent', color: C.textSecondary }}
+            >
+              ‹ Back
+            </button>
+            <span style={{ color: C.textSecondary, margin: '0 8px 0 4px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Focused on <strong style={{ color: C.textPrimary }}>{base.nodes.find((n) => n.id === focusNodeId)?.data.label ?? focusNodeId}</strong>
+            </span>
+            {([[1, 'Neighbours'], [2, 'Two steps'], ['all', 'Everything']] as const).map(([d, label]) => (
+              <button
+                type="button"
+                key={label}
+                aria-pressed={focusDepth === d}
+                onClick={() => setFocusDepth(d)}
+                style={{ ...toolbarButtonBaseStyle, ...(focusDepth === d ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={exitFocus}
               style={{ ...toolbarButtonBaseStyle, marginLeft: 4, background: C.surfaceHi, color: C.textPrimary, fontWeight: 600 }}
             >
               Exit focus

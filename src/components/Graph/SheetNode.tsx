@@ -114,22 +114,22 @@ function SheetNodeImpl({ id, data, selected }: NodeProps<Node<NodeData>>) {
           </div>
           {open && (
             <div style={{ display: 'flex', gap: 6, padding: '0 14px 12px' }}>
-              <button
-                type="button"
-                onClick={(e) => { stop(e); if (focused) card.onExitFocus(); else card.onFocus(id); }}
-                style={{
-                  flex: 1.3, height: 30, border: 0, borderRadius: 15, cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  fontSize: 12, fontWeight: 600,
-                  background: focused ? C.surfaceHi : C.accent,
-                  color: focused ? C.textPrimary : 'var(--tg-on-accent)',
-                }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
-                  <circle cx="12" cy="12" r="3.5" /><path d="M2 12h5M17 12h5M4 6l4 3M4 18l4-3M20 6l-4 3M20 18l-4-3" />
-                </svg>
-                {focused ? 'Exit focus' : 'Focus'}
-              </button>
+              {!focused && (
+                <button
+                  type="button"
+                  onClick={(e) => { stop(e); card.onFocus(id); }}
+                  style={{
+                    flex: 1.3, height: 30, border: 0, borderRadius: 15, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                    fontSize: 12, fontWeight: 600, background: C.accent, color: 'var(--tg-on-accent)',
+                  }}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                    <circle cx="12" cy="12" r="3.5" /><path d="M2 12h5M17 12h5M4 6l4 3M4 18l4-3M20 6l-4 3M20 18l-4-3" />
+                  </svg>
+                  Focus
+                </button>
+              )}
               <button
                 type="button"
                 onClick={(e) => { stop(e); card.onClose(); }}

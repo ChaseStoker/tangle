@@ -41,3 +41,35 @@ test('E2E-52: overview does not draw loaded workbooks as external', async ({ pag
   await expect(page.locator('[data-testid="sheet-node"][data-kind="workbook"]')).toHaveCount(2)
   await expect(page.locator('[data-testid="sheet-node"][data-kind="file"]')).toHaveCount(1)
 })
+
+// E2E-53: Focus lines up what feeds a sheet and what reads from it; Back and Exit focus undo it.
+test('E2E-53: focus columns, Back and Exit focus', async ({ page }) => {
+  await uploadFiles(page, ['finance-model.xlsx'])
+  await waitForNodes(page)
+  const sheet = (name: string) => page.getByTestId('sheet-node').filter({ hasText: name }).first()
+  const bar = page.getByTestId('focus-panel')
+
+  await sheet('Balance').click()
+  await page.getByTestId('sheet-card').getByRole('button', { name: 'Focus' }).click()
+  await expect(bar).toContainText('Focused on Balance')
+  await expect(page.getByTestId('focus-label')).toHaveText(['Feeds it', 'Reads from it'])
+  await expect(page.getByTestId('island')).toHaveCount(0)
+
+  await sheet('CashFlow').click()
+  await page.getByTestId('sheet-card').getByRole('button', { name: 'Focus' }).click()
+  await expect(bar).toContainText('Focused on CashFlow')
+
+  await page.getByTestId('focus-back').click()
+  await expect(bar).toContainText('Focused on Balance')
+
+  await bar.getByRole('button', { name: 'Exit focus' }).click()
+  await expect(bar).toBeHidden()
+  await expect(page.getByTestId('island').first()).toBeVisible()
+
+  // Escape leaves focus too.
+  await sheet('Balance').click()
+  await page.getByTestId('sheet-card').getByRole('button', { name: 'Focus' }).click()
+  await expect(bar).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bar).toBeHidden()
+})
