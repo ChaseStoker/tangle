@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - The right-hand pane shows the selected sheet's details, or Statistics when nothing is selected. A selected sheet that the pane would cover slides into view, and fitting the graph leaves room for the pane and the sidebar.
   - Light and Dark follow the system setting until you pick a theme.
 
+- **Workbook islands.** Each workbook's sheets sit together on one island, laid out left to right in the order data flows, with external files on dashed islands of their own:
+  - Sheets are compact capsules. Hovering one peeks at its workbook and link counts; clicking opens a small card with **Focus** and **Close**, and the full details in the right-hand pane.
+  - Links rest in a quiet neutral colour and light up in their kind's colour around the selection.
+  - Overview draws your loaded workbooks as workbooks, not as external files, and fitting the graph no longer zooms in past 125%.
+  - **Reset** in the layout menu returns to islands; the older layouts are still under the same menu.
+
 ### Fixed
 
 - **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.

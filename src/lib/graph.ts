@@ -2,6 +2,7 @@ import Dagre from '@dagrejs/dagre';
 import type { Node, Edge } from '@xyflow/react';
 import type { AccessObject, WorkbookFile, EdgeReference, SheetReference, SheetWorkload, NamedRange } from '../types';
 import { EXCEL_EXT_RE } from './parser';
+import { islandsLayout } from './islands';
 
 /** Strip any known Excel extension from a filename */
 export function stripExcelExt(name: string): string {
@@ -44,7 +45,8 @@ export type EdgeData = {
 
 export type LayoutMode = 'graph' | 'overview';
 export type LayoutDirection = 'LR' | 'TB';
-export type LayoutAlgorithm = 'structured' | 'classic' | 'organic' | 'radial';
+/** `islands` groups sheets by workbook; `structured` is the dagre layout buildGraph returns. */
+export type LayoutAlgorithm = 'islands' | 'structured' | 'classic' | 'organic' | 'radial';
 type LayoutOptions = {
   preserveInputOrder?: boolean;
   compactRanks?: boolean;
@@ -581,6 +583,7 @@ export function applyLayoutAlgorithm(
   seed: number = 1,
 ): Node<NodeData>[] {
   if (algorithm === 'structured') return nodes;
+  if (algorithm === 'islands') return islandsLayout(nodes, edges, direction);
   if (algorithm === 'classic') return classicLayout(nodes, edges, direction, seed);
   if (algorithm === 'radial') return radialLayout(nodes, edges, direction, seed);
   return organicLayout(nodes, edges, direction, seed);

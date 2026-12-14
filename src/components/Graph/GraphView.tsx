@@ -12,6 +12,7 @@ import {
   type Node,
   type Edge,
   type OnSelectionChangeParams,
+  ViewportPortal,
   getNodesBounds,
   getViewportForBounds,
 } from '@xyflow/react';
@@ -19,10 +20,12 @@ import '@xyflow/react/dist/style.css';
 import { toPng } from 'html-to-image';
 
 import type { WorkbookFile } from '../../types';
+import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds } from '../../lib/islands';
+import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './sheetCard';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha } from './constants';
-import { edgeStrokeWidth, edgeAccentColor, edgeRestColor, kindRecord } from './edge-helpers';
+import { edgeStrokeWidth, edgeAccentColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
 import { DetailPanel } from './DetailPanel';
@@ -63,8 +66,53 @@ const SIDEBAR_EDGE = 272;
 const SIDEBAR_BUTTON_EDGE = 112;
 /** The bottom of the header and the link-kind pills below it. */
 const HEADER_BOTTOM = 104;
+/** Fitting a small graph stops at a little over actual size instead of filling the window. */
+const FIT_MAX_ZOOM = 1.25;
 
 type Px = `${number}px`;
+
+/** Overview draws one node per workbook, so islands of one node each would only add boxes. */
+function layoutFor(algorithm: LayoutAlgorithm, mode: LayoutMode): LayoutAlgorithm {
+  return algorithm === 'islands' && mode === 'overview' ? 'structured' : algorithm;
+}
+
+/** Workbook islands drawn under the nodes, in canvas coordinates. */
+function IslandLayer({ nodes, edges, dimmed }: { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[]; dimmed: Set<string> | null }) {
+  const islands = useMemo(
+    () => islandBounds(nodes, edges, (n) => ({ width: n.measured?.width ?? CAPSULE_W, height: n.measured?.height ?? CAPSULE_H })),
+    [nodes, edges],
+  );
+  return (
+    <ViewportPortal>
+      {islands.map((island) => (
+        <section
+          key={island.workbookName}
+          data-testid="island"
+          aria-label={island.workbookName}
+          style={{
+            position: 'absolute', left: island.x, top: island.y, width: island.width, height: island.height, zIndex: -1,
+            boxSizing: 'border-box', borderRadius: 30, pointerEvents: 'none',
+            background: 'var(--tg-island)',
+            border: island.external ? `1.5px dashed ${alpha(C.amber, 50)}` : `1px solid ${C.border}`,
+            boxShadow: '0 20px 50px rgba(0,0,0,0.05)',
+            opacity: dimmed && dimmed.has(island.workbookName) ? 0.45 : 1,
+            transition: 'opacity 0.25s',
+          }}
+        >
+          <div style={{ position: 'absolute', left: 20, top: 15, display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 600, color: C.textSecondary, whiteSpace: 'nowrap' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={island.external ? C.amber : C.accent} strokeWidth={1.7} strokeLinejoin="round" aria-hidden="true">
+              <path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M14 3v5h5" />
+            </svg>
+            {island.workbookName}
+            <span style={{ fontWeight: 400, color: C.textMuted }}>
+              {island.external ? 'not loaded' : `${island.sheetCount} sheet${island.sheetCount === 1 ? '' : 's'}`}
+            </span>
+          </div>
+        </section>
+      ))}
+    </ViewportPortal>
+  );
+}
 type ViewPadding = { top: Px; right: Px; bottom: Px; left: Px };
 
 function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFiles, onToggleHidden, sidebarOpen = false }: GraphViewProps) {
@@ -96,26 +144,30 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const [selectedCycleIndex, setSelectedCycleIndex] = useState<number | null>(null);
   const [pathResult, setPathResult] = useState<PathResult | null>(null);
   const [statsOpen, setStatsOpen] = useState(true);
+  const [layoutAlgorithm, setLayoutAlgorithm] = useState<LayoutAlgorithm>('islands');
   const { fitView, getViewport, setViewport, getInternalNode } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
 
   // What the floating chrome leaves of the canvas: fitting and panning keep nodes inside it.
   const paneOpen = statsOpen || selectedNodes.length > 0 || selectedEdge !== null;
   const canvasLeft = sidebarOpen ? SIDEBAR_EDGE : 24;
+  // Islands reach past their sheets: room for the label above and a margin around.
+  const islandsShown = layoutFor(layoutAlgorithm, layoutMode) === 'islands';
+  const islandTop = islandsShown ? ISLAND_PAD.top + ARC_ROOM : 0;
+  const islandSide = islandsShown ? ISLAND_PAD.x : 0;
   const viewPadding = useMemo<ViewPadding>(() => ({
-    top: `${HEADER_BOTTOM + 24}px`,
-    right: `${paneOpen ? PANE_WIDTH + 40 : 40}px`,
-    bottom: '72px',
-    left: `${canvasLeft + 16}px`,
-  }), [paneOpen, canvasLeft]);
+    top: `${HEADER_BOTTOM + 24 + islandTop}px`,
+    right: `${(paneOpen ? PANE_WIDTH + 40 : 40) + islandSide}px`,
+    bottom: `${72 + islandSide}px`,
+    left: `${canvasLeft + 16 + islandSide}px`,
+  }), [paneOpen, canvasLeft, islandTop, islandSide]);
   const paddingRef = useRef(viewPadding);
   useEffect(() => { paddingRef.current = viewPadding; }, [viewPadding]);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reorganizeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The algorithm drives the toolbar; the ref also holds the seed so a rebuilt
   // graph (new files, filters, direction) keeps the layout the user picked.
-  const [layoutAlgorithm, setLayoutAlgorithm] = useState<LayoutAlgorithm>('structured');
-  const layoutRef = useRef<{ algorithm: LayoutAlgorithm; seed: number }>({ algorithm: 'structured', seed: 1 });
+  const layoutRef = useRef<{ algorithm: LayoutAlgorithm; seed: number }>({ algorithm: 'islands', seed: 1 });
 
   // The graph for the current inputs, before any alternative layout.
   const base = useMemo(
@@ -248,27 +300,27 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const fitEnabledRef = useRef(fitEnabled);
   useEffect(() => {
     fitEnabledRef.current = fitEnabled;
-    if (fitEnabled) fitView({ padding: paddingRef.current, duration: 300 });
+    if (fitEnabled) fitView({ padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 300 });
   }, [fitEnabled, fitView]);
 
   // Opening or closing the sidebar changes the free canvas; refit to it when auto-fit is on.
   useEffect(() => {
-    if (fitEnabledRef.current) fitView({ padding: paddingRef.current, duration: 300 });
+    if (fitEnabledRef.current) fitView({ padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 300 });
   }, [canvasLeft, fitView]);
 
   // New graph data replaces the canvas. Picking a layout only moves nodes (applyLayout).
   useEffect(() => {
     const { algorithm, seed } = layoutRef.current;
-    setNodes(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
+    setNodes(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
     setEdges(base.edges);
-    if (fitEnabledRef.current) fitView({ padding: paddingRef.current, duration: 300 });
+    if (fitEnabledRef.current) fitView({ padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 300 });
     // Reset selection & focus when graph data changes — intentional synchronization
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedNodes([]);
     setSelectedEdge(null);
     setFocusNodeId(null);
     setPathResult(null);
-  }, [base, layoutDirection, setNodes, setEdges, fitView]);
+  }, [base, layoutDirection, layoutMode, setNodes, setEdges, fitView]);
 
   useEffect(() => {
     const search = withUrlState(window.location.search, { viewMode, dir: layoutDirection, fit: fitEnabled });
@@ -392,7 +444,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     });
     clearTimeout(reorganizeTimerRef.current);
     reorganizeTimerRef.current = setTimeout(() => {
-      fitView({ padding: paddingRef.current, duration: 350 });
+      fitView({ padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 350 });
       setNodes((current) =>
         current.map((n) => {
           const s = { ...(n.style ?? {}) } as Record<string, unknown>;
@@ -406,17 +458,17 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const applyLayout = useCallback((algorithm: LayoutAlgorithm, seed: number) => {
     layoutRef.current = { algorithm, seed };
     setLayoutAlgorithm(algorithm);
-    animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
-  }, [animateLayoutUpdate, base, layoutDirection]);
+    animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
+  }, [animateLayoutUpdate, base, layoutDirection, layoutMode]);
 
   const nextSeed = () => Date.now() + layoutRef.current.seed + 1;
-  const handleResetLayout = useCallback(() => applyLayout('structured', 1), [applyLayout]);
+  const handleResetLayout = useCallback(() => applyLayout('islands', 1), [applyLayout]);
   const handleRandomizeLayout = useCallback(
-    () => applyLayout(layoutAlgorithm === 'structured' ? 'classic' : layoutAlgorithm, nextSeed()),
+    () => applyLayout(layoutAlgorithm === 'structured' || layoutAlgorithm === 'islands' ? 'classic' : layoutAlgorithm, nextSeed()),
     [applyLayout, layoutAlgorithm],
   );
   const handleApplyLayoutAlgorithm = useCallback(
-    (algorithm: LayoutAlgorithm) => applyLayout(algorithm, algorithm === 'structured' ? 1 : nextSeed()),
+    (algorithm: LayoutAlgorithm) => applyLayout(algorithm, algorithm === 'structured' || algorithm === 'islands' ? 1 : nextSeed()),
     [applyLayout],
   );
 
@@ -504,7 +556,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       const refCount = edgeData?.refCount ?? 1;
       const kind = edgeData?.edgeKind ?? 'internal';
       const baseWidth = edgeStrokeWidth(refCount);
-      const strokeColor = highlight ? edgeAccentColor(kind) : edgeRestColor(kind, refCount);
+      const strokeColor = highlight ? edgeAccentColor(kind) : 'var(--tg-link)';
       const glowColor = edgeAccentColor(kind);
       const arrowSize = Math.max(6, Math.min(6 + (baseWidth - 1.2) * 0.3, 8));
 
@@ -577,7 +629,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   }, [clearSelection]);
 
 
-  // A selected sheet slides into view when the pane or the header would cover it.
+  // A selected sheet slides into view, with its opened card, when the pane or the header would cover it.
   useEffect(() => {
     if (selectedNodes.length !== 1) return;
     const node = getInternalNode(selectedNodes[0].id);
@@ -586,8 +638,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     const vp = getViewport();
     const x0 = node.internals.positionAbsolute.x * vp.zoom + vp.x;
     const y0 = node.internals.positionAbsolute.y * vp.zoom + vp.y;
-    const x1 = x0 + (node.measured.width ?? 0) * vp.zoom;
-    const y1 = y0 + (node.measured.height ?? 0) * vp.zoom;
+    const x1 = x0 + Math.max(node.measured.width ?? 0, CARD_W) * vp.zoom;
+    const y1 = y0 + Math.max(node.measured.height ?? 0, CARD_H) * vp.zoom;
     const left = canvasLeft + 8, right = box.width - PANE_WIDTH - 24;
     const top = HEADER_BOTTOM + 8, bottom = box.height - 56;
     const dx = x1 > right ? right - x1 : x0 < left ? left - x0 : 0;
@@ -604,10 +656,26 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     return counts;
   }, [edges]);
 
+  const sheetCard = useMemo<SheetCardContextValue>(() => ({
+    cardNodeId: selectedNodes.length === 1 ? selectedNodes[0].id : null,
+    focusNodeId,
+    onFocus: setFocusNodeId,
+    onExitFocus: () => setFocusNodeId(null),
+    onClose: clearSelection,
+  }), [selectedNodes, focusNodeId, clearSelection]);
+
+  // Islands whose sheets are all dimmed fade with them.
+  const dimmedIslands = useMemo(() => {
+    if (!emphasis) return null;
+    const lit = new Set(nodes.filter((n) => emphasis.nodeIds.has(n.id)).map((n) => n.data.workbookName));
+    return new Set(nodes.map((n) => n.data.workbookName).filter((name) => !lit.has(name)));
+  }, [nodes, emphasis]);
+
   if (workbooks.length === 0) return <EmptyState />;
 
-  const sheetCount = nodes.filter((n) => !(n.data as NodeData).isFileNode && !(n.data as NodeData).isNamedRange && !(n.data as NodeData).isTable).length;
-  const shownWorkbooks = workbooks.filter((wb) => !hiddenFiles?.has(wb.name)).length;
+  const visibleBooks = workbooks.filter((wb) => !hiddenFiles?.has(wb.name));
+  const shownWorkbooks = visibleBooks.length;
+  const sheetCount = visibleBooks.reduce((sum, wb) => sum + wb.sheets.length, 0);
   const subtitle = `${shownWorkbooks} workbook${shownWorkbooks === 1 ? '' : 's'}, ${sheetCount} sheet${sheetCount === 1 ? '' : 's'}, ${styledEdges.length} of ${edges.length} links shown`;
   const headerLeft = sidebarOpen ? SIDEBAR_EDGE : SIDEBAR_BUTTON_EDGE;
   const slide = 'left 0.35s cubic-bezier(0.2,0.8,0.2,1)';
@@ -626,6 +694,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   );
 
   return (
+    <SheetCardContext.Provider value={sheetCard}>
     <div ref={canvasRef} style={{ flex: 1, position: 'relative', width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
       <ReactFlow
         nodes={styledNodes}
@@ -639,17 +708,18 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         onPaneClick={onPaneClick}
         multiSelectionKeyCode="Shift"
         fitView
-        fitViewOptions={{ padding: viewPadding }}
+        fitViewOptions={{ padding: viewPadding, maxZoom: FIT_MAX_ZOOM }}
         minZoom={0.15}
         maxZoom={2.5}
         style={{ width: '100%', height: '100%', background: C.bg }}
         defaultEdgeOptions={defaultEdgeOptions}
       >
         <Background variant={BackgroundVariant.Dots} color={'var(--tg-canvas-pattern)'} gap={22} size={1} />
+        {islandsShown && <IslandLayer nodes={nodes} edges={edges} dimmed={dimmedIslands} />}
         <Controls
           position="bottom-right"
           showInteractive={false}
-          fitViewOptions={{ padding: viewPadding }}
+          fitViewOptions={{ padding: viewPadding, maxZoom: FIT_MAX_ZOOM }}
           style={{ right: paneOpen ? PANE_WIDTH + 12 : 4, bottom: 4, transition: 'right 0.3s' }}
         />
       </ReactFlow>
@@ -797,8 +867,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
               selectedNodes={selectedNodes}
               selectedEdge={selectedEdge}
               onClose={clearSelection}
-              onFocus={setFocusNodeId}
-              focusNodeId={focusNodeId}
               onToggleHidden={onToggleHidden}
               hiddenFiles={hiddenFiles}
               allEdges={edges}
@@ -814,6 +882,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         </aside>
       )}
     </div>
+    </SheetCardContext.Provider>
   );
 }
 

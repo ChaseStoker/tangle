@@ -134,12 +134,14 @@ Hover over any file row to reveal three icon buttons:
 
 ## Sheet detail panel
 
+Each workbook's sheets are grouped on an island. Hover a sheet to peek at it, and click it to open its card.
+
 Clicking any node opens a detail panel on the right side of the canvas. The panel shows:
 
 - **Workload grid** — total formulas, within-sheet refs, cross-sheet refs, and cross-file refs for that sheet.
 - **Edge kind breakdown** — count of references per category (cross-sheet, cross-file, external, named range, table).
 - **Formula list** — the actual cell addresses and formula text for every reference on the selected edge (click an edge to populate this).
-- **Quick actions** — **Focus** to enter focus mode centered on this node, and **Hide** to remove the node from view without deleting the file.
+- **Quick actions** — **Hide workbook** removes that workbook's sheets from view without deleting the file. **Focus** is on the sheet's card.
 
 The `f(x)` badge on a node indicates it contains formulas.
 

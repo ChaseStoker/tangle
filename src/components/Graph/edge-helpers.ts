@@ -1,6 +1,5 @@
 import { Position, type InternalNode } from '@xyflow/react';
 import type { EdgeKind } from '../../lib/graph';
-import { alpha } from './constants';
 
 // Stroke width scales with ref count using a log curve: thin for 1, moderate for 20+
 export function edgeStrokeWidth(refCount: number): number {
@@ -29,13 +28,6 @@ export function kindRecord<T>(value: T): Record<EdgeKind, T> {
 
 export function edgeAccentColor(kind: EdgeKind): string {
   return EDGE_KINDS[kind].color;
-}
-
-// Resting color: subtle tint of the kind's accent, scaled by ref count.
-// 20% floor keeps thin edges visible; 55% cap stops dense edges going opaque.
-export function edgeRestColor(kind: EdgeKind, refCount: number): string {
-  const pct = Math.round(Math.min(20 + Math.log2(refCount + 1) * 7, 55));
-  return alpha(edgeAccentColor(kind), pct);
 }
 
 // ── Floating edge helpers ────────────────────────────────────────────────────

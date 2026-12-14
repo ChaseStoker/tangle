@@ -54,13 +54,14 @@ export const C = {
   edgeWrites: 'var(--tg-edge-writes)',
 } as const;
 
-export type NodeKind = 'sheet' | 'table' | 'named-range' | 'file';
+/** `workbook` is a loaded workbook drawn as one node (Overview); `file` is one Tangle only knows from formulas. */
+export type NodeKind = 'sheet' | 'table' | 'named-range' | 'workbook' | 'file';
 
 /** What a node is drawn as. The canvas, detail panel and minimap all use this. */
 export function nodeKind(data: NodeData): NodeKind {
   if (data.isTable) return 'table';
   if (data.isNamedRange) return 'named-range';
-  if (data.isFileNode) return 'file';
+  if (data.isFileNode) return data.isExternal ? 'file' : 'workbook';
   return 'sheet';
 }
 
@@ -68,6 +69,7 @@ const NODE_ACCENTS: Record<NodeKind, { color: string; dim: string; glow: string;
   sheet:         { color: C.accent,  dim: C.accentDim,  glow: C.accentGlow,  glowFaint: C.accentGlowFaint  },
   table:         { color: C.violet,  dim: C.violetDim,  glow: C.violetGlow,  glowFaint: C.violetGlowFaint  },
   'named-range': { color: C.emerald, dim: C.emeraldDim, glow: C.emeraldGlow, glowFaint: C.emeraldGlowFaint },
+  workbook:      { color: C.accent,  dim: C.accentDim,  glow: C.accentGlow,  glowFaint: C.accentGlowFaint  },
   file:          { color: C.amber,   dim: C.amberDim,   glow: C.amberGlow,   glowFaint: C.amberGlowFaint   },
 };
 

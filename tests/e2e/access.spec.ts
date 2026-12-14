@@ -16,9 +16,8 @@ test('E2E-ACC-01: Access databases show tables, queries and their SQL', async ({
   await expect(page.getByTestId('upload-error')).toHaveCount(0)
 
   const query = page.getByTestId('sheet-node').filter({ hasText: 'qupd_ReserveLoad' })
-  await expect(query.getByTestId('access-chip')).toHaveText('Update query')
-
   await waitForDetailPanel(page, query)
+  await expect(query.getByTestId('access-chip')).toHaveText('Update query')
   await expect(page.getByTestId('detail-panel-title')).toContainText('Update query')
   await expect(page.getByTestId('access-sql')).toContainText('UPDATE tblReserve INNER JOIN tmpClaimSummary')
 })
