@@ -1,0 +1,1692 @@
+==== Claims_BE.accdb ====
+==== Claims_FE.accdb ====
+-- qapp_ArchiveToHistory (APPEND)
+INSERT INTO tblClaimHistory (ClaimID, ClaimNo) IN '\\fileserver\Claims\Archive\ClaimsHistory.accdb'
+SELECT tblClaimArchive_2025.ClaimID, tblClaimArchive_2025.ClaimNo
+FROM tblClaimArchive_2025;
+
+-- qapp_ClaimSummary (APPEND)
+INSERT INTO tmpClaimSummary (ClaimID, LOB, Paid, Incurred, Ultimate)
+SELECT qryUltimate.ClaimID, qryUltimate.LOB, qryPaidByClaim.Paid, qryUltimate.Incurred, qryUltimate.Ultimate
+FROM qryUltimate LEFT JOIN qryPaidByClaim ON (qryUltimate.ClaimID = qryPaidByClaim.ClaimID);
+
+-- qdel_ClaimSummary (DELETE)
+DELETE tmpClaimSummary.*
+FROM tmpClaimSummary;
+
+-- qmak_ClosedClaimsArchive (MAKE_TABLE)
+SELECT tblClaim.* INTO tblClaimArchive_2025
+FROM tblClaim
+WHERE (((tblClaim.Status)="Closed") AND ((Year([ReportDate]))=2025));
+
+-- qryAllTransactions_Union (UNION)
+SELECT ClaimID, PayDate AS TxnDate, Amount, "Payment" AS TxnType FROM tblPayment
+UNION ALL SELECT ClaimID, AsOf, CaseReserve, "Reserve" FROM [tblReserve] WHERE CaseReserve <> 0 ORDER BY 1;
+
+-- qryCatClaims (SELECT)
+SELECT tblClaim.*
+FROM tblClaim INNER JOIN tlkpCause ON (tblClaim.CauseCode = tlkpCause.CauseCode)
+WHERE (((tlkpCause.Catastrophe)=True));
+
+-- qryClaimNotes_Recent (SELECT)
+SELECT TOP 50 qryOpenClaims.ClaimNo, n.NoteDate, n.Note
+FROM [Claim Notes] AS n INNER JOIN qryOpenClaims ON (n.ClaimID = qryOpenClaims.ClaimID)
+ORDER BY n.NoteDate DESC;
+
+-- qryIncurred (SELECT)
+SELECT qryOpenClaims.ClaimID, qryOpenClaims.LOB, Year([LossDate]) AS AccYear, Nz([Paid],0) AS PaidToDate, Nz([CaseReserve],0) AS CaseRes, [PaidToDate]+[CaseRes] AS Incurred
+FROM (qryOpenClaims LEFT JOIN qryPaidByClaim ON (qryOpenClaims.ClaimID = qryPaidByClaim.ClaimID)) LEFT JOIN qryLatestReserve ON (qryOpenClaims.ClaimID = qryLatestReserve.ClaimID);
+
+-- qryIncurredByYear_Crosstab (CROSS_TAB)
+TRANSFORM Sum(qryIncurred.Incurred) AS SumOfIncurred
+SELECT qryIncurred.LOB AS LOB
+FROM qryIncurred
+PIVOT qryIncurred.AccYear;
+
+-- qryLargeLosses (SELECT)
+PARAMETERS [Threshold] Currency;
+SELECT tblClaim.ClaimNo, tblClaim.Status, DSum("Amount","tblPayment","ClaimID=" & [ClaimID]) AS TotalPaid
+FROM tblClaim
+WHERE (((tblClaim.ClaimID) In (SELECT ClaimID FROM tblPayment GROUP BY ClaimID HAVING Sum(Amount) > [Threshold])));
+
+-- qryLatestReserve (SELECT)
+SELECT r.ClaimID, r.CaseReserve, r.IBNRLoad
+FROM tblReserve AS r
+WHERE (((r.AsOf)=(SELECT Max(AsOf) FROM tblReserve AS r2 WHERE r2.ClaimID = r.ClaimID)));
+
+-- qryLedgerCheck (SELECT)
+SELECT xlsLedger.[Claim ID], xlsLedger.Paid AS LedgerPaid, qryPaidByClaim.Paid AS SystemPaid
+FROM xlsLedger LEFT JOIN qryPaidByClaim ON (xlsLedger.[Claim ID] = qryPaidByClaim.ClaimID)
+WHERE (((Abs(Nz([xlsLedger].[Paid],0)-Nz([qryPaidByClaim].[Paid],0)))>0.01));
+
+-- qryOpenClaims (SELECT)
+SELECT tblClaim.ClaimID, tblClaim.ClaimNo, tblPolicy.PolicyNo, tblPolicy.LOB, tblClaim.LossDate, tblAdjuster.AdjusterName
+FROM (tblClaim INNER JOIN tblPolicy ON (tblClaim.PolicyID = tblPolicy.PolicyID)) LEFT JOIN tblAdjuster ON (tblClaim.AdjusterID = tblAdjuster.AdjusterID)
+WHERE (((tblClaim.Status)="Open"))
+ORDER BY tblClaim.LossDate;
+
+-- qryPaidByClaim (SELECT)
+SELECT tblPayment.ClaimID, Sum(tblPayment.Amount) AS Paid
+FROM tblPayment
+GROUP BY tblPayment.ClaimID;
+
+-- qryUltimate (SELECT)
+SELECT qryIncurred.ClaimID, qryIncurred.LOB, qryIncurred.Incurred, [Incurred]*Nz(DLookUp("IBNRLoad","qryLatestReserve","ClaimID=" & [ClaimID]),1) AS Ultimate
+FROM qryIncurred LEFT JOIN xlsExposure ON (qryIncurred.LOB = xlsExposure.LOB) AND (qryIncurred.AccYear = xlsExposure.AY);
+
+-- qupd_ReserveLoad (UPDATE)
+UPDATE tblReserve INNER JOIN tmpClaimSummary ON (tblReserve.ClaimID = tmpClaimSummary.ClaimID)
+SET tblReserve.IBNRLoad = [tmpClaimSummary].[Ultimate]/[tmpClaimSummary].[Incurred]
+WHERE (((tmpClaimSummary.Incurred)<>0) AND ((tblReserve.AsOf)=CDate(DLookUp("ParamValue","tblParams","ParamName='ValuationDate'"))));
+
+-- ~sq_ffrmClaim (SELECT)
+SELECT tblClaim.*
+FROM tblClaim;
+
+==== Membership.mdb ====
+-- Active Members (SELECT)
+SELECT DISTINCT Members.MemberID, [FirstName] & " " & [LastName] AS FullName, Members.City
+FROM Members
+WHERE (((Members.Active)=Yes))
+ORDER BY Members.LastName;
+
+-- Deactivate Lapsed (UPDATE)
+UPDATE Members
+SET Members.Active = No
+WHERE (((Members.MemberID) Not In (SELECT MemberID FROM Dues WHERE Year >= Year(Date())-1)));
+
+-- Donors Who Are Members (SELECT)
+SELECT m.MemberID, d.Amount
+FROM Donations_xls AS d INNER JOIN Members AS m ON (d.[Last Name] = m.LastName);
+
+-- Event Turnout (SELECT)
+SELECT Events.EventName, Count(Attendance.MemberID) AS Attendees
+FROM Events LEFT JOIN Attendance ON (Events.EventID = Attendance.EventID)
+GROUP BY Events.EventName
+HAVING (((Count(Attendance.MemberID))>0));
+
+-- Make Labels (MAKE_TABLE)
+SELECT [Active Members].FullName, Members.Address, [City] & " " & [Zip] AS CityZip INTO MailingLabels
+FROM [Active Members] INNER JOIN Members ON ([Active Members].MemberID = Members.MemberID);
+
+-- Unpaid Dues (SELECT)
+PARAMETERS [Which year?] Long;
+SELECT [Active Members].FullName, [Active Members].City
+FROM [Active Members] LEFT JOIN Dues ON ([Active Members].MemberID = Dues.MemberID) AND (Dues.Year = [Which year?])
+WHERE (((Dues.DuesID) Is Null));
+
+==== GL_Warehouse.accdb ====
+-- 01_del_stgJournal (DELETE)
+DELETE stgJournal.*
+FROM stgJournal;
+
+-- 02_app_stgJournal_SQL (APPEND)
+INSERT INTO stgJournal (Period, Account, CostCenter, Amount, Source)
+SELECT dbo_GL_Journal.Period, dbo_GL_Account.AccountNo, dbo_GL_Journal.CostCenter, dbo_GL_Journal.Amount, "SQL"
+FROM dbo_GL_Journal INNER JOIN dbo_GL_Account ON (dbo_GL_Journal.AccountKey = dbo_GL_Account.AccountKey)
+WHERE (((dbo_GL_Journal.Period)=[Forms]![frmLoad]![txtPeriod]));
+
+-- 03_app_stgJournal_Excel (APPEND)
+INSERT INTO stgJournal (Period, Account, CostCenter, Amount, Source)
+SELECT xlsGLExport.Period, xlsGLExport.Account, xlsGLExport.[Cost Centre], xlsGLExport.Amount, "Excel"
+FROM xlsGLExport;
+
+-- 04_del_stgBank (DELETE)
+DELETE stgBank.*
+FROM stgBank;
+
+-- 05_app_stgBank (APPEND)
+INSERT INTO stgBank (TxnDate, Description, Amount)
+SELECT CDate([txtBankFeed].[F1]), txtBankFeed.F2, CDbl([txtBankFeed].[F3])
+FROM txtBankFeed;
+
+-- 06_upd_FlipSigns (UPDATE)
+UPDATE stgJournal INNER JOIN mapAccount ON (stgJournal.Account = mapAccount.Account)
+SET stgJournal.Amount = [stgJournal].[Amount]*[mapAccount].[Sign];
+
+-- 07_qryJournalMapped (SELECT)
+SELECT stgJournal.Period, Nz([ReportLine],"Unmapped") AS Line, dbo_CostCenter.Name AS CostCenter, Sum(stgJournal.Amount) AS Total
+FROM (stgJournal LEFT JOIN mapAccount ON (stgJournal.Account = mapAccount.Account)) LEFT JOIN dbo_CostCenter ON (stgJournal.CostCenter = dbo_CostCenter.Code)
+GROUP BY stgJournal.Period, Nz([ReportLine],"Unmapped"), dbo_CostCenter.Name;
+
+-- 08_app_factBalance (APPEND)
+INSERT INTO factBalance (Period, ReportLine, CostCenter, Amount)
+SELECT [07_qryJournalMapped].Period, [07_qryJournalMapped].Line, [07_qryJournalMapped].CostCenter, [07_qryJournalMapped].Total
+FROM 07_qryJournalMapped;
+
+-- 09_app_logLoad (APPEND)
+INSERT INTO logLoad (Step, RunAt, RowsAffected)
+VALUES ("factBalance", Now(), DCount("*","factBalance"));
+
+-- qddl_IndexFact (DATA_DEFINITION)
+CREATE INDEX idxPeriodLine ON factBalance (Period, ReportLine);
+
+-- qptGLTrialBalance (PASSTHROUGH)
+EXEC dbo.usp_TrialBalance @Period = '2026-11';
+
+-- qptOpenPOs (PASSTHROUGH)
+SELECT po.PONumber, po.Vendor, SUM(l.Amount) AS Open
+FROM dbo.PurchaseOrder AS po
+  INNER JOIN dbo.POLine AS l ON l.POID = po.POID
+WHERE po.Status = 'Open'
+GROUP BY po.PONumber, po.Vendor;
+
+-- qryBankRec (SELECT)
+SELECT b.TxnDate, b.Amount, (SELECT Sum(Amount) FROM stgJournal WHERE Account = "1010") AS BookCash
+FROM stgBank AS b;
+
+-- qryBudgetFile (SELECT)
+SELECT Budget.*
+FROM [C:\Finance\FY2026\Budget.accdb].Budget;
+
+-- qryFactVsSQL (SELECT)
+SELECT factBalance.ReportLine, factBalance.Amount, qptGLTrialBalance.Balance
+FROM factBalance LEFT JOIN qptGLTrialBalance ON (factBalance.ReportLine = qptGLTrialBalance.Line);
+
+-- qryUnmappedAccounts (SELECT)
+SELECT stgJournal.Account
+FROM stgJournal
+WHERE (((stgJournal.Account) Not In (SELECT Account FROM mapAccount)))
+GROUP BY stgJournal.Account;
+
+==== Reporting_Large.accdb ====
+-- qryL1_00 (SELECT)
+SELECT tblSource32.Key, Sum(tblSource32.Amount) AS Total
+FROM tblSource32 LEFT JOIN tblSource36 ON (tblSource32.Key = tblSource36.Key)
+GROUP BY tblSource32.Key;
+
+-- qryL1_01 (SELECT)
+SELECT tblSource24.Key, Sum(tblSource24.Amount) AS Total
+FROM tblSource24 LEFT JOIN tblSource30 ON (tblSource24.Key = tblSource30.Key)
+GROUP BY tblSource24.Key;
+
+-- qryL1_02 (SELECT)
+SELECT tblSource03.Key, Sum(tblSource03.Amount) AS Total
+FROM tblSource03 LEFT JOIN tblSource29 ON (tblSource03.Key = tblSource29.Key)
+GROUP BY tblSource03.Key;
+
+-- qryL1_03 (SELECT)
+SELECT tblSource09.Key, Sum(tblSource09.Amount) AS Total
+FROM tblSource09 LEFT JOIN tblSource39 ON (tblSource09.Key = tblSource39.Key)
+GROUP BY tblSource09.Key;
+
+-- qryL1_04 (SELECT)
+SELECT tblSource36.Key, Sum(tblSource36.Amount) AS Total
+FROM tblSource36 LEFT JOIN tblSource20 ON (tblSource36.Key = tblSource20.Key)
+GROUP BY tblSource36.Key;
+
+-- qryL1_05 (SELECT)
+SELECT tblSource11.Key, Sum(tblSource11.Amount) AS Total
+FROM tblSource11 LEFT JOIN tblSource19 ON (tblSource11.Key = tblSource19.Key)
+GROUP BY tblSource11.Key;
+
+-- qryL1_06 (SELECT)
+SELECT tblSource39.Key, Sum(tblSource39.Amount) AS Total
+FROM tblSource39 LEFT JOIN tblSource05 ON (tblSource39.Key = tblSource05.Key)
+GROUP BY tblSource39.Key;
+
+-- qryL1_07 (SELECT)
+SELECT tblSource34.Key, Sum(tblSource34.Amount) AS Total
+FROM tblSource34 LEFT JOIN tblSource30 ON (tblSource34.Key = tblSource30.Key)
+GROUP BY tblSource34.Key;
+
+-- qryL1_08 (SELECT)
+SELECT tblSource22.Key, Sum(tblSource22.Amount) AS Total
+FROM tblSource22 LEFT JOIN tblSource24 ON (tblSource22.Key = tblSource24.Key)
+GROUP BY tblSource22.Key;
+
+-- qryL1_09 (SELECT)
+SELECT tblSource24.Key, Sum(tblSource24.Amount) AS Total
+FROM tblSource24 LEFT JOIN tblSource32 ON (tblSource24.Key = tblSource32.Key)
+GROUP BY tblSource24.Key;
+
+-- qryL1_10 (SELECT)
+SELECT tblSource27.Key, Sum(tblSource27.Amount) AS Total
+FROM tblSource27 LEFT JOIN tblSource11 ON (tblSource27.Key = tblSource11.Key)
+GROUP BY tblSource27.Key;
+
+-- qryL1_11 (SELECT)
+SELECT tblSource39.Key, Sum(tblSource39.Amount) AS Total
+FROM tblSource39 LEFT JOIN tblSource18 ON (tblSource39.Key = tblSource18.Key)
+GROUP BY tblSource39.Key;
+
+-- qryL1_12 (SELECT)
+SELECT tblSource31.Key, Sum(tblSource31.Amount) AS Total
+FROM tblSource31 LEFT JOIN tblSource29 ON (tblSource31.Key = tblSource29.Key)
+GROUP BY tblSource31.Key;
+
+-- qryL1_13 (SELECT)
+SELECT tblSource35.Key, Sum(tblSource35.Amount) AS Total
+FROM tblSource35 LEFT JOIN tblSource05 ON (tblSource35.Key = tblSource05.Key)
+GROUP BY tblSource35.Key;
+
+-- qryL1_14 (SELECT)
+SELECT tblSource28.Key, Sum(tblSource28.Amount) AS Total
+FROM tblSource28 LEFT JOIN tblSource15 ON (tblSource28.Key = tblSource15.Key)
+GROUP BY tblSource28.Key;
+
+-- qryL1_15 (SELECT)
+SELECT tblSource02.Key, Sum(tblSource02.Amount) AS Total
+FROM tblSource02 LEFT JOIN tblSource38 ON (tblSource02.Key = tblSource38.Key)
+GROUP BY tblSource02.Key;
+
+-- qryL1_16 (SELECT)
+SELECT tblSource05.Key, Sum(tblSource05.Amount) AS Total
+FROM tblSource05
+GROUP BY tblSource05.Key;
+
+-- qryL1_17 (SELECT)
+SELECT tblSource16.Key, Sum(tblSource16.Amount) AS Total
+FROM tblSource16 LEFT JOIN tblSource21 ON (tblSource16.Key = tblSource21.Key)
+GROUP BY tblSource16.Key;
+
+-- qryL1_18 (SELECT)
+SELECT tblSource24.Key, Sum(tblSource24.Amount) AS Total
+FROM tblSource24 LEFT JOIN tblSource10 ON (tblSource24.Key = tblSource10.Key)
+GROUP BY tblSource24.Key;
+
+-- qryL1_19 (SELECT)
+SELECT tblSource27.Key, Sum(tblSource27.Amount) AS Total
+FROM tblSource27 LEFT JOIN tblSource29 ON (tblSource27.Key = tblSource29.Key)
+GROUP BY tblSource27.Key;
+
+-- qryL1_20 (SELECT)
+SELECT tblSource29.Key, Sum(tblSource29.Amount) AS Total
+FROM tblSource29 LEFT JOIN tblSource18 ON (tblSource29.Key = tblSource18.Key)
+GROUP BY tblSource29.Key;
+
+-- qryL1_21 (SELECT)
+SELECT tblSource00.Key, Sum(tblSource00.Amount) AS Total
+FROM tblSource00 LEFT JOIN tblSource14 ON (tblSource00.Key = tblSource14.Key)
+GROUP BY tblSource00.Key;
+
+-- qryL1_22 (SELECT)
+SELECT tblSource07.Key, Sum(tblSource07.Amount) AS Total
+FROM tblSource07 LEFT JOIN tblSource16 ON (tblSource07.Key = tblSource16.Key)
+GROUP BY tblSource07.Key;
+
+-- qryL1_23 (SELECT)
+SELECT tblSource16.Key, Sum(tblSource16.Amount) AS Total
+FROM tblSource16 LEFT JOIN tblSource30 ON (tblSource16.Key = tblSource30.Key)
+GROUP BY tblSource16.Key;
+
+-- qryL1_24 (SELECT)
+SELECT tblSource03.Key, Sum(tblSource03.Amount) AS Total
+FROM tblSource03 LEFT JOIN tblSource16 ON (tblSource03.Key = tblSource16.Key)
+GROUP BY tblSource03.Key;
+
+-- qryL1_25 (SELECT)
+SELECT tblSource26.Key, Sum(tblSource26.Amount) AS Total
+FROM tblSource26 LEFT JOIN tblSource30 ON (tblSource26.Key = tblSource30.Key)
+GROUP BY tblSource26.Key;
+
+-- qryL1_26 (SELECT)
+SELECT tblSource01.Key, Sum(tblSource01.Amount) AS Total
+FROM tblSource01 LEFT JOIN tblSource15 ON (tblSource01.Key = tblSource15.Key)
+GROUP BY tblSource01.Key;
+
+-- qryL1_27 (SELECT)
+SELECT tblSource22.Key, Sum(tblSource22.Amount) AS Total
+FROM tblSource22 LEFT JOIN tblSource32 ON (tblSource22.Key = tblSource32.Key)
+GROUP BY tblSource22.Key;
+
+-- qryL1_28 (SELECT)
+SELECT tblSource06.Key, Sum(tblSource06.Amount) AS Total
+FROM tblSource06 LEFT JOIN tblSource14 ON (tblSource06.Key = tblSource14.Key)
+GROUP BY tblSource06.Key;
+
+-- qryL1_29 (SELECT)
+SELECT tblSource27.Key, Sum(tblSource27.Amount) AS Total
+FROM tblSource27 LEFT JOIN tblSource31 ON (tblSource27.Key = tblSource31.Key)
+GROUP BY tblSource27.Key;
+
+-- qryL1_30 (SELECT)
+SELECT tblSource27.Key, Sum(tblSource27.Amount) AS Total
+FROM tblSource27 LEFT JOIN tblSource14 ON (tblSource27.Key = tblSource14.Key)
+GROUP BY tblSource27.Key;
+
+-- qryL1_31 (SELECT)
+SELECT tblSource14.Key, Sum(tblSource14.Amount) AS Total
+FROM tblSource14 LEFT JOIN tblSource22 ON (tblSource14.Key = tblSource22.Key)
+GROUP BY tblSource14.Key;
+
+-- qryL1_32 (SELECT)
+SELECT tblSource30.Key, Sum(tblSource30.Amount) AS Total
+FROM tblSource30 LEFT JOIN tblSource37 ON (tblSource30.Key = tblSource37.Key)
+GROUP BY tblSource30.Key;
+
+-- qryL1_33 (SELECT)
+SELECT tblSource09.Key, Sum(tblSource09.Amount) AS Total
+FROM tblSource09 LEFT JOIN tblSource27 ON (tblSource09.Key = tblSource27.Key)
+GROUP BY tblSource09.Key;
+
+-- qryL1_34 (SELECT)
+SELECT tblSource12.Key, Sum(tblSource12.Amount) AS Total
+FROM tblSource12 LEFT JOIN tblSource38 ON (tblSource12.Key = tblSource38.Key)
+GROUP BY tblSource12.Key;
+
+-- qryL1_35 (SELECT)
+SELECT tblSource35.Key, Sum(tblSource35.Amount) AS Total
+FROM tblSource35 LEFT JOIN tblSource29 ON (tblSource35.Key = tblSource29.Key)
+GROUP BY tblSource35.Key;
+
+-- qryL1_36 (SELECT)
+SELECT tblSource23.Key, Sum(tblSource23.Amount) AS Total
+FROM tblSource23 LEFT JOIN tblSource31 ON (tblSource23.Key = tblSource31.Key)
+GROUP BY tblSource23.Key;
+
+-- qryL1_37 (SELECT)
+SELECT tblSource25.Key, Sum(tblSource25.Amount) AS Total
+FROM tblSource25 LEFT JOIN tblSource23 ON (tblSource25.Key = tblSource23.Key)
+GROUP BY tblSource25.Key;
+
+-- qryL1_38 (SELECT)
+SELECT tblSource25.Key, Sum(tblSource25.Amount) AS Total
+FROM tblSource25 LEFT JOIN tblSource04 ON (tblSource25.Key = tblSource04.Key)
+GROUP BY tblSource25.Key;
+
+-- qryL1_39 (SELECT)
+SELECT tblSource09.Key, Sum(tblSource09.Amount) AS Total
+FROM tblSource09 LEFT JOIN tblSource33 ON (tblSource09.Key = tblSource33.Key)
+GROUP BY tblSource09.Key;
+
+-- qryL1_40 (SELECT)
+SELECT tblSource22.Key, Sum(tblSource22.Amount) AS Total
+FROM tblSource22 LEFT JOIN tblSource33 ON (tblSource22.Key = tblSource33.Key)
+GROUP BY tblSource22.Key;
+
+-- qryL1_41 (SELECT)
+SELECT tblSource22.Key, Sum(tblSource22.Amount) AS Total
+FROM tblSource22 LEFT JOIN tblSource36 ON (tblSource22.Key = tblSource36.Key)
+GROUP BY tblSource22.Key;
+
+-- qryL1_42 (SELECT)
+SELECT tblSource15.Key, Sum(tblSource15.Amount) AS Total
+FROM tblSource15 LEFT JOIN tblSource20 ON (tblSource15.Key = tblSource20.Key)
+GROUP BY tblSource15.Key;
+
+-- qryL1_43 (SELECT)
+SELECT tblSource37.Key, Sum(tblSource37.Amount) AS Total
+FROM tblSource37 LEFT JOIN tblSource19 ON (tblSource37.Key = tblSource19.Key)
+GROUP BY tblSource37.Key;
+
+-- qryL1_44 (SELECT)
+SELECT tblSource32.Key, Sum(tblSource32.Amount) AS Total
+FROM tblSource32 LEFT JOIN tblSource33 ON (tblSource32.Key = tblSource33.Key)
+GROUP BY tblSource32.Key;
+
+-- qryL1_45 (SELECT)
+SELECT tblSource03.Key, Sum(tblSource03.Amount) AS Total
+FROM tblSource03 LEFT JOIN tblSource17 ON (tblSource03.Key = tblSource17.Key)
+GROUP BY tblSource03.Key;
+
+-- qryL1_46 (SELECT)
+SELECT tblSource23.Key, Sum(tblSource23.Amount) AS Total
+FROM tblSource23 LEFT JOIN tblSource07 ON (tblSource23.Key = tblSource07.Key)
+GROUP BY tblSource23.Key;
+
+-- qryL1_47 (SELECT)
+SELECT tblSource33.Key, Sum(tblSource33.Amount) AS Total
+FROM tblSource33 LEFT JOIN tblSource29 ON (tblSource33.Key = tblSource29.Key)
+GROUP BY tblSource33.Key;
+
+-- qryL1_48 (SELECT)
+SELECT tblSource07.Key, Sum(tblSource07.Amount) AS Total
+FROM tblSource07
+GROUP BY tblSource07.Key;
+
+-- qryL1_49 (SELECT)
+SELECT tblSource29.Key, Sum(tblSource29.Amount) AS Total
+FROM tblSource29 LEFT JOIN tblSource02 ON (tblSource29.Key = tblSource02.Key)
+GROUP BY tblSource29.Key;
+
+-- qryL2_00 (SELECT)
+SELECT qryL1_47.Key, Sum(qryL1_47.Amount) AS Total
+FROM qryL1_47 LEFT JOIN qryL1_25 ON (qryL1_47.Key = qryL1_25.Key)
+GROUP BY qryL1_47.Key;
+
+-- qryL2_01 (SELECT)
+SELECT qryL1_00.Key, Sum(qryL1_00.Amount) AS Total
+FROM qryL1_00 LEFT JOIN qryL1_37 ON (qryL1_00.Key = qryL1_37.Key)
+GROUP BY qryL1_00.Key;
+
+-- qryL2_02 (SELECT)
+SELECT qryL1_42.Key, Sum(qryL1_42.Amount) AS Total
+FROM qryL1_42 LEFT JOIN qryL1_36 ON (qryL1_42.Key = qryL1_36.Key)
+GROUP BY qryL1_42.Key;
+
+-- qryL2_03 (SELECT)
+SELECT qryL1_37.Key, Sum(qryL1_37.Amount) AS Total
+FROM qryL1_37 LEFT JOIN qryL1_24 ON (qryL1_37.Key = qryL1_24.Key)
+GROUP BY qryL1_37.Key;
+
+-- qryL2_04 (SELECT)
+SELECT qryL1_10.Key, Sum(qryL1_10.Amount) AS Total
+FROM qryL1_10 LEFT JOIN qryL1_47 ON (qryL1_10.Key = qryL1_47.Key)
+GROUP BY qryL1_10.Key;
+
+-- qryL2_05 (SELECT)
+SELECT qryL1_45.Key, Sum(qryL1_45.Amount) AS Total
+FROM qryL1_45 LEFT JOIN qryL1_43 ON (qryL1_45.Key = qryL1_43.Key)
+GROUP BY qryL1_45.Key;
+
+-- qryL2_06 (SELECT)
+SELECT qryL1_36.Key, Sum(qryL1_36.Amount) AS Total
+FROM qryL1_36 LEFT JOIN qryL1_16 ON (qryL1_36.Key = qryL1_16.Key)
+GROUP BY qryL1_36.Key;
+
+-- qryL2_07 (SELECT)
+SELECT qryL1_48.Key, Sum(qryL1_48.Amount) AS Total
+FROM qryL1_48 LEFT JOIN qryL1_09 ON (qryL1_48.Key = qryL1_09.Key)
+GROUP BY qryL1_48.Key;
+
+-- qryL2_08 (SELECT)
+SELECT qryL1_37.Key, Sum(qryL1_37.Amount) AS Total
+FROM qryL1_37 LEFT JOIN qryL1_20 ON (qryL1_37.Key = qryL1_20.Key)
+GROUP BY qryL1_37.Key;
+
+-- qryL2_09 (SELECT)
+SELECT qryL1_34.Key, Sum(qryL1_34.Amount) AS Total
+FROM qryL1_34 LEFT JOIN qryL1_11 ON (qryL1_34.Key = qryL1_11.Key)
+GROUP BY qryL1_34.Key;
+
+-- qryL2_10 (SELECT)
+SELECT qryL1_41.Key, Sum(qryL1_41.Amount) AS Total
+FROM qryL1_41 LEFT JOIN qryL1_42 ON (qryL1_41.Key = qryL1_42.Key)
+GROUP BY qryL1_41.Key;
+
+-- qryL2_11 (SELECT)
+SELECT qryL1_37.Key, Sum(qryL1_37.Amount) AS Total
+FROM qryL1_37 LEFT JOIN qryL1_12 ON (qryL1_37.Key = qryL1_12.Key)
+GROUP BY qryL1_37.Key;
+
+-- qryL2_12 (SELECT)
+SELECT qryL1_33.Key, Sum(qryL1_33.Amount) AS Total
+FROM qryL1_33 LEFT JOIN qryL1_40 ON (qryL1_33.Key = qryL1_40.Key)
+GROUP BY qryL1_33.Key;
+
+-- qryL2_13 (SELECT)
+SELECT qryL1_46.Key, Sum(qryL1_46.Amount) AS Total
+FROM qryL1_46 LEFT JOIN qryL1_32 ON (qryL1_46.Key = qryL1_32.Key)
+GROUP BY qryL1_46.Key;
+
+-- qryL2_14 (SELECT)
+SELECT qryL1_32.Key, Sum(qryL1_32.Amount) AS Total
+FROM qryL1_32 LEFT JOIN qryL1_08 ON (qryL1_32.Key = qryL1_08.Key)
+GROUP BY qryL1_32.Key;
+
+-- qryL2_15 (SELECT)
+SELECT qryL1_31.Key, Sum(qryL1_31.Amount) AS Total
+FROM qryL1_31 LEFT JOIN qryL1_15 ON (qryL1_31.Key = qryL1_15.Key)
+GROUP BY qryL1_31.Key;
+
+-- qryL2_16 (SELECT)
+SELECT qryL1_45.Key, Sum(qryL1_45.Amount) AS Total
+FROM qryL1_45 LEFT JOIN qryL1_44 ON (qryL1_45.Key = qryL1_44.Key)
+GROUP BY qryL1_45.Key;
+
+-- qryL2_17 (SELECT)
+SELECT qryL1_25.Key, Sum(qryL1_25.Amount) AS Total
+FROM qryL1_25 LEFT JOIN qryL1_35 ON (qryL1_25.Key = qryL1_35.Key)
+GROUP BY qryL1_25.Key;
+
+-- qryL2_18 (SELECT)
+SELECT qryL1_36.Key, Sum(qryL1_36.Amount) AS Total
+FROM qryL1_36 LEFT JOIN qryL1_20 ON (qryL1_36.Key = qryL1_20.Key)
+GROUP BY qryL1_36.Key;
+
+-- qryL2_19 (SELECT)
+SELECT qryL1_35.Key, Sum(qryL1_35.Amount) AS Total
+FROM qryL1_35 LEFT JOIN qryL1_25 ON (qryL1_35.Key = qryL1_25.Key)
+GROUP BY qryL1_35.Key;
+
+-- qryL2_20 (SELECT)
+SELECT qryL1_11.Key, Sum(qryL1_11.Amount) AS Total
+FROM qryL1_11 LEFT JOIN qryL1_23 ON (qryL1_11.Key = qryL1_23.Key)
+GROUP BY qryL1_11.Key;
+
+-- qryL2_21 (SELECT)
+SELECT qryL1_17.Key, Sum(qryL1_17.Amount) AS Total
+FROM qryL1_17 LEFT JOIN qryL1_33 ON (qryL1_17.Key = qryL1_33.Key)
+GROUP BY qryL1_17.Key;
+
+-- qryL2_22 (SELECT)
+SELECT qryL1_46.Key, Sum(qryL1_46.Amount) AS Total
+FROM qryL1_46 LEFT JOIN qryL1_07 ON (qryL1_46.Key = qryL1_07.Key)
+GROUP BY qryL1_46.Key;
+
+-- qryL2_23 (SELECT)
+SELECT qryL1_41.Key, Sum(qryL1_41.Amount) AS Total
+FROM qryL1_41 LEFT JOIN qryL1_49 ON (qryL1_41.Key = qryL1_49.Key)
+GROUP BY qryL1_41.Key;
+
+-- qryL2_24 (SELECT)
+SELECT qryL1_07.Key, Sum(qryL1_07.Amount) AS Total
+FROM qryL1_07 LEFT JOIN qryL1_22 ON (qryL1_07.Key = qryL1_22.Key)
+GROUP BY qryL1_07.Key;
+
+-- qryL2_25 (SELECT)
+SELECT qryL1_48.Key, Sum(qryL1_48.Amount) AS Total
+FROM qryL1_48 LEFT JOIN qryL1_44 ON (qryL1_48.Key = qryL1_44.Key)
+GROUP BY qryL1_48.Key;
+
+-- qryL2_26 (SELECT)
+SELECT qryL1_16.Key, Sum(qryL1_16.Amount) AS Total
+FROM qryL1_16 LEFT JOIN qryL1_04 ON (qryL1_16.Key = qryL1_04.Key)
+GROUP BY qryL1_16.Key;
+
+-- qryL2_27 (SELECT)
+SELECT qryL1_38.Key, Sum(qryL1_38.Amount) AS Total
+FROM qryL1_38 LEFT JOIN qryL1_02 ON (qryL1_38.Key = qryL1_02.Key)
+GROUP BY qryL1_38.Key;
+
+-- qryL2_28 (SELECT)
+SELECT qryL1_15.Key, Sum(qryL1_15.Amount) AS Total
+FROM qryL1_15 LEFT JOIN qryL1_33 ON (qryL1_15.Key = qryL1_33.Key)
+GROUP BY qryL1_15.Key;
+
+-- qryL2_29 (SELECT)
+SELECT qryL1_47.Key, Sum(qryL1_47.Amount) AS Total
+FROM qryL1_47 LEFT JOIN qryL1_15 ON (qryL1_47.Key = qryL1_15.Key)
+GROUP BY qryL1_47.Key;
+
+-- qryL2_30 (SELECT)
+SELECT qryL1_40.Key, Sum(qryL1_40.Amount) AS Total
+FROM qryL1_40 LEFT JOIN qryL1_44 ON (qryL1_40.Key = qryL1_44.Key)
+GROUP BY qryL1_40.Key;
+
+-- qryL2_31 (SELECT)
+SELECT qryL1_17.Key, Sum(qryL1_17.Amount) AS Total
+FROM qryL1_17 LEFT JOIN qryL1_33 ON (qryL1_17.Key = qryL1_33.Key)
+GROUP BY qryL1_17.Key;
+
+-- qryL2_32 (SELECT)
+SELECT qryL1_22.Key, Sum(qryL1_22.Amount) AS Total
+FROM qryL1_22 LEFT JOIN qryL1_13 ON (qryL1_22.Key = qryL1_13.Key)
+GROUP BY qryL1_22.Key;
+
+-- qryL2_33 (SELECT)
+SELECT qryL1_36.Key, Sum(qryL1_36.Amount) AS Total
+FROM qryL1_36 LEFT JOIN qryL1_08 ON (qryL1_36.Key = qryL1_08.Key)
+GROUP BY qryL1_36.Key;
+
+-- qryL2_34 (SELECT)
+SELECT qryL1_48.Key, Sum(qryL1_48.Amount) AS Total
+FROM qryL1_48 LEFT JOIN qryL1_13 ON (qryL1_48.Key = qryL1_13.Key)
+GROUP BY qryL1_48.Key;
+
+-- qryL2_35 (SELECT)
+SELECT qryL1_49.Key, Sum(qryL1_49.Amount) AS Total
+FROM qryL1_49 LEFT JOIN qryL1_08 ON (qryL1_49.Key = qryL1_08.Key)
+GROUP BY qryL1_49.Key;
+
+-- qryL2_36 (SELECT)
+SELECT qryL1_11.Key, Sum(qryL1_11.Amount) AS Total
+FROM qryL1_11 LEFT JOIN qryL1_29 ON (qryL1_11.Key = qryL1_29.Key)
+GROUP BY qryL1_11.Key;
+
+-- qryL2_37 (SELECT)
+SELECT qryL1_10.Key, Sum(qryL1_10.Amount) AS Total
+FROM qryL1_10 LEFT JOIN qryL1_31 ON (qryL1_10.Key = qryL1_31.Key)
+GROUP BY qryL1_10.Key;
+
+-- qryL2_38 (SELECT)
+SELECT qryL1_35.Key, Sum(qryL1_35.Amount) AS Total
+FROM qryL1_35 LEFT JOIN qryL1_08 ON (qryL1_35.Key = qryL1_08.Key)
+GROUP BY qryL1_35.Key;
+
+-- qryL2_39 (SELECT)
+SELECT qryL1_31.Key, Sum(qryL1_31.Amount) AS Total
+FROM qryL1_31 LEFT JOIN qryL1_42 ON (qryL1_31.Key = qryL1_42.Key)
+GROUP BY qryL1_31.Key;
+
+-- qryL2_40 (SELECT)
+SELECT qryL1_09.Key, Sum(qryL1_09.Amount) AS Total
+FROM qryL1_09 LEFT JOIN qryL1_34 ON (qryL1_09.Key = qryL1_34.Key)
+GROUP BY qryL1_09.Key;
+
+-- qryL2_41 (SELECT)
+SELECT qryL1_48.Key, Sum(qryL1_48.Amount) AS Total
+FROM qryL1_48 LEFT JOIN qryL1_26 ON (qryL1_48.Key = qryL1_26.Key)
+GROUP BY qryL1_48.Key;
+
+-- qryL2_42 (SELECT)
+SELECT qryL1_14.Key, Sum(qryL1_14.Amount) AS Total
+FROM qryL1_14 LEFT JOIN qryL1_43 ON (qryL1_14.Key = qryL1_43.Key)
+GROUP BY qryL1_14.Key;
+
+-- qryL2_43 (SELECT)
+SELECT qryL1_42.Key, Sum(qryL1_42.Amount) AS Total
+FROM qryL1_42 LEFT JOIN qryL1_26 ON (qryL1_42.Key = qryL1_26.Key)
+GROUP BY qryL1_42.Key;
+
+-- qryL2_44 (SELECT)
+SELECT qryL1_08.Key, Sum(qryL1_08.Amount) AS Total
+FROM qryL1_08 LEFT JOIN qryL1_46 ON (qryL1_08.Key = qryL1_46.Key)
+GROUP BY qryL1_08.Key;
+
+-- qryL2_45 (SELECT)
+SELECT qryL1_19.Key, Sum(qryL1_19.Amount) AS Total
+FROM qryL1_19 LEFT JOIN qryL1_45 ON (qryL1_19.Key = qryL1_45.Key)
+GROUP BY qryL1_19.Key;
+
+-- qryL2_46 (SELECT)
+SELECT qryL1_44.Key, Sum(qryL1_44.Amount) AS Total
+FROM qryL1_44 LEFT JOIN qryL1_32 ON (qryL1_44.Key = qryL1_32.Key)
+GROUP BY qryL1_44.Key;
+
+-- qryL2_47 (SELECT)
+SELECT qryL1_39.Key, Sum(qryL1_39.Amount) AS Total
+FROM qryL1_39 LEFT JOIN qryL1_46 ON (qryL1_39.Key = qryL1_46.Key)
+GROUP BY qryL1_39.Key;
+
+-- qryL2_48 (SELECT)
+SELECT qryL1_28.Key, Sum(qryL1_28.Amount) AS Total
+FROM qryL1_28 LEFT JOIN qryL1_31 ON (qryL1_28.Key = qryL1_31.Key)
+GROUP BY qryL1_28.Key;
+
+-- qryL2_49 (SELECT)
+SELECT qryL1_14.Key, Sum(qryL1_14.Amount) AS Total
+FROM qryL1_14 LEFT JOIN qryL1_37 ON (qryL1_14.Key = qryL1_37.Key)
+GROUP BY qryL1_14.Key;
+
+-- qryL3_00 (SELECT)
+SELECT qryL2_07.Key, Sum(qryL2_07.Amount) AS Total
+FROM qryL2_07 LEFT JOIN qryL2_03 ON (qryL2_07.Key = qryL2_03.Key)
+GROUP BY qryL2_07.Key;
+
+-- qryL3_01 (SELECT)
+SELECT qryL2_02.Key, Sum(qryL2_02.Amount) AS Total
+FROM qryL2_02 LEFT JOIN qryL2_45 ON (qryL2_02.Key = qryL2_45.Key)
+GROUP BY qryL2_02.Key;
+
+-- qryL3_02 (SELECT)
+SELECT qryL2_19.Key, Sum(qryL2_19.Amount) AS Total
+FROM qryL2_19 LEFT JOIN qryL2_02 ON (qryL2_19.Key = qryL2_02.Key)
+GROUP BY qryL2_19.Key;
+
+-- qryL3_03 (SELECT)
+SELECT qryL2_46.Key, Sum(qryL2_46.Amount) AS Total
+FROM qryL2_46 LEFT JOIN qryL2_12 ON (qryL2_46.Key = qryL2_12.Key)
+GROUP BY qryL2_46.Key;
+
+-- qryL3_04 (SELECT)
+SELECT qryL2_44.Key, Sum(qryL2_44.Amount) AS Total
+FROM qryL2_44 LEFT JOIN qryL2_02 ON (qryL2_44.Key = qryL2_02.Key)
+GROUP BY qryL2_44.Key;
+
+-- qryL3_05 (SELECT)
+SELECT qryL2_08.Key, Sum(qryL2_08.Amount) AS Total
+FROM qryL2_08 LEFT JOIN qryL2_14 ON (qryL2_08.Key = qryL2_14.Key)
+GROUP BY qryL2_08.Key;
+
+-- qryL3_06 (SELECT)
+SELECT qryL2_48.Key, Sum(qryL2_48.Amount) AS Total
+FROM qryL2_48 LEFT JOIN qryL2_33 ON (qryL2_48.Key = qryL2_33.Key)
+GROUP BY qryL2_48.Key;
+
+-- qryL3_07 (SELECT)
+SELECT qryL2_45.Key, Sum(qryL2_45.Amount) AS Total
+FROM qryL2_45 LEFT JOIN qryL2_35 ON (qryL2_45.Key = qryL2_35.Key)
+GROUP BY qryL2_45.Key;
+
+-- qryL3_08 (SELECT)
+SELECT qryL2_33.Key, Sum(qryL2_33.Amount) AS Total
+FROM qryL2_33 LEFT JOIN qryL2_25 ON (qryL2_33.Key = qryL2_25.Key)
+GROUP BY qryL2_33.Key;
+
+-- qryL3_09 (SELECT)
+SELECT qryL2_31.Key, Sum(qryL2_31.Amount) AS Total
+FROM qryL2_31 LEFT JOIN qryL2_32 ON (qryL2_31.Key = qryL2_32.Key)
+GROUP BY qryL2_31.Key;
+
+-- qryL3_10 (SELECT)
+SELECT qryL2_43.Key, Sum(qryL2_43.Amount) AS Total
+FROM qryL2_43 LEFT JOIN qryL2_13 ON (qryL2_43.Key = qryL2_13.Key)
+GROUP BY qryL2_43.Key;
+
+-- qryL3_11 (SELECT)
+SELECT qryL2_03.Key, Sum(qryL2_03.Amount) AS Total
+FROM qryL2_03 LEFT JOIN qryL2_40 ON (qryL2_03.Key = qryL2_40.Key)
+GROUP BY qryL2_03.Key;
+
+-- qryL3_12 (SELECT)
+SELECT qryL2_29.Key, Sum(qryL2_29.Amount) AS Total
+FROM qryL2_29 LEFT JOIN qryL2_40 ON (qryL2_29.Key = qryL2_40.Key)
+GROUP BY qryL2_29.Key;
+
+-- qryL3_13 (SELECT)
+SELECT qryL2_13.Key, Sum(qryL2_13.Amount) AS Total
+FROM qryL2_13 LEFT JOIN qryL2_22 ON (qryL2_13.Key = qryL2_22.Key)
+GROUP BY qryL2_13.Key;
+
+-- qryL3_14 (SELECT)
+SELECT qryL2_42.Key, Sum(qryL2_42.Amount) AS Total
+FROM qryL2_42 LEFT JOIN qryL2_26 ON (qryL2_42.Key = qryL2_26.Key)
+GROUP BY qryL2_42.Key;
+
+-- qryL3_15 (SELECT)
+SELECT qryL2_20.Key, Sum(qryL2_20.Amount) AS Total
+FROM qryL2_20 LEFT JOIN qryL2_26 ON (qryL2_20.Key = qryL2_26.Key)
+GROUP BY qryL2_20.Key;
+
+-- qryL3_16 (SELECT)
+SELECT qryL2_06.Key, Sum(qryL2_06.Amount) AS Total
+FROM qryL2_06 LEFT JOIN qryL2_19 ON (qryL2_06.Key = qryL2_19.Key)
+GROUP BY qryL2_06.Key;
+
+-- qryL3_17 (SELECT)
+SELECT qryL2_00.Key, Sum(qryL2_00.Amount) AS Total
+FROM qryL2_00 LEFT JOIN qryL2_36 ON (qryL2_00.Key = qryL2_36.Key)
+GROUP BY qryL2_00.Key;
+
+-- qryL3_18 (SELECT)
+SELECT qryL2_14.Key, Sum(qryL2_14.Amount) AS Total
+FROM qryL2_14 LEFT JOIN qryL2_02 ON (qryL2_14.Key = qryL2_02.Key)
+GROUP BY qryL2_14.Key;
+
+-- qryL3_19 (SELECT)
+SELECT qryL2_36.Key, Sum(qryL2_36.Amount) AS Total
+FROM qryL2_36 LEFT JOIN qryL2_37 ON (qryL2_36.Key = qryL2_37.Key)
+GROUP BY qryL2_36.Key;
+
+-- qryL3_20 (SELECT)
+SELECT qryL2_23.Key, Sum(qryL2_23.Amount) AS Total
+FROM qryL2_23 LEFT JOIN qryL2_13 ON (qryL2_23.Key = qryL2_13.Key)
+GROUP BY qryL2_23.Key;
+
+-- qryL3_21 (SELECT)
+SELECT qryL2_19.Key, Sum(qryL2_19.Amount) AS Total
+FROM qryL2_19 LEFT JOIN qryL2_09 ON (qryL2_19.Key = qryL2_09.Key)
+GROUP BY qryL2_19.Key;
+
+-- qryL3_22 (SELECT)
+SELECT qryL2_37.Key, Sum(qryL2_37.Amount) AS Total
+FROM qryL2_37 LEFT JOIN qryL2_19 ON (qryL2_37.Key = qryL2_19.Key)
+GROUP BY qryL2_37.Key;
+
+-- qryL3_23 (SELECT)
+SELECT qryL2_42.Key, Sum(qryL2_42.Amount) AS Total
+FROM qryL2_42 LEFT JOIN qryL2_25 ON (qryL2_42.Key = qryL2_25.Key)
+GROUP BY qryL2_42.Key;
+
+-- qryL3_24 (SELECT)
+SELECT qryL2_22.Key, Sum(qryL2_22.Amount) AS Total
+FROM qryL2_22 LEFT JOIN qryL2_19 ON (qryL2_22.Key = qryL2_19.Key)
+GROUP BY qryL2_22.Key;
+
+-- qryL3_25 (SELECT)
+SELECT qryL2_13.Key, Sum(qryL2_13.Amount) AS Total
+FROM qryL2_13 LEFT JOIN qryL2_44 ON (qryL2_13.Key = qryL2_44.Key)
+GROUP BY qryL2_13.Key;
+
+-- qryL3_26 (SELECT)
+SELECT qryL2_17.Key, Sum(qryL2_17.Amount) AS Total
+FROM qryL2_17 LEFT JOIN qryL2_44 ON (qryL2_17.Key = qryL2_44.Key)
+GROUP BY qryL2_17.Key;
+
+-- qryL3_27 (SELECT)
+SELECT qryL2_34.Key, Sum(qryL2_34.Amount) AS Total
+FROM qryL2_34 LEFT JOIN qryL2_49 ON (qryL2_34.Key = qryL2_49.Key)
+GROUP BY qryL2_34.Key;
+
+-- qryL3_28 (SELECT)
+SELECT qryL2_16.Key, Sum(qryL2_16.Amount) AS Total
+FROM qryL2_16 LEFT JOIN qryL2_47 ON (qryL2_16.Key = qryL2_47.Key)
+GROUP BY qryL2_16.Key;
+
+-- qryL3_29 (SELECT)
+SELECT qryL2_23.Key, Sum(qryL2_23.Amount) AS Total
+FROM qryL2_23 LEFT JOIN qryL2_32 ON (qryL2_23.Key = qryL2_32.Key)
+GROUP BY qryL2_23.Key;
+
+-- qryL3_30 (SELECT)
+SELECT qryL2_11.Key, Sum(qryL2_11.Amount) AS Total
+FROM qryL2_11 LEFT JOIN qryL2_25 ON (qryL2_11.Key = qryL2_25.Key)
+GROUP BY qryL2_11.Key;
+
+-- qryL3_31 (SELECT)
+SELECT qryL2_15.Key, Sum(qryL2_15.Amount) AS Total
+FROM qryL2_15 LEFT JOIN qryL2_34 ON (qryL2_15.Key = qryL2_34.Key)
+GROUP BY qryL2_15.Key;
+
+-- qryL3_32 (SELECT)
+SELECT qryL2_09.Key, Sum(qryL2_09.Amount) AS Total
+FROM qryL2_09 LEFT JOIN qryL2_46 ON (qryL2_09.Key = qryL2_46.Key)
+GROUP BY qryL2_09.Key;
+
+-- qryL3_33 (SELECT)
+SELECT qryL2_07.Key, Sum(qryL2_07.Amount) AS Total
+FROM qryL2_07 LEFT JOIN qryL2_14 ON (qryL2_07.Key = qryL2_14.Key)
+GROUP BY qryL2_07.Key;
+
+-- qryL3_34 (SELECT)
+SELECT qryL2_42.Key, Sum(qryL2_42.Amount) AS Total
+FROM qryL2_42 LEFT JOIN qryL2_02 ON (qryL2_42.Key = qryL2_02.Key)
+GROUP BY qryL2_42.Key;
+
+-- qryL3_35 (SELECT)
+SELECT qryL2_14.Key, Sum(qryL2_14.Amount) AS Total
+FROM qryL2_14 LEFT JOIN qryL2_08 ON (qryL2_14.Key = qryL2_08.Key)
+GROUP BY qryL2_14.Key;
+
+-- qryL3_36 (SELECT)
+SELECT qryL2_22.Key, Sum(qryL2_22.Amount) AS Total
+FROM qryL2_22 LEFT JOIN qryL2_21 ON (qryL2_22.Key = qryL2_21.Key)
+GROUP BY qryL2_22.Key;
+
+-- qryL3_37 (SELECT)
+SELECT qryL2_15.Key, Sum(qryL2_15.Amount) AS Total
+FROM qryL2_15 LEFT JOIN qryL2_44 ON (qryL2_15.Key = qryL2_44.Key)
+GROUP BY qryL2_15.Key;
+
+-- qryL3_38 (SELECT)
+SELECT qryL2_21.Key, Sum(qryL2_21.Amount) AS Total
+FROM qryL2_21 LEFT JOIN qryL2_07 ON (qryL2_21.Key = qryL2_07.Key)
+GROUP BY qryL2_21.Key;
+
+-- qryL3_39 (SELECT)
+SELECT qryL2_03.Key, Sum(qryL2_03.Amount) AS Total
+FROM qryL2_03 LEFT JOIN qryL2_02 ON (qryL2_03.Key = qryL2_02.Key)
+GROUP BY qryL2_03.Key;
+
+-- qryL3_40 (SELECT)
+SELECT qryL2_42.Key, Sum(qryL2_42.Amount) AS Total
+FROM qryL2_42 LEFT JOIN qryL2_25 ON (qryL2_42.Key = qryL2_25.Key)
+GROUP BY qryL2_42.Key;
+
+-- qryL3_41 (SELECT)
+SELECT qryL2_08.Key, Sum(qryL2_08.Amount) AS Total
+FROM qryL2_08 LEFT JOIN qryL2_37 ON (qryL2_08.Key = qryL2_37.Key)
+GROUP BY qryL2_08.Key;
+
+-- qryL3_42 (SELECT)
+SELECT qryL2_42.Key, Sum(qryL2_42.Amount) AS Total
+FROM qryL2_42
+GROUP BY qryL2_42.Key;
+
+-- qryL3_43 (SELECT)
+SELECT qryL2_33.Key, Sum(qryL2_33.Amount) AS Total
+FROM qryL2_33 LEFT JOIN qryL2_43 ON (qryL2_33.Key = qryL2_43.Key)
+GROUP BY qryL2_33.Key;
+
+-- qryL3_44 (SELECT)
+SELECT qryL2_37.Key, Sum(qryL2_37.Amount) AS Total
+FROM qryL2_37 LEFT JOIN qryL2_33 ON (qryL2_37.Key = qryL2_33.Key)
+GROUP BY qryL2_37.Key;
+
+-- qryL3_45 (SELECT)
+SELECT qryL2_12.Key, Sum(qryL2_12.Amount) AS Total
+FROM qryL2_12 LEFT JOIN qryL2_16 ON (qryL2_12.Key = qryL2_16.Key)
+GROUP BY qryL2_12.Key;
+
+-- qryL3_46 (SELECT)
+SELECT qryL2_35.Key, Sum(qryL2_35.Amount) AS Total
+FROM qryL2_35 LEFT JOIN qryL2_10 ON (qryL2_35.Key = qryL2_10.Key)
+GROUP BY qryL2_35.Key;
+
+-- qryL3_47 (SELECT)
+SELECT qryL2_26.Key, Sum(qryL2_26.Amount) AS Total
+FROM qryL2_26 LEFT JOIN qryL2_27 ON (qryL2_26.Key = qryL2_27.Key)
+GROUP BY qryL2_26.Key;
+
+-- qryL3_48 (SELECT)
+SELECT qryL2_29.Key, Sum(qryL2_29.Amount) AS Total
+FROM qryL2_29 LEFT JOIN qryL2_45 ON (qryL2_29.Key = qryL2_45.Key)
+GROUP BY qryL2_29.Key;
+
+-- qryL3_49 (SELECT)
+SELECT qryL2_16.Key, Sum(qryL2_16.Amount) AS Total
+FROM qryL2_16 LEFT JOIN qryL2_07 ON (qryL2_16.Key = qryL2_07.Key)
+GROUP BY qryL2_16.Key;
+
+-- qryL4_00 (SELECT)
+SELECT qryL3_23.Key, Sum(qryL3_23.Amount) AS Total
+FROM qryL3_23 LEFT JOIN qryL3_21 ON (qryL3_23.Key = qryL3_21.Key)
+GROUP BY qryL3_23.Key;
+
+-- qryL4_01 (SELECT)
+SELECT qryL3_21.Key, Sum(qryL3_21.Amount) AS Total
+FROM qryL3_21 LEFT JOIN qryL3_28 ON (qryL3_21.Key = qryL3_28.Key)
+GROUP BY qryL3_21.Key;
+
+-- qryL4_02 (SELECT)
+SELECT qryL3_20.Key, Sum(qryL3_20.Amount) AS Total
+FROM qryL3_20 LEFT JOIN qryL3_40 ON (qryL3_20.Key = qryL3_40.Key)
+GROUP BY qryL3_20.Key;
+
+-- qryL4_03 (SELECT)
+SELECT qryL3_24.Key, Sum(qryL3_24.Amount) AS Total
+FROM qryL3_24 LEFT JOIN qryL3_14 ON (qryL3_24.Key = qryL3_14.Key)
+GROUP BY qryL3_24.Key;
+
+-- qryL4_04 (SELECT)
+SELECT qryL3_46.Key, Sum(qryL3_46.Amount) AS Total
+FROM qryL3_46 LEFT JOIN qryL3_47 ON (qryL3_46.Key = qryL3_47.Key)
+GROUP BY qryL3_46.Key;
+
+-- qryL4_05 (SELECT)
+SELECT qryL3_39.Key, Sum(qryL3_39.Amount) AS Total
+FROM qryL3_39 LEFT JOIN qryL3_04 ON (qryL3_39.Key = qryL3_04.Key)
+GROUP BY qryL3_39.Key;
+
+-- qryL4_06 (SELECT)
+SELECT qryL3_43.Key, Sum(qryL3_43.Amount) AS Total
+FROM qryL3_43 LEFT JOIN qryL3_46 ON (qryL3_43.Key = qryL3_46.Key)
+GROUP BY qryL3_43.Key;
+
+-- qryL4_07 (SELECT)
+SELECT qryL3_00.Key, Sum(qryL3_00.Amount) AS Total
+FROM qryL3_00 LEFT JOIN qryL3_11 ON (qryL3_00.Key = qryL3_11.Key)
+GROUP BY qryL3_00.Key;
+
+-- qryL4_08 (SELECT)
+SELECT qryL3_44.Key, Sum(qryL3_44.Amount) AS Total
+FROM qryL3_44 LEFT JOIN qryL3_03 ON (qryL3_44.Key = qryL3_03.Key)
+GROUP BY qryL3_44.Key;
+
+-- qryL4_09 (SELECT)
+SELECT qryL3_49.Key, Sum(qryL3_49.Amount) AS Total
+FROM qryL3_49 LEFT JOIN qryL3_14 ON (qryL3_49.Key = qryL3_14.Key)
+GROUP BY qryL3_49.Key;
+
+-- qryL4_10 (SELECT)
+SELECT qryL3_20.Key, Sum(qryL3_20.Amount) AS Total
+FROM qryL3_20 LEFT JOIN qryL3_09 ON (qryL3_20.Key = qryL3_09.Key)
+GROUP BY qryL3_20.Key;
+
+-- qryL4_11 (SELECT)
+SELECT qryL3_34.Key, Sum(qryL3_34.Amount) AS Total
+FROM qryL3_34 LEFT JOIN qryL3_10 ON (qryL3_34.Key = qryL3_10.Key)
+GROUP BY qryL3_34.Key;
+
+-- qryL4_12 (SELECT)
+SELECT qryL3_06.Key, Sum(qryL3_06.Amount) AS Total
+FROM qryL3_06 LEFT JOIN qryL3_38 ON (qryL3_06.Key = qryL3_38.Key)
+GROUP BY qryL3_06.Key;
+
+-- qryL4_13 (SELECT)
+SELECT qryL3_25.Key, Sum(qryL3_25.Amount) AS Total
+FROM qryL3_25 LEFT JOIN qryL3_24 ON (qryL3_25.Key = qryL3_24.Key)
+GROUP BY qryL3_25.Key;
+
+-- qryL4_14 (SELECT)
+SELECT qryL3_13.Key, Sum(qryL3_13.Amount) AS Total
+FROM qryL3_13 LEFT JOIN qryL3_15 ON (qryL3_13.Key = qryL3_15.Key)
+GROUP BY qryL3_13.Key;
+
+-- qryL4_15 (SELECT)
+SELECT qryL3_29.Key, Sum(qryL3_29.Amount) AS Total
+FROM qryL3_29 LEFT JOIN qryL3_07 ON (qryL3_29.Key = qryL3_07.Key)
+GROUP BY qryL3_29.Key;
+
+-- qryL4_16 (SELECT)
+SELECT qryL3_41.Key, Sum(qryL3_41.Amount) AS Total
+FROM qryL3_41 LEFT JOIN qryL3_25 ON (qryL3_41.Key = qryL3_25.Key)
+GROUP BY qryL3_41.Key;
+
+-- qryL4_17 (SELECT)
+SELECT qryL3_37.Key, Sum(qryL3_37.Amount) AS Total
+FROM qryL3_37 LEFT JOIN qryL3_15 ON (qryL3_37.Key = qryL3_15.Key)
+GROUP BY qryL3_37.Key;
+
+-- qryL4_18 (SELECT)
+SELECT qryL3_17.Key, Sum(qryL3_17.Amount) AS Total
+FROM qryL3_17 LEFT JOIN qryL3_48 ON (qryL3_17.Key = qryL3_48.Key)
+GROUP BY qryL3_17.Key;
+
+-- qryL4_19 (SELECT)
+SELECT qryL3_15.Key, Sum(qryL3_15.Amount) AS Total
+FROM qryL3_15 LEFT JOIN qryL3_38 ON (qryL3_15.Key = qryL3_38.Key)
+GROUP BY qryL3_15.Key;
+
+-- qryL4_20 (SELECT)
+SELECT qryL3_41.Key, Sum(qryL3_41.Amount) AS Total
+FROM qryL3_41
+GROUP BY qryL3_41.Key;
+
+-- qryL4_21 (SELECT)
+SELECT qryL3_25.Key, Sum(qryL3_25.Amount) AS Total
+FROM qryL3_25 LEFT JOIN qryL3_19 ON (qryL3_25.Key = qryL3_19.Key)
+GROUP BY qryL3_25.Key;
+
+-- qryL4_22 (SELECT)
+SELECT qryL3_24.Key, Sum(qryL3_24.Amount) AS Total
+FROM qryL3_24 LEFT JOIN qryL3_02 ON (qryL3_24.Key = qryL3_02.Key)
+GROUP BY qryL3_24.Key;
+
+-- qryL4_23 (SELECT)
+SELECT qryL3_02.Key, Sum(qryL3_02.Amount) AS Total
+FROM qryL3_02 LEFT JOIN qryL3_37 ON (qryL3_02.Key = qryL3_37.Key)
+GROUP BY qryL3_02.Key;
+
+-- qryL4_24 (SELECT)
+SELECT qryL3_39.Key, Sum(qryL3_39.Amount) AS Total
+FROM qryL3_39 LEFT JOIN qryL3_04 ON (qryL3_39.Key = qryL3_04.Key)
+GROUP BY qryL3_39.Key;
+
+-- qryL4_25 (SELECT)
+SELECT qryL3_06.Key, Sum(qryL3_06.Amount) AS Total
+FROM qryL3_06 LEFT JOIN qryL3_02 ON (qryL3_06.Key = qryL3_02.Key)
+GROUP BY qryL3_06.Key;
+
+-- qryL4_26 (SELECT)
+SELECT qryL3_36.Key, Sum(qryL3_36.Amount) AS Total
+FROM qryL3_36 LEFT JOIN qryL3_49 ON (qryL3_36.Key = qryL3_49.Key)
+GROUP BY qryL3_36.Key;
+
+-- qryL4_27 (SELECT)
+SELECT qryL3_39.Key, Sum(qryL3_39.Amount) AS Total
+FROM qryL3_39 LEFT JOIN qryL3_13 ON (qryL3_39.Key = qryL3_13.Key)
+GROUP BY qryL3_39.Key;
+
+-- qryL4_28 (SELECT)
+SELECT qryL3_14.Key, Sum(qryL3_14.Amount) AS Total
+FROM qryL3_14 LEFT JOIN qryL3_36 ON (qryL3_14.Key = qryL3_36.Key)
+GROUP BY qryL3_14.Key;
+
+-- qryL4_29 (SELECT)
+SELECT qryL3_27.Key, Sum(qryL3_27.Amount) AS Total
+FROM qryL3_27 LEFT JOIN qryL3_44 ON (qryL3_27.Key = qryL3_44.Key)
+GROUP BY qryL3_27.Key;
+
+-- qryL4_30 (SELECT)
+SELECT qryL3_33.Key, Sum(qryL3_33.Amount) AS Total
+FROM qryL3_33 LEFT JOIN qryL3_19 ON (qryL3_33.Key = qryL3_19.Key)
+GROUP BY qryL3_33.Key;
+
+-- qryL4_31 (SELECT)
+SELECT qryL3_29.Key, Sum(qryL3_29.Amount) AS Total
+FROM qryL3_29 LEFT JOIN qryL3_47 ON (qryL3_29.Key = qryL3_47.Key)
+GROUP BY qryL3_29.Key;
+
+-- qryL4_32 (SELECT)
+SELECT qryL3_10.Key, Sum(qryL3_10.Amount) AS Total
+FROM qryL3_10 LEFT JOIN qryL3_03 ON (qryL3_10.Key = qryL3_03.Key)
+GROUP BY qryL3_10.Key;
+
+-- qryL4_33 (SELECT)
+SELECT qryL3_40.Key, Sum(qryL3_40.Amount) AS Total
+FROM qryL3_40 LEFT JOIN qryL3_38 ON (qryL3_40.Key = qryL3_38.Key)
+GROUP BY qryL3_40.Key;
+
+-- qryL4_34 (SELECT)
+SELECT qryL3_49.Key, Sum(qryL3_49.Amount) AS Total
+FROM qryL3_49 LEFT JOIN qryL3_26 ON (qryL3_49.Key = qryL3_26.Key)
+GROUP BY qryL3_49.Key;
+
+-- qryL4_35 (SELECT)
+SELECT qryL3_44.Key, Sum(qryL3_44.Amount) AS Total
+FROM qryL3_44 LEFT JOIN qryL3_28 ON (qryL3_44.Key = qryL3_28.Key)
+GROUP BY qryL3_44.Key;
+
+-- qryL4_36 (SELECT)
+SELECT qryL3_09.Key, Sum(qryL3_09.Amount) AS Total
+FROM qryL3_09 LEFT JOIN qryL3_31 ON (qryL3_09.Key = qryL3_31.Key)
+GROUP BY qryL3_09.Key;
+
+-- qryL4_37 (SELECT)
+SELECT qryL3_33.Key, Sum(qryL3_33.Amount) AS Total
+FROM qryL3_33 LEFT JOIN qryL3_34 ON (qryL3_33.Key = qryL3_34.Key)
+GROUP BY qryL3_33.Key;
+
+-- qryL4_38 (SELECT)
+SELECT qryL3_06.Key, Sum(qryL3_06.Amount) AS Total
+FROM qryL3_06 LEFT JOIN qryL3_16 ON (qryL3_06.Key = qryL3_16.Key)
+GROUP BY qryL3_06.Key;
+
+-- qryL4_39 (SELECT)
+SELECT qryL3_46.Key, Sum(qryL3_46.Amount) AS Total
+FROM qryL3_46 LEFT JOIN qryL3_41 ON (qryL3_46.Key = qryL3_41.Key)
+GROUP BY qryL3_46.Key;
+
+-- qryL4_40 (SELECT)
+SELECT qryL3_08.Key, Sum(qryL3_08.Amount) AS Total
+FROM qryL3_08 LEFT JOIN qryL3_06 ON (qryL3_08.Key = qryL3_06.Key)
+GROUP BY qryL3_08.Key;
+
+-- qryL4_41 (SELECT)
+SELECT qryL3_13.Key, Sum(qryL3_13.Amount) AS Total
+FROM qryL3_13 LEFT JOIN qryL3_04 ON (qryL3_13.Key = qryL3_04.Key)
+GROUP BY qryL3_13.Key;
+
+-- qryL4_42 (SELECT)
+SELECT qryL3_33.Key, Sum(qryL3_33.Amount) AS Total
+FROM qryL3_33 LEFT JOIN qryL3_42 ON (qryL3_33.Key = qryL3_42.Key)
+GROUP BY qryL3_33.Key;
+
+-- qryL4_43 (SELECT)
+SELECT qryL3_23.Key, Sum(qryL3_23.Amount) AS Total
+FROM qryL3_23 LEFT JOIN qryL3_32 ON (qryL3_23.Key = qryL3_32.Key)
+GROUP BY qryL3_23.Key;
+
+-- qryL4_44 (SELECT)
+SELECT qryL3_01.Key, Sum(qryL3_01.Amount) AS Total
+FROM qryL3_01 LEFT JOIN qryL3_00 ON (qryL3_01.Key = qryL3_00.Key)
+GROUP BY qryL3_01.Key;
+
+-- qryL4_45 (SELECT)
+SELECT qryL3_32.Key, Sum(qryL3_32.Amount) AS Total
+FROM qryL3_32 LEFT JOIN qryL3_23 ON (qryL3_32.Key = qryL3_23.Key)
+GROUP BY qryL3_32.Key;
+
+-- qryL4_46 (SELECT)
+SELECT qryL3_48.Key, Sum(qryL3_48.Amount) AS Total
+FROM qryL3_48 LEFT JOIN qryL3_36 ON (qryL3_48.Key = qryL3_36.Key)
+GROUP BY qryL3_48.Key;
+
+-- qryL4_47 (SELECT)
+SELECT qryL3_01.Key, Sum(qryL3_01.Amount) AS Total
+FROM qryL3_01 LEFT JOIN qryL3_32 ON (qryL3_01.Key = qryL3_32.Key)
+GROUP BY qryL3_01.Key;
+
+-- qryL4_48 (SELECT)
+SELECT qryL3_29.Key, Sum(qryL3_29.Amount) AS Total
+FROM qryL3_29 LEFT JOIN qryL3_19 ON (qryL3_29.Key = qryL3_19.Key)
+GROUP BY qryL3_29.Key;
+
+-- qryL4_49 (SELECT)
+SELECT qryL3_17.Key, Sum(qryL3_17.Amount) AS Total
+FROM qryL3_17 LEFT JOIN qryL3_46 ON (qryL3_17.Key = qryL3_46.Key)
+GROUP BY qryL3_17.Key;
+
+-- qryL5_00 (SELECT)
+SELECT qryL4_46.Key, Sum(qryL4_46.Amount) AS Total
+FROM qryL4_46 LEFT JOIN qryL4_42 ON (qryL4_46.Key = qryL4_42.Key)
+GROUP BY qryL4_46.Key;
+
+-- qryL5_01 (SELECT)
+SELECT qryL4_19.Key, Sum(qryL4_19.Amount) AS Total
+FROM qryL4_19 LEFT JOIN qryL4_17 ON (qryL4_19.Key = qryL4_17.Key)
+GROUP BY qryL4_19.Key;
+
+-- qryL5_02 (SELECT)
+SELECT qryL4_22.Key, Sum(qryL4_22.Amount) AS Total
+FROM qryL4_22 LEFT JOIN qryL4_30 ON (qryL4_22.Key = qryL4_30.Key)
+GROUP BY qryL4_22.Key;
+
+-- qryL5_03 (SELECT)
+SELECT qryL4_00.Key, Sum(qryL4_00.Amount) AS Total
+FROM qryL4_00 LEFT JOIN qryL4_43 ON (qryL4_00.Key = qryL4_43.Key)
+GROUP BY qryL4_00.Key;
+
+-- qryL5_04 (SELECT)
+SELECT qryL4_03.Key, Sum(qryL4_03.Amount) AS Total
+FROM qryL4_03 LEFT JOIN qryL4_02 ON (qryL4_03.Key = qryL4_02.Key)
+GROUP BY qryL4_03.Key;
+
+-- qryL5_05 (SELECT)
+SELECT qryL4_06.Key, Sum(qryL4_06.Amount) AS Total
+FROM qryL4_06 LEFT JOIN qryL4_25 ON (qryL4_06.Key = qryL4_25.Key)
+GROUP BY qryL4_06.Key;
+
+-- qryL5_06 (SELECT)
+SELECT qryL4_05.Key, Sum(qryL4_05.Amount) AS Total
+FROM qryL4_05 LEFT JOIN qryL4_43 ON (qryL4_05.Key = qryL4_43.Key)
+GROUP BY qryL4_05.Key;
+
+-- qryL5_07 (SELECT)
+SELECT qryL4_11.Key, Sum(qryL4_11.Amount) AS Total
+FROM qryL4_11 LEFT JOIN qryL4_27 ON (qryL4_11.Key = qryL4_27.Key)
+GROUP BY qryL4_11.Key;
+
+-- qryL5_08 (SELECT)
+SELECT qryL4_07.Key, Sum(qryL4_07.Amount) AS Total
+FROM qryL4_07 LEFT JOIN qryL4_14 ON (qryL4_07.Key = qryL4_14.Key)
+GROUP BY qryL4_07.Key;
+
+-- qryL5_09 (SELECT)
+SELECT qryL4_46.Key, Sum(qryL4_46.Amount) AS Total
+FROM qryL4_46 LEFT JOIN qryL4_29 ON (qryL4_46.Key = qryL4_29.Key)
+GROUP BY qryL4_46.Key;
+
+-- qryL5_10 (SELECT)
+SELECT qryL4_00.Key, Sum(qryL4_00.Amount) AS Total
+FROM qryL4_00
+GROUP BY qryL4_00.Key;
+
+-- qryL5_11 (SELECT)
+SELECT qryL4_38.Key, Sum(qryL4_38.Amount) AS Total
+FROM qryL4_38 LEFT JOIN qryL4_12 ON (qryL4_38.Key = qryL4_12.Key)
+GROUP BY qryL4_38.Key;
+
+-- qryL5_12 (SELECT)
+SELECT qryL4_25.Key, Sum(qryL4_25.Amount) AS Total
+FROM qryL4_25 LEFT JOIN qryL4_38 ON (qryL4_25.Key = qryL4_38.Key)
+GROUP BY qryL4_25.Key;
+
+-- qryL5_13 (SELECT)
+SELECT qryL4_26.Key, Sum(qryL4_26.Amount) AS Total
+FROM qryL4_26 LEFT JOIN qryL4_28 ON (qryL4_26.Key = qryL4_28.Key)
+GROUP BY qryL4_26.Key;
+
+-- qryL5_14 (SELECT)
+SELECT qryL4_36.Key, Sum(qryL4_36.Amount) AS Total
+FROM qryL4_36 LEFT JOIN qryL4_03 ON (qryL4_36.Key = qryL4_03.Key)
+GROUP BY qryL4_36.Key;
+
+-- qryL5_15 (SELECT)
+SELECT qryL4_10.Key, Sum(qryL4_10.Amount) AS Total
+FROM qryL4_10 LEFT JOIN qryL4_19 ON (qryL4_10.Key = qryL4_19.Key)
+GROUP BY qryL4_10.Key;
+
+-- qryL5_16 (SELECT)
+SELECT qryL4_09.Key, Sum(qryL4_09.Amount) AS Total
+FROM qryL4_09 LEFT JOIN qryL4_44 ON (qryL4_09.Key = qryL4_44.Key)
+GROUP BY qryL4_09.Key;
+
+-- qryL5_17 (SELECT)
+SELECT qryL4_17.Key, Sum(qryL4_17.Amount) AS Total
+FROM qryL4_17 LEFT JOIN qryL4_00 ON (qryL4_17.Key = qryL4_00.Key)
+GROUP BY qryL4_17.Key;
+
+-- qryL5_18 (SELECT)
+SELECT qryL4_38.Key, Sum(qryL4_38.Amount) AS Total
+FROM qryL4_38 LEFT JOIN qryL4_23 ON (qryL4_38.Key = qryL4_23.Key)
+GROUP BY qryL4_38.Key;
+
+-- qryL5_19 (SELECT)
+SELECT qryL4_48.Key, Sum(qryL4_48.Amount) AS Total
+FROM qryL4_48 LEFT JOIN qryL4_25 ON (qryL4_48.Key = qryL4_25.Key)
+GROUP BY qryL4_48.Key;
+
+-- qryL5_20 (SELECT)
+SELECT qryL4_26.Key, Sum(qryL4_26.Amount) AS Total
+FROM qryL4_26 LEFT JOIN qryL4_17 ON (qryL4_26.Key = qryL4_17.Key)
+GROUP BY qryL4_26.Key;
+
+-- qryL5_21 (SELECT)
+SELECT qryL4_26.Key, Sum(qryL4_26.Amount) AS Total
+FROM qryL4_26 LEFT JOIN qryL4_44 ON (qryL4_26.Key = qryL4_44.Key)
+GROUP BY qryL4_26.Key;
+
+-- qryL5_22 (SELECT)
+SELECT qryL4_18.Key, Sum(qryL4_18.Amount) AS Total
+FROM qryL4_18 LEFT JOIN qryL4_20 ON (qryL4_18.Key = qryL4_20.Key)
+GROUP BY qryL4_18.Key;
+
+-- qryL5_23 (SELECT)
+SELECT qryL4_39.Key, Sum(qryL4_39.Amount) AS Total
+FROM qryL4_39 LEFT JOIN qryL4_43 ON (qryL4_39.Key = qryL4_43.Key)
+GROUP BY qryL4_39.Key;
+
+-- qryL5_24 (SELECT)
+SELECT qryL4_42.Key, Sum(qryL4_42.Amount) AS Total
+FROM qryL4_42 LEFT JOIN qryL4_16 ON (qryL4_42.Key = qryL4_16.Key)
+GROUP BY qryL4_42.Key;
+
+-- qryL5_25 (SELECT)
+SELECT qryL4_17.Key, Sum(qryL4_17.Amount) AS Total
+FROM qryL4_17 LEFT JOIN qryL4_28 ON (qryL4_17.Key = qryL4_28.Key)
+GROUP BY qryL4_17.Key;
+
+-- qryL5_26 (SELECT)
+SELECT qryL4_23.Key, Sum(qryL4_23.Amount) AS Total
+FROM qryL4_23 LEFT JOIN qryL4_04 ON (qryL4_23.Key = qryL4_04.Key)
+GROUP BY qryL4_23.Key;
+
+-- qryL5_27 (SELECT)
+SELECT qryL4_25.Key, Sum(qryL4_25.Amount) AS Total
+FROM qryL4_25 LEFT JOIN qryL4_37 ON (qryL4_25.Key = qryL4_37.Key)
+GROUP BY qryL4_25.Key;
+
+-- qryL5_28 (SELECT)
+SELECT qryL4_15.Key, Sum(qryL4_15.Amount) AS Total
+FROM qryL4_15 LEFT JOIN qryL4_35 ON (qryL4_15.Key = qryL4_35.Key)
+GROUP BY qryL4_15.Key;
+
+-- qryL5_29 (SELECT)
+SELECT qryL4_47.Key, Sum(qryL4_47.Amount) AS Total
+FROM qryL4_47 LEFT JOIN qryL4_13 ON (qryL4_47.Key = qryL4_13.Key)
+GROUP BY qryL4_47.Key;
+
+-- qryL5_30 (SELECT)
+SELECT qryL4_27.Key, Sum(qryL4_27.Amount) AS Total
+FROM qryL4_27 LEFT JOIN qryL4_03 ON (qryL4_27.Key = qryL4_03.Key)
+GROUP BY qryL4_27.Key;
+
+-- qryL5_31 (SELECT)
+SELECT qryL4_08.Key, Sum(qryL4_08.Amount) AS Total
+FROM qryL4_08 LEFT JOIN qryL4_29 ON (qryL4_08.Key = qryL4_29.Key)
+GROUP BY qryL4_08.Key;
+
+-- qryL5_32 (SELECT)
+SELECT qryL4_39.Key, Sum(qryL4_39.Amount) AS Total
+FROM qryL4_39 LEFT JOIN qryL4_29 ON (qryL4_39.Key = qryL4_29.Key)
+GROUP BY qryL4_39.Key;
+
+-- qryL5_33 (SELECT)
+SELECT qryL4_18.Key, Sum(qryL4_18.Amount) AS Total
+FROM qryL4_18 LEFT JOIN qryL4_32 ON (qryL4_18.Key = qryL4_32.Key)
+GROUP BY qryL4_18.Key;
+
+-- qryL5_34 (SELECT)
+SELECT qryL4_17.Key, Sum(qryL4_17.Amount) AS Total
+FROM qryL4_17 LEFT JOIN qryL4_09 ON (qryL4_17.Key = qryL4_09.Key)
+GROUP BY qryL4_17.Key;
+
+-- qryL5_35 (SELECT)
+SELECT qryL4_00.Key, Sum(qryL4_00.Amount) AS Total
+FROM qryL4_00 LEFT JOIN qryL4_27 ON (qryL4_00.Key = qryL4_27.Key)
+GROUP BY qryL4_00.Key;
+
+-- qryL5_36 (SELECT)
+SELECT qryL4_16.Key, Sum(qryL4_16.Amount) AS Total
+FROM qryL4_16 LEFT JOIN qryL4_32 ON (qryL4_16.Key = qryL4_32.Key)
+GROUP BY qryL4_16.Key;
+
+-- qryL5_37 (SELECT)
+SELECT qryL4_20.Key, Sum(qryL4_20.Amount) AS Total
+FROM qryL4_20 LEFT JOIN qryL4_11 ON (qryL4_20.Key = qryL4_11.Key)
+GROUP BY qryL4_20.Key;
+
+-- qryL5_38 (SELECT)
+SELECT qryL4_44.Key, Sum(qryL4_44.Amount) AS Total
+FROM qryL4_44 LEFT JOIN qryL4_36 ON (qryL4_44.Key = qryL4_36.Key)
+GROUP BY qryL4_44.Key;
+
+-- qryL5_39 (SELECT)
+SELECT qryL4_02.Key, Sum(qryL4_02.Amount) AS Total
+FROM qryL4_02 LEFT JOIN qryL4_03 ON (qryL4_02.Key = qryL4_03.Key)
+GROUP BY qryL4_02.Key;
+
+-- qryL5_40 (SELECT)
+SELECT qryL4_33.Key, Sum(qryL4_33.Amount) AS Total
+FROM qryL4_33 LEFT JOIN qryL4_25 ON (qryL4_33.Key = qryL4_25.Key)
+GROUP BY qryL4_33.Key;
+
+-- qryL5_41 (SELECT)
+SELECT qryL4_10.Key, Sum(qryL4_10.Amount) AS Total
+FROM qryL4_10 LEFT JOIN qryL4_08 ON (qryL4_10.Key = qryL4_08.Key)
+GROUP BY qryL4_10.Key;
+
+-- qryL5_42 (SELECT)
+SELECT qryL4_09.Key, Sum(qryL4_09.Amount) AS Total
+FROM qryL4_09 LEFT JOIN qryL4_30 ON (qryL4_09.Key = qryL4_30.Key)
+GROUP BY qryL4_09.Key;
+
+-- qryL5_43 (SELECT)
+SELECT qryL4_19.Key, Sum(qryL4_19.Amount) AS Total
+FROM qryL4_19 LEFT JOIN qryL4_26 ON (qryL4_19.Key = qryL4_26.Key)
+GROUP BY qryL4_19.Key;
+
+-- qryL5_44 (SELECT)
+SELECT qryL4_08.Key, Sum(qryL4_08.Amount) AS Total
+FROM qryL4_08 LEFT JOIN qryL4_12 ON (qryL4_08.Key = qryL4_12.Key)
+GROUP BY qryL4_08.Key;
+
+-- qryL5_45 (SELECT)
+SELECT qryL4_46.Key, Sum(qryL4_46.Amount) AS Total
+FROM qryL4_46 LEFT JOIN qryL4_13 ON (qryL4_46.Key = qryL4_13.Key)
+GROUP BY qryL4_46.Key;
+
+-- qryL5_46 (SELECT)
+SELECT qryL4_25.Key, Sum(qryL4_25.Amount) AS Total
+FROM qryL4_25
+GROUP BY qryL4_25.Key;
+
+-- qryL5_47 (SELECT)
+SELECT qryL4_31.Key, Sum(qryL4_31.Amount) AS Total
+FROM qryL4_31 LEFT JOIN qryL4_05 ON (qryL4_31.Key = qryL4_05.Key)
+GROUP BY qryL4_31.Key;
+
+-- qryL5_48 (SELECT)
+SELECT qryL4_49.Key, Sum(qryL4_49.Amount) AS Total
+FROM qryL4_49 LEFT JOIN qryL4_14 ON (qryL4_49.Key = qryL4_14.Key)
+GROUP BY qryL4_49.Key;
+
+-- qryL5_49 (SELECT)
+SELECT qryL4_26.Key, Sum(qryL4_26.Amount) AS Total
+FROM qryL4_26 LEFT JOIN qryL4_06 ON (qryL4_26.Key = qryL4_06.Key)
+GROUP BY qryL4_26.Key;
+
+-- qryL6_00 (SELECT)
+SELECT qryL5_39.Key, Sum(qryL5_39.Amount) AS Total
+FROM qryL5_39 LEFT JOIN qryL5_33 ON (qryL5_39.Key = qryL5_33.Key)
+GROUP BY qryL5_39.Key;
+
+-- qryL6_01 (SELECT)
+SELECT qryL5_00.Key, Sum(qryL5_00.Amount) AS Total
+FROM qryL5_00 LEFT JOIN qryL5_35 ON (qryL5_00.Key = qryL5_35.Key)
+GROUP BY qryL5_00.Key;
+
+-- qryL6_02 (SELECT)
+SELECT qryL5_46.Key, Sum(qryL5_46.Amount) AS Total
+FROM qryL5_46 LEFT JOIN qryL5_48 ON (qryL5_46.Key = qryL5_48.Key)
+GROUP BY qryL5_46.Key;
+
+-- qryL6_03 (SELECT)
+SELECT qryL5_27.Key, Sum(qryL5_27.Amount) AS Total
+FROM qryL5_27 LEFT JOIN qryL5_10 ON (qryL5_27.Key = qryL5_10.Key)
+GROUP BY qryL5_27.Key;
+
+-- qryL6_04 (SELECT)
+SELECT qryL5_49.Key, Sum(qryL5_49.Amount) AS Total
+FROM qryL5_49 LEFT JOIN qryL5_31 ON (qryL5_49.Key = qryL5_31.Key)
+GROUP BY qryL5_49.Key;
+
+-- qryL6_05 (SELECT)
+SELECT qryL5_28.Key, Sum(qryL5_28.Amount) AS Total
+FROM qryL5_28 LEFT JOIN qryL5_20 ON (qryL5_28.Key = qryL5_20.Key)
+GROUP BY qryL5_28.Key;
+
+-- qryL6_06 (SELECT)
+SELECT qryL5_07.Key, Sum(qryL5_07.Amount) AS Total
+FROM qryL5_07 LEFT JOIN qryL5_28 ON (qryL5_07.Key = qryL5_28.Key)
+GROUP BY qryL5_07.Key;
+
+-- qryL6_07 (SELECT)
+SELECT qryL5_33.Key, Sum(qryL5_33.Amount) AS Total
+FROM qryL5_33 LEFT JOIN qryL5_15 ON (qryL5_33.Key = qryL5_15.Key)
+GROUP BY qryL5_33.Key;
+
+-- qryL6_08 (SELECT)
+SELECT qryL5_46.Key, Sum(qryL5_46.Amount) AS Total
+FROM qryL5_46 LEFT JOIN qryL5_21 ON (qryL5_46.Key = qryL5_21.Key)
+GROUP BY qryL5_46.Key;
+
+-- qryL6_09 (SELECT)
+SELECT qryL5_45.Key, Sum(qryL5_45.Amount) AS Total
+FROM qryL5_45 LEFT JOIN qryL5_16 ON (qryL5_45.Key = qryL5_16.Key)
+GROUP BY qryL5_45.Key;
+
+-- qryL6_10 (SELECT)
+SELECT qryL5_29.Key, Sum(qryL5_29.Amount) AS Total
+FROM qryL5_29 LEFT JOIN qryL5_03 ON (qryL5_29.Key = qryL5_03.Key)
+GROUP BY qryL5_29.Key;
+
+-- qryL6_11 (SELECT)
+SELECT qryL5_38.Key, Sum(qryL5_38.Amount) AS Total
+FROM qryL5_38 LEFT JOIN qryL5_29 ON (qryL5_38.Key = qryL5_29.Key)
+GROUP BY qryL5_38.Key;
+
+-- qryL6_12 (SELECT)
+SELECT qryL5_34.Key, Sum(qryL5_34.Amount) AS Total
+FROM qryL5_34 LEFT JOIN qryL5_37 ON (qryL5_34.Key = qryL5_37.Key)
+GROUP BY qryL5_34.Key;
+
+-- qryL6_13 (SELECT)
+SELECT qryL5_05.Key, Sum(qryL5_05.Amount) AS Total
+FROM qryL5_05 LEFT JOIN qryL5_02 ON (qryL5_05.Key = qryL5_02.Key)
+GROUP BY qryL5_05.Key;
+
+-- qryL6_14 (SELECT)
+SELECT qryL5_45.Key, Sum(qryL5_45.Amount) AS Total
+FROM qryL5_45 LEFT JOIN qryL5_32 ON (qryL5_45.Key = qryL5_32.Key)
+GROUP BY qryL5_45.Key;
+
+-- qryL6_15 (SELECT)
+SELECT qryL5_23.Key, Sum(qryL5_23.Amount) AS Total
+FROM qryL5_23 LEFT JOIN qryL5_19 ON (qryL5_23.Key = qryL5_19.Key)
+GROUP BY qryL5_23.Key;
+
+-- qryL6_16 (SELECT)
+SELECT qryL5_49.Key, Sum(qryL5_49.Amount) AS Total
+FROM qryL5_49 LEFT JOIN qryL5_35 ON (qryL5_49.Key = qryL5_35.Key)
+GROUP BY qryL5_49.Key;
+
+-- qryL6_17 (SELECT)
+SELECT qryL5_24.Key, Sum(qryL5_24.Amount) AS Total
+FROM qryL5_24 LEFT JOIN qryL5_33 ON (qryL5_24.Key = qryL5_33.Key)
+GROUP BY qryL5_24.Key;
+
+-- qryL6_18 (SELECT)
+SELECT qryL5_46.Key, Sum(qryL5_46.Amount) AS Total
+FROM qryL5_46 LEFT JOIN qryL5_42 ON (qryL5_46.Key = qryL5_42.Key)
+GROUP BY qryL5_46.Key;
+
+-- qryL6_19 (SELECT)
+SELECT qryL5_37.Key, Sum(qryL5_37.Amount) AS Total
+FROM qryL5_37 LEFT JOIN qryL5_03 ON (qryL5_37.Key = qryL5_03.Key)
+GROUP BY qryL5_37.Key;
+
+-- qryL6_20 (SELECT)
+SELECT qryL5_03.Key, Sum(qryL5_03.Amount) AS Total
+FROM qryL5_03 LEFT JOIN qryL5_21 ON (qryL5_03.Key = qryL5_21.Key)
+GROUP BY qryL5_03.Key;
+
+-- qryL6_21 (SELECT)
+SELECT qryL5_06.Key, Sum(qryL5_06.Amount) AS Total
+FROM qryL5_06 LEFT JOIN qryL5_30 ON (qryL5_06.Key = qryL5_30.Key)
+GROUP BY qryL5_06.Key;
+
+-- qryL6_22 (SELECT)
+SELECT qryL5_39.Key, Sum(qryL5_39.Amount) AS Total
+FROM qryL5_39 LEFT JOIN qryL5_00 ON (qryL5_39.Key = qryL5_00.Key)
+GROUP BY qryL5_39.Key;
+
+-- qryL6_23 (SELECT)
+SELECT qryL5_34.Key, Sum(qryL5_34.Amount) AS Total
+FROM qryL5_34 LEFT JOIN qryL5_45 ON (qryL5_34.Key = qryL5_45.Key)
+GROUP BY qryL5_34.Key;
+
+-- qryL6_24 (SELECT)
+SELECT qryL5_10.Key, Sum(qryL5_10.Amount) AS Total
+FROM qryL5_10 LEFT JOIN qryL5_14 ON (qryL5_10.Key = qryL5_14.Key)
+GROUP BY qryL5_10.Key;
+
+-- qryL6_25 (SELECT)
+SELECT qryL5_29.Key, Sum(qryL5_29.Amount) AS Total
+FROM qryL5_29 LEFT JOIN qryL5_28 ON (qryL5_29.Key = qryL5_28.Key)
+GROUP BY qryL5_29.Key;
+
+-- qryL6_26 (SELECT)
+SELECT qryL5_10.Key, Sum(qryL5_10.Amount) AS Total
+FROM qryL5_10 LEFT JOIN qryL5_33 ON (qryL5_10.Key = qryL5_33.Key)
+GROUP BY qryL5_10.Key;
+
+-- qryL6_27 (SELECT)
+SELECT qryL5_43.Key, Sum(qryL5_43.Amount) AS Total
+FROM qryL5_43 LEFT JOIN qryL5_36 ON (qryL5_43.Key = qryL5_36.Key)
+GROUP BY qryL5_43.Key;
+
+-- qryL6_28 (SELECT)
+SELECT qryL5_25.Key, Sum(qryL5_25.Amount) AS Total
+FROM qryL5_25 LEFT JOIN qryL5_21 ON (qryL5_25.Key = qryL5_21.Key)
+GROUP BY qryL5_25.Key;
+
+-- qryL6_29 (SELECT)
+SELECT qryL5_23.Key, Sum(qryL5_23.Amount) AS Total
+FROM qryL5_23 LEFT JOIN qryL5_46 ON (qryL5_23.Key = qryL5_46.Key)
+GROUP BY qryL5_23.Key;
+
+-- qryL6_30 (SELECT)
+SELECT qryL5_06.Key, Sum(qryL5_06.Amount) AS Total
+FROM qryL5_06 LEFT JOIN qryL5_19 ON (qryL5_06.Key = qryL5_19.Key)
+GROUP BY qryL5_06.Key;
+
+-- qryL6_31 (SELECT)
+SELECT qryL5_11.Key, Sum(qryL5_11.Amount) AS Total
+FROM qryL5_11 LEFT JOIN qryL5_30 ON (qryL5_11.Key = qryL5_30.Key)
+GROUP BY qryL5_11.Key;
+
+-- qryL6_32 (SELECT)
+SELECT qryL5_42.Key, Sum(qryL5_42.Amount) AS Total
+FROM qryL5_42 LEFT JOIN qryL5_43 ON (qryL5_42.Key = qryL5_43.Key)
+GROUP BY qryL5_42.Key;
+
+-- qryL6_33 (SELECT)
+SELECT qryL5_37.Key, Sum(qryL5_37.Amount) AS Total
+FROM qryL5_37 LEFT JOIN qryL5_04 ON (qryL5_37.Key = qryL5_04.Key)
+GROUP BY qryL5_37.Key;
+
+-- qryL6_34 (SELECT)
+SELECT qryL5_06.Key, Sum(qryL5_06.Amount) AS Total
+FROM qryL5_06 LEFT JOIN qryL5_11 ON (qryL5_06.Key = qryL5_11.Key)
+GROUP BY qryL5_06.Key;
+
+-- qryL6_35 (SELECT)
+SELECT qryL5_14.Key, Sum(qryL5_14.Amount) AS Total
+FROM qryL5_14 LEFT JOIN qryL5_13 ON (qryL5_14.Key = qryL5_13.Key)
+GROUP BY qryL5_14.Key;
+
+-- qryL6_36 (SELECT)
+SELECT qryL5_33.Key, Sum(qryL5_33.Amount) AS Total
+FROM qryL5_33 LEFT JOIN qryL5_12 ON (qryL5_33.Key = qryL5_12.Key)
+GROUP BY qryL5_33.Key;
+
+-- qryL6_37 (SELECT)
+SELECT qryL5_49.Key, Sum(qryL5_49.Amount) AS Total
+FROM qryL5_49 LEFT JOIN qryL5_27 ON (qryL5_49.Key = qryL5_27.Key)
+GROUP BY qryL5_49.Key;
+
+-- qryL6_38 (SELECT)
+SELECT qryL5_43.Key, Sum(qryL5_43.Amount) AS Total
+FROM qryL5_43 LEFT JOIN qryL5_16 ON (qryL5_43.Key = qryL5_16.Key)
+GROUP BY qryL5_43.Key;
+
+-- qryL6_39 (SELECT)
+SELECT qryL5_15.Key, Sum(qryL5_15.Amount) AS Total
+FROM qryL5_15 LEFT JOIN qryL5_18 ON (qryL5_15.Key = qryL5_18.Key)
+GROUP BY qryL5_15.Key;
+
+-- qryL6_40 (SELECT)
+SELECT qryL5_34.Key, Sum(qryL5_34.Amount) AS Total
+FROM qryL5_34 LEFT JOIN qryL5_31 ON (qryL5_34.Key = qryL5_31.Key)
+GROUP BY qryL5_34.Key;
+
+-- qryL6_41 (SELECT)
+SELECT qryL5_14.Key, Sum(qryL5_14.Amount) AS Total
+FROM qryL5_14 LEFT JOIN qryL5_47 ON (qryL5_14.Key = qryL5_47.Key)
+GROUP BY qryL5_14.Key;
+
+-- qryL6_42 (SELECT)
+SELECT qryL5_16.Key, Sum(qryL5_16.Amount) AS Total
+FROM qryL5_16 LEFT JOIN qryL5_44 ON (qryL5_16.Key = qryL5_44.Key)
+GROUP BY qryL5_16.Key;
+
+-- qryL6_43 (SELECT)
+SELECT qryL5_19.Key, Sum(qryL5_19.Amount) AS Total
+FROM qryL5_19 LEFT JOIN qryL5_16 ON (qryL5_19.Key = qryL5_16.Key)
+GROUP BY qryL5_19.Key;
+
+-- qryL6_44 (SELECT)
+SELECT qryL5_46.Key, Sum(qryL5_46.Amount) AS Total
+FROM qryL5_46 LEFT JOIN qryL5_27 ON (qryL5_46.Key = qryL5_27.Key)
+GROUP BY qryL5_46.Key;
+
+-- qryL6_45 (SELECT)
+SELECT qryL5_09.Key, Sum(qryL5_09.Amount) AS Total
+FROM qryL5_09 LEFT JOIN qryL5_28 ON (qryL5_09.Key = qryL5_28.Key)
+GROUP BY qryL5_09.Key;
+
+-- qryL6_46 (SELECT)
+SELECT qryL5_13.Key, Sum(qryL5_13.Amount) AS Total
+FROM qryL5_13 LEFT JOIN qryL5_00 ON (qryL5_13.Key = qryL5_00.Key)
+GROUP BY qryL5_13.Key;
+
+-- qryL6_47 (SELECT)
+SELECT qryL5_20.Key, Sum(qryL5_20.Amount) AS Total
+FROM qryL5_20 LEFT JOIN qryL5_42 ON (qryL5_20.Key = qryL5_42.Key)
+GROUP BY qryL5_20.Key;
+
+-- qryL6_48 (SELECT)
+SELECT qryL5_20.Key, Sum(qryL5_20.Amount) AS Total
+FROM qryL5_20 LEFT JOIN qryL5_49 ON (qryL5_20.Key = qryL5_49.Key)
+GROUP BY qryL5_20.Key;
+
+-- qryL6_49 (SELECT)
+SELECT qryL5_11.Key, Sum(qryL5_11.Amount) AS Total
+FROM qryL5_11 LEFT JOIN qryL5_25 ON (qryL5_11.Key = qryL5_25.Key)
+GROUP BY qryL5_11.Key;
+
