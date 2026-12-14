@@ -50,18 +50,19 @@
 - 🧭 Trace the paths between two sheets and step through circular references
 - 📈 Graph statistics, edge tooltips and PNG export
 - ♻️ Files come back after a refresh (saved in this browser only)
-- 🎨 Three themes (Refined / Dense / Cinematic) — cycle with `Ctrl+\`
+- 🎨 Light and Dark glass themes that follow your system, plus Refined / Dense / Cinematic — cycle with `Ctrl+\`
 - 🌐 Works in any modern browser — no install needed
 - 💻 Optional Windows desktop app via Tauri
 - 🔒 Client-side processing — workbook bytes are stored locally for session restoration
 
 ## Themes
 
-Tangle ships with three swappable visual themes. Cycle them with the moon button in the toolbar, or press <kbd>Ctrl</kbd>+<kbd>\</kbd> (<kbd>Cmd</kbd>+<kbd>\</kbd> on macOS). Your choice persists across reloads.
+Tangle ships with five swappable visual themes. It starts in Light or Dark to match your system. Cycle them with the moon button in the toolbar, or press <kbd>Ctrl</kbd>+<kbd>\</kbd> (<kbd>Cmd</kbd>+<kbd>\</kbd> on macOS). Your choice persists across reloads.
 
 | Theme | Best for | Notes |
 |---|---|---|
-| **Refined** | Daily use | Original polished dark theme — curved edges, dot grid. Default. |
+| **Light** / **Dark** | Daily use | Translucent glass panels floating over a full-bleed canvas. The default. |
+| **Refined** | A darker, denser look | Original polished dark theme — curved edges, dot grid. |
 | **Dense** | Power users on big graphs | Mono-forward typography, sharper corners, orthogonal edges. |
 | **Cinematic** | Demos & screenshots | Starfield background, floating glass panels, blue-shifted palette, gentle pulse on selected node. |
 

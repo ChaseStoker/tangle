@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Access databases.** Drop `.accdb` or `.mdb` files to see their tables, linked tables and saved queries as a graph. Each query links to what it reads (FROM and JOIN tables, other queries, subqueries, UNION parts, `DLookUp`-style functions) and action queries link to the table they change, in their own colors. Linked tables connect to the Access file, Excel sheet, CSV or ODBC source they come from, so a front end, its back end and the workbooks it links load as one graph. Click a query to read its SQL.
+- **Glass layout, with Light and Dark themes.** The canvas fills the window and the controls float over it as translucent panels:
+  - The workbook sidebar slides away behind a button at the top left, and remembers whether you left it open.
+  - The header holds the title, a summary of what is shown, Graph and Overview tabs, the layout tools, a Statistics button and an always-visible search field.
+  - The right-hand pane shows the selected sheet's details, or Statistics when nothing is selected. A selected sheet that the pane would cover slides into view, and fitting the graph leaves room for the pane and the sidebar.
+  - Light and Dark follow the system setting until you pick a theme.
 
 - **Dense theme chrome** — the design-handoff details that didn't make v2.0.0:
   - **Ruler gutter strips** on the canvas top + left edges, mono-spaced tick labels at 100px intervals.
@@ -30,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Quoted 3D references cover every sheet in the span.** `SUM('Month 01:Month 36'!C5)` was read as one sheet named `Month 01:Month 36`.
 - **Names that point into another workbook link to it.** A name like `LOB` defined as `[Assumptions.xlsx]Control!$B$5` no longer becomes a local sheet called `[1]Control`.
 - **External names link across files.** `[Reserving-Model.xlsx]!TotalIBNR` now links to the sheet the name points at.
+- **Names defined by formulas link to the sheets they read.** A name like `OFFSET(Ledger!$B$2,0,0,COUNTA(Ledger!$A:$A)-1,1)` no longer becomes a sheet called `OFFSET(Ledger`; it links to `Ledger`, and to every sheet a formula such as `'Balance Sheet'!$I$14+Debt!$B$3` reads. A constant name (`0.035`) adds no reference and no empty sheet node.
+- **Sheet-scoped names resolve to their own sheet.** When several sheets each define `MonthNum`, a formula uses its own sheet's definition, and `Jan!MonthNum` from another sheet uses Jan's. Each scope gets its own name node, labelled like `Jan!MonthNum`.
 - **Every external link is read,** not only the first 20.
 - **Circular references across files are found when a formula spells the file name differently** (case, or no extension). Cycles now follow the graph as shown, including hidden files and the overview.
 - **Choosing a layout keeps your selection.** Picking another layout used to rebuild the graph, snapping nodes into place and clearing the selected node.

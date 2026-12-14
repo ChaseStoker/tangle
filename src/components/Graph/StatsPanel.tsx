@@ -65,40 +65,23 @@ export function StatsPanel({ workbooks, nodes, edges, onClose }: StatsPanelProps
   return (
     <div
       data-testid="stats-panel"
-      className="glass-panel"
-      style={{
-        position: 'absolute',
-        top: 56,
-        right: 16,
-        zIndex: 20,
-        width: 280,
-        pointerEvents: 'auto',
-        background: C.bgPanel,
-        border: `1px solid ${C.border}`,
-        borderRadius: 16,
-        boxShadow: '0 24px 64px rgba(0,0,0,0.7)',
-        fontSize: 13,
-      }}
+      style={{ fontSize: 13 }}
     >
       {/* Header */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '12px 16px 10px',
-        borderBottom: `1px solid ${C.border}`,
+        padding: '18px 16px 6px 20px',
       }}>
-        <span style={{
-          fontSize: 11,
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: '0.08em',
-          color: C.textSecondary,
-        }}>
+        <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', color: C.textPrimary }}>
           Statistics
         </span>
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Hide statistics"
+          title="Hide statistics"
           style={{
             background: 'transparent',
             border: 'none',
@@ -113,7 +96,7 @@ export function StatsPanel({ workbooks, nodes, edges, onClose }: StatsPanelProps
           onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = C.textPrimary)}
           onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = C.textMuted)}
         >
-          x
+          ×
         </button>
       </div>
 

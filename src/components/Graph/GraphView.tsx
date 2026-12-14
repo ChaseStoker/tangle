@@ -5,7 +5,6 @@ import {
   Background,
   BackgroundVariant,
   Controls,
-  MiniMap,
   useNodesState,
   useEdgesState,
   useReactFlow,
@@ -22,18 +21,18 @@ import { toPng } from 'html-to-image';
 import type { WorkbookFile } from '../../types';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
-import { C, alpha, nodeAccent } from './constants';
+import { C, alpha } from './constants';
 import { useTheme } from '../../themes/useTheme';
 import { edgeStrokeWidth, edgeAccentColor, edgeRestColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
 import { DetailPanel } from './DetailPanel';
-import { Toolbar, type ViewMode } from './Toolbar';
+import { Toolbar, ViewTabs, type ViewMode } from './Toolbar';
 import { EdgeKindFilterBar, type EdgeKindFilterState } from './EdgeKindFilterBar';
 import { Legend } from './Legend';
 import { StatsPanel } from './StatsPanel';
 import { EmptyState } from './EmptyState';
-import { toolbarButtonBaseStyle, toolbarRowStyle, toolbarStackStyle } from './toolbarStyles';
+import { glassStyle, pressedStyle, toolbarButtonBaseStyle, toolbarRowStyle } from './toolbarStyles';
 import { parseUrlState, withUrlState } from './urlState';
 import { emphasisFor, isEdgeEmphasized } from './emphasis';
 
@@ -143,9 +142,22 @@ interface GraphViewProps {
   onHighlightClear?: () => void;
   hiddenFiles?: Set<string>;
   onToggleHidden?: (workbookName: string) => void;
+  /** The workbook sidebar floats over the left of the canvas while it is open. */
+  sidebarOpen?: boolean;
 }
 
-function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFiles, onToggleHidden }: GraphViewProps) {
+/** The right-hand pane: the selection's details, or Statistics when nothing is selected. */
+const PANE_WIDTH = 300;
+/** The sidebar's right edge, and the right edge of the button that opens it. */
+const SIDEBAR_EDGE = 272;
+const SIDEBAR_BUTTON_EDGE = 112;
+/** The bottom of the header and the link-kind pills below it. */
+const HEADER_BOTTOM = 104;
+
+type Px = `${number}px`;
+type ViewPadding = { top: Px; right: Px; bottom: Px; left: Px };
+
+function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFiles, onToggleHidden, sidebarOpen = false }: GraphViewProps) {
   const { theme } = useTheme();
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<NodeData>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge<EdgeData>>([]);
@@ -170,13 +182,25 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [focusDepth, setFocusDepth] = useState(1);
   const [focusDirection, setFocusDirection] = useState<'both' | 'upstream' | 'downstream'>('both');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [selectedCycleIndex, setSelectedCycleIndex] = useState<number | null>(null);
   const [pathResult, setPathResult] = useState<PathResult | null>(null);
-  const [statsOpen, setStatsOpen] = useState(false);
-  const { fitView } = useReactFlow();
+  const [statsOpen, setStatsOpen] = useState(true);
+  const { fitView, getViewport, setViewport, getInternalNode } = useReactFlow();
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  // What the floating chrome leaves of the canvas: fitting and panning keep nodes inside it.
+  const paneOpen = statsOpen || selectedNodes.length > 0 || selectedEdge !== null;
+  const canvasLeft = sidebarOpen ? SIDEBAR_EDGE : 24;
+  const viewPadding = useMemo<ViewPadding>(() => ({
+    top: `${HEADER_BOTTOM + 24}px`,
+    right: `${paneOpen ? PANE_WIDTH + 40 : 40}px`,
+    bottom: '72px',
+    left: `${canvasLeft + 16}px`,
+  }), [paneOpen, canvasLeft]);
+  const paddingRef = useRef(viewPadding);
+  useEffect(() => { paddingRef.current = viewPadding; }, [viewPadding]);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const reorganizeTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The algorithm drives the toolbar; the ref also holds the seed so a rebuilt
@@ -225,7 +249,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         requestAnimationFrame(() => {
           fitView({
             nodes: matchingNodes.map((n) => ({ id: n.id })),
-            padding: 0.4,
+            padding: paddingRef.current,
             duration: 400,
           });
         });
@@ -287,9 +311,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
     // Pan to the node
     requestAnimationFrame(() => {
-      fitView({ nodes: [{ id: nodeId }], padding: 0.5, duration: 400 });
+      fitView({ nodes: [{ id: nodeId }], padding: paddingRef.current, maxZoom: Math.max(getViewport().zoom, 1), duration: 400 });
     });
-  }, [nodes, setNodes, setEdges, fitView]);
+  }, [nodes, setNodes, setEdges, fitView, getViewport]);
 
   // Clear paths when selection changes
   useEffect(() => {
@@ -315,15 +339,20 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const fitEnabledRef = useRef(fitEnabled);
   useEffect(() => {
     fitEnabledRef.current = fitEnabled;
-    if (fitEnabled) fitView({ padding: 0.25, duration: 300 });
+    if (fitEnabled) fitView({ padding: paddingRef.current, duration: 300 });
   }, [fitEnabled, fitView]);
+
+  // Opening or closing the sidebar changes the free canvas; refit to it when auto-fit is on.
+  useEffect(() => {
+    if (fitEnabledRef.current) fitView({ padding: paddingRef.current, duration: 300 });
+  }, [canvasLeft, fitView]);
 
   // New graph data replaces the canvas. Picking a layout only moves nodes (applyLayout).
   useEffect(() => {
     const { algorithm, seed } = layoutRef.current;
     setNodes(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
     setEdges(base.edges);
-    if (fitEnabledRef.current) fitView({ padding: 0.25, duration: 300 });
+    if (fitEnabledRef.current) fitView({ padding: paddingRef.current, duration: 300 });
     // Reset selection & focus when graph data changes — intentional synchronization
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedNodes([]);
@@ -354,7 +383,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
     // fitView after a frame so React Flow has updated
     requestAnimationFrame(() => {
-      fitView({ nodes: matchIds.map((id) => ({ id })), padding: 0.4, duration: 400 });
+      fitView({ nodes: matchIds.map((id) => ({ id })), padding: paddingRef.current, duration: 400 });
     });
 
     // Auto-clear highlight after 3 seconds
@@ -379,8 +408,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       // Ctrl+F or / opens search
       if ((e.key === 'f' && (e.ctrlKey || e.metaKey)) || e.key === '/') {
         e.preventDefault();
-        setSearchOpen(true);
-        requestAnimationFrame(() => searchInputRef.current?.focus());
+        searchInputRef.current?.focus();
         return;
       }
 
@@ -402,7 +430,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
   // Search: compute matching node IDs (declared before handlers that reference it)
   const searchMatchIds = useMemo<Set<string> | null>(() => {
-    if (!searchOpen || !searchQuery.trim()) return null;
+    if (!searchQuery.trim()) return null;
     const q = searchQuery.trim().toLowerCase();
     const ids = new Set<string>();
     for (const node of nodes) {
@@ -417,12 +445,12 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       }
     }
     return ids;
-  }, [searchOpen, searchQuery, nodes]);
+  }, [searchQuery, nodes]);
 
   // ── Search handlers ──────────────────────────────────────────────────────────
   const closeSearch = useCallback(() => {
-    setSearchOpen(false);
     setSearchQuery('');
+    searchInputRef.current?.blur();
   }, []);
 
   const handleSearchChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
@@ -436,15 +464,10 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     }
     if (e.key === 'Enter' && searchMatchIds && searchMatchIds.size > 0) {
       const firstMatchId = Array.from(searchMatchIds)[0];
-      fitView({ nodes: [{ id: firstMatchId }], padding: 0.5, duration: 400 });
+      fitView({ nodes: [{ id: firstMatchId }], padding: paddingRef.current, maxZoom: Math.max(getViewport().zoom, 1), duration: 400 });
     }
-  }, [closeSearch, searchMatchIds, fitView]);
+  }, [closeSearch, searchMatchIds, fitView, getViewport]);
 
-  const handleSearchBlur = useCallback(() => {
-    if (!searchQuery.trim()) {
-      closeSearch();
-    }
-  }, [searchQuery, closeSearch]);
 
   const animateLayoutUpdate = useCallback((nextNodes: Node<NodeData>[]) => {
     setNodes((current) => {
@@ -460,7 +483,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     });
     clearTimeout(reorganizeTimerRef.current);
     reorganizeTimerRef.current = setTimeout(() => {
-      fitView({ padding: 0.25, duration: 350 });
+      fitView({ padding: paddingRef.current, duration: 350 });
       setNodes((current) =>
         current.map((n) => {
           const s = { ...(n.style ?? {}) } as Record<string, unknown>;
@@ -651,10 +674,56 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     markerEnd: { type: MarkerType.ArrowClosed, color: C.border },
   }), [theme.edge.type]);
 
+  // A selected sheet slides into view when the pane or the header would cover it.
+  useEffect(() => {
+    if (selectedNodes.length !== 1) return;
+    const node = getInternalNode(selectedNodes[0].id);
+    const box = canvasRef.current?.getBoundingClientRect();
+    if (!node || !box) return;
+    const vp = getViewport();
+    const x0 = node.internals.positionAbsolute.x * vp.zoom + vp.x;
+    const y0 = node.internals.positionAbsolute.y * vp.zoom + vp.y;
+    const x1 = x0 + (node.measured.width ?? 0) * vp.zoom;
+    const y1 = y0 + (node.measured.height ?? 0) * vp.zoom;
+    const left = canvasLeft + 8, right = box.width - PANE_WIDTH - 24;
+    const top = HEADER_BOTTOM + 8, bottom = box.height - 56;
+    const dx = x1 > right ? right - x1 : x0 < left ? left - x0 : 0;
+    const dy = y1 > bottom ? bottom - y1 : y0 < top ? top - y0 : 0;
+    if (dx !== 0 || dy !== 0) setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: 300 });
+  }, [selectedNodes, getInternalNode, getViewport, setViewport, canvasLeft]);
+
+  const kindCounts = useMemo(() => {
+    const counts: Partial<Record<EdgeData['edgeKind'], number>> = {};
+    for (const edge of edges) {
+      const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    }
+    return counts;
+  }, [edges]);
+
   if (workbooks.length === 0) return <EmptyState />;
 
+  const sheetCount = nodes.filter((n) => !(n.data as NodeData).isFileNode && !(n.data as NodeData).isNamedRange && !(n.data as NodeData).isTable).length;
+  const shownWorkbooks = workbooks.filter((wb) => !hiddenFiles?.has(wb.name)).length;
+  const subtitle = `${shownWorkbooks} workbook${shownWorkbooks === 1 ? '' : 's'}, ${sheetCount} sheet${sheetCount === 1 ? '' : 's'}, ${styledEdges.length} of ${edges.length} links shown`;
+  const headerLeft = sidebarOpen ? SIDEBAR_EDGE : SIDEBAR_BUTTON_EDGE;
+  const slide = 'left 0.35s cubic-bezier(0.2,0.8,0.2,1)';
+  const hasSelection = selectedNodes.length > 0 || selectedEdge !== null;
+
+  const nodeToggle = (on: boolean, color: string, label: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      style={{ ...toolbarButtonBaseStyle, ...(on ? pressedStyle : { background: 'transparent', color: C.textMuted }) }}
+    >
+      <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 2, background: color, opacity: on ? 1 : 0.3 }} />
+      {label}
+    </button>
+  );
+
   return (
-    <div style={{ flex: 1, position: 'relative', width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
+    <div ref={canvasRef} style={{ flex: 1, position: 'relative', width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
       <ReactFlow
         nodes={styledNodes}
         edges={styledEdges}
@@ -667,7 +736,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         onPaneClick={onPaneClick}
         multiSelectionKeyCode="Shift"
         fitView
-        fitViewOptions={{ padding: 0.25 }}
+        fitViewOptions={{ padding: viewPadding }}
         minZoom={0.15}
         maxZoom={2.5}
         style={{ width: '100%', height: '100%', background: C.bg }}
@@ -678,26 +747,36 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         ) : (
           <Background
             variant={RF_BG_VARIANT[theme.canvas.pattern]}
-            color={C.border}
+            color={'var(--tg-canvas-pattern)'}
             gap={theme.canvas.gap}
             size={theme.canvas.size}
           />
         )}
-        <Controls />
-        <MiniMap
-          nodeColor={(n) => nodeAccent(n.data as NodeData).color}
-          maskColor={alpha(C.bg, 80)}
-          nodeStrokeWidth={0}
+        <Controls
+          position="bottom-right"
+          showInteractive={false}
+          fitViewOptions={{ padding: viewPadding }}
+          style={{ right: paneOpen ? PANE_WIDTH + 12 : 4, bottom: 4, transition: 'right 0.3s' }}
         />
       </ReactFlow>
 
       {theme.chrome.gutter && <RulerGutter />}
       {theme.chrome.statusStrip && <HotkeyStrip />}
 
-      <div style={toolbarStackStyle}>
+      {/* Header: title, tools, statistics, search */}
+      <header style={{ position: 'absolute', left: headerLeft, right: 8, top: 8, height: 48, display: 'flex', alignItems: 'center', gap: 8, zIndex: 40, pointerEvents: 'none', transition: slide }}>
+        <div style={{ paddingLeft: 6, minWidth: 0, overflow: 'hidden', pointerEvents: 'auto' }}>
+          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em', color: C.textPrimary }}>Tangle</div>
+          <div data-testid="graph-subtitle" style={{ fontSize: 11, color: C.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</div>
+        </div>
+        {/* Graph | Overview, in the header's flow so it never covers the toolbar on a narrow window */}
+        <div style={{ flex: 1 }} />
+        <div style={{ pointerEvents: 'auto', flexShrink: 0 }}>
+          <ViewTabs viewMode={viewMode} onViewModeChange={setViewMode} />
+        </div>
+        <div style={{ flex: 1 }} />
         <Toolbar
           viewMode={viewMode}
-          onViewModeChange={setViewMode}
           layoutDirection={layoutDirection}
           onDirectionChange={setLayoutDirection}
           fitEnabled={fitEnabled}
@@ -710,223 +789,138 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
           cycles={cycleLabels}
           onSelectCycle={handleSelectCycle}
           selectedCycleIndex={selectedCycleIndex}
-          statsOpen={statsOpen}
-          onStatsToggle={() => setStatsOpen((o) => !o)}
         />
-        <EdgeKindFilterBar filter={edgeKindFilter} onFilterChange={setEdgeKindFilter} showNamedRanges={showNamedRanges} showTables={showTables} />
+        <button
+          type="button"
+          data-testid="stats-toggle"
+          onClick={() => {
+            if (hasSelection) { clearSelection(); setStatsOpen(true); } else setStatsOpen((o) => !o);
+          }}
+          aria-pressed={statsOpen && !hasSelection}
+          aria-label="Statistics"
+          title={statsOpen && !hasSelection ? 'Hide statistics' : 'Show statistics'}
+          style={{
+            ...glassStyle, width: 42, height: 36, border: 0, borderRadius: 18, padding: 0, cursor: 'pointer', pointerEvents: 'auto',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: statsOpen && !hasSelection ? C.accent : C.textPrimary,
+          }}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14" /></svg>
+        </button>
+        <label
+          data-testid="search-bar"
+          style={{ ...glassStyle, display: 'flex', alignItems: 'center', gap: 6, width: 210, minWidth: 36, flexShrink: 1, height: 36, padding: '0 12px', boxSizing: 'border-box', borderRadius: 18, color: C.textSecondary, pointerEvents: 'auto' }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Search sheets"
+            aria-label="Search sheets"
+            style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: 'transparent', fontSize: 13, color: C.textPrimary, caretColor: C.accent }}
+          />
+          {searchMatchIds !== null && (
+            <span style={{ fontSize: 11, fontWeight: 600, color: searchMatchIds.size > 0 ? C.accent : C.textMuted, whiteSpace: 'nowrap' }}>
+              {searchMatchIds.size}
+            </span>
+          )}
+        </label>
+      </header>
 
+
+      {/* Link kinds, and the named range and table toggles */}
+      {/* Stops short of the right-hand pane and wraps, so the pane never covers a filter. */}
+      <div style={{ position: 'absolute', left: canvasLeft, right: paneOpen ? PANE_WIDTH + 16 : 8, top: 66, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, zIndex: 30, pointerEvents: 'none', transition: slide }}>
+        <EdgeKindFilterBar filter={edgeKindFilter} onFilterChange={setEdgeKindFilter} showNamedRanges={showNamedRanges} showTables={showTables} counts={kindCounts} />
         {(hasNamedRanges || hasTables) && viewMode !== 'overview' && (
-          <div style={toolbarRowStyle}>
-            {hasNamedRanges && (
+          <div role="group" aria-label="Show as nodes" style={toolbarRowStyle}>
+            {hasNamedRanges && nodeToggle(showNamedRanges, C.emerald, 'Named ranges', () => setShowNamedRanges((v) => !v))}
+            {hasTables && nodeToggle(showTables, C.violet, 'Tables', () => setShowTables((v) => !v))}
+          </div>
+        )}
+        {/* Focus controls flow with the filters, so neither covers the other on a narrow window */}
+        {focusNodeId && (
+          <div data-testid="focus-panel" style={{
+            ...glassStyle,
+            display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 2,
+            padding: '3px 3px 3px 14px', borderRadius: 17, fontSize: 12, pointerEvents: 'auto',
+          }}>
+            <span style={{ color: C.textSecondary, marginRight: 6 }}>Focus · steps</span>
+            {[1, 2, 3].map((d) => (
               <button
-                onClick={() => setShowNamedRanges((v) => !v)}
-                style={{
-                  ...toolbarButtonBaseStyle,
-                  background: showNamedRanges ? `${alpha(C.emerald, 13)}` : 'transparent',
-                  color: showNamedRanges ? C.emerald : C.textMuted,
-                  boxShadow: showNamedRanges ? `0 0 8px ${C.emeraldGlow}` : 'none',
-                }}
-                onMouseEnter={(e) => { if (!showNamedRanges) (e.currentTarget as HTMLButtonElement).style.color = C.textSecondary; }}
-                onMouseLeave={(e) => { if (!showNamedRanges) (e.currentTarget as HTMLButtonElement).style.color = C.textMuted; }}
+                type="button"
+                key={d}
+                aria-pressed={focusDepth === d}
+                onClick={() => setFocusDepth(d)}
+                style={{ ...toolbarButtonBaseStyle, width: 28, padding: 0, justifyContent: 'center', ...(focusDepth === d ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
               >
-                <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke={showNamedRanges ? C.emerald : C.textMuted} strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6z" />
-                </svg>
-                <span style={{ fontSize: 11, fontWeight: 600, color: showNamedRanges ? C.emerald : C.textMuted }}>
-                  Named Ranges
-                </span>
+                {d}
               </button>
-            )}
-
-            {hasTables && (
-              <button
-                onClick={() => setShowTables((v) => !v)}
-                style={{
-                  ...toolbarButtonBaseStyle,
-                  background: showTables ? C.violetDim : 'transparent',
-                  color: showTables ? C.violet : C.textMuted,
-                  boxShadow: showTables ? `0 0 8px ${C.violetGlow}` : 'none',
-                }}
-                onMouseEnter={(e) => { if (!showTables) (e.currentTarget as HTMLButtonElement).style.color = C.textSecondary; }}
-                onMouseLeave={(e) => { if (!showTables) (e.currentTarget as HTMLButtonElement).style.color = C.textMuted; }}
-              >
-                <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke={showTables ? C.violet : C.textMuted} strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M3 12h18M3 18h18M9 3v18M15 3v18" />
-                </svg>
-                <span style={{ fontSize: 11, fontWeight: 600, color: showTables ? C.violet : C.textMuted }}>
-                  Tables
-                </span>
-              </button>
-            )}
+            ))}
+            <span aria-hidden="true" style={{ width: 1, height: 14, background: C.border, margin: '0 4px' }} />
+            {(['upstream', 'both', 'downstream'] as const).map((dir) => {
+              const active = focusDirection === dir;
+              const labels = { upstream: 'Feeds it', both: 'Both', downstream: 'Reads from it' };
+              return (
+                <button
+                  type="button"
+                  key={dir}
+                  aria-pressed={active}
+                  onClick={() => setFocusDirection(dir)}
+                  style={{ ...toolbarButtonBaseStyle, ...(active ? pressedStyle : { background: 'transparent', color: C.textSecondary }) }}
+                >
+                  {labels[dir]}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setFocusNodeId(null)}
+              style={{ ...toolbarButtonBaseStyle, marginLeft: 4, background: C.surfaceHi, color: C.textPrimary, fontWeight: 600 }}
+            >
+              Exit focus
+            </button>
           </div>
         )}
       </div>
 
-      <Legend showNamedRanges={showNamedRanges} showTables={showTables} />
+      <Legend showNamedRanges={showNamedRanges} showTables={showTables} left={canvasLeft} />
 
-      {/* Search Bar */}
-      {searchOpen && (
-        <div data-testid="search-bar" style={{
-          position: 'absolute',
-          top: 12,
-          left: 16,
-          zIndex: 15,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '5px 10px',
-          background: C.bgPanel,
-          border: `1px solid ${C.border}`,
-          borderRadius: 10,
-          boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-          minWidth: 220,
-        }}>
-          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={C.textMuted} strokeWidth={1.5} style={{ flexShrink: 0 }}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-          </svg>
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={handleSearchChange}
-            onKeyDown={handleSearchKeyDown}
-            onBlur={handleSearchBlur}
-            placeholder="Search nodes..."
-            style={{
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
-              color: C.textPrimary,
-              fontSize: 12,
-              fontWeight: 500,
-              width: 160,
-              caretColor: C.accent,
-            }}
-          />
-          {searchMatchIds !== null && (
-            <span style={{
-              fontSize: 10,
-              fontWeight: 600,
-              color: searchMatchIds.size > 0 ? C.accent : C.textMuted,
-              whiteSpace: 'nowrap',
-            }}>
-              {searchMatchIds.size} match{searchMatchIds.size !== 1 ? 'es' : ''}
-            </span>
+
+      {/* Right pane */}
+      {paneOpen && (
+        <aside
+          aria-label={hasSelection ? 'Selection details' : 'Statistics'}
+          style={{
+            ...glassStyle,
+            position: 'absolute', right: 8, top: 64, bottom: 8, width: PANE_WIDTH, zIndex: 30,
+            boxSizing: 'border-box', borderRadius: 20, overflowY: 'auto',
+          }}
+        >
+          {hasSelection ? (
+            <DetailPanel
+              selectedNodes={selectedNodes}
+              selectedEdge={selectedEdge}
+              onClose={clearSelection}
+              onFocus={setFocusNodeId}
+              focusNodeId={focusNodeId}
+              onToggleHidden={onToggleHidden}
+              hiddenFiles={hiddenFiles}
+              allEdges={edges}
+              allNodes={nodes}
+              onNavigateToNode={handleNavigateToNode}
+              pathActive={pathResult !== null}
+              onShowPaths={handleShowPaths}
+              onClearPaths={handleClearPaths}
+            />
+          ) : (
+            <StatsPanel workbooks={workbooks} nodes={nodes} edges={edges} onClose={() => setStatsOpen(false)} />
           )}
-          <button
-            onClick={closeSearch}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: C.textMuted,
-              fontSize: 14,
-              lineHeight: 1,
-              padding: '2px 4px',
-              borderRadius: 4,
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = C.textPrimary)}
-            onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = C.textMuted)}
-          >
-            ×
-          </button>
-        </div>
+        </aside>
       )}
-
-      {/* Focus Mode Controls */}
-      {focusNodeId && (
-        <div data-testid="focus-panel" style={{
-          position: 'absolute', top: 12, right: 16, zIndex: 10,
-          display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
-          background: C.bgPanel,
-          border: `1px solid ${alpha(C.accent, 27)}`,
-          borderRadius: 10,
-          boxShadow: `0 4px 20px rgba(0,0,0,0.6), 0 0 12px ${C.accentGlow}`,
-        }}>
-          <span style={{ fontSize: 10, fontWeight: 700, color: C.accent, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Focus
-          </span>
-          <div style={{ width: 1, height: 16, background: C.border }} />
-          <span style={{ fontSize: 11, color: C.textSecondary }}>Hops:</span>
-          {[1, 2, 3].map((d) => (
-            <button
-              key={d}
-              onClick={() => setFocusDepth(d)}
-              style={{
-                width: 24, height: 24, borderRadius: 6,
-                border: 'none', cursor: 'pointer',
-                fontSize: 11, fontWeight: 700,
-                background: focusDepth === d ? C.accent : 'transparent',
-                color: focusDepth === d ? C.textPrimary : C.textMuted,
-                transition: 'all 0.15s',
-              }}
-            >
-              {d}
-            </button>
-          ))}
-          <div style={{ width: 1, height: 16, background: C.border }} />
-          {(['upstream', 'both', 'downstream'] as const).map((dir) => {
-            const active = focusDirection === dir;
-            const labels = { upstream: '↑ Up', both: '↕ Both', downstream: '↓ Down' };
-            return (
-              <button
-                key={dir}
-                onClick={() => setFocusDirection(dir)}
-                style={{
-                  padding: '4px 8px', borderRadius: 6, border: 'none', cursor: 'pointer',
-                  fontSize: 10, fontWeight: 600,
-                  background: active ? C.accent : 'transparent',
-                  color: active ? C.textPrimary : C.textMuted,
-                  transition: 'all 0.15s',
-                }}
-              >
-                {labels[dir]}
-              </button>
-            );
-          })}
-          <div style={{ width: 1, height: 16, background: C.border }} />
-          <button
-            onClick={() => setFocusNodeId(null)}
-            style={{
-              padding: '4px 8px', borderRadius: 6, border: 'none', cursor: 'pointer',
-              fontSize: 10, fontWeight: 600,
-              background: 'transparent', color: C.textMuted,
-              transition: 'all 0.15s',
-            }}
-            onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = C.textPrimary)}
-            onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = C.textMuted)}
-          >
-            Exit
-          </button>
-        </div>
-      )}
-
-      {statsOpen && (
-        <StatsPanel
-          workbooks={workbooks}
-          nodes={nodes}
-          edges={edges}
-          onClose={() => setStatsOpen(false)}
-        />
-      )}
-
-      <DetailPanel
-        selectedNodes={selectedNodes}
-        selectedEdge={selectedEdge}
-        onClose={clearSelection}
-        onFocus={setFocusNodeId}
-        focusNodeId={focusNodeId}
-        onToggleHidden={onToggleHidden}
-        hiddenFiles={hiddenFiles}
-        allEdges={edges}
-        allNodes={nodes}
-        onNavigateToNode={handleNavigateToNode}
-        pathActive={pathResult !== null}
-        onShowPaths={handleShowPaths}
-        onClearPaths={handleClearPaths}
-      />
     </div>
   );
 }

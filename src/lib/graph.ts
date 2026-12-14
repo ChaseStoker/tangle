@@ -1,6 +1,6 @@
 import Dagre from '@dagrejs/dagre';
 import type { Node, Edge } from '@xyflow/react';
-import type { AccessObject, WorkbookFile, EdgeReference, SheetReference, SheetWorkload } from '../types';
+import type { AccessObject, WorkbookFile, EdgeReference, SheetReference, SheetWorkload, NamedRange } from '../types';
 import { EXCEL_EXT_RE } from './parser';
 
 /** Strip any known Excel extension from a filename */
@@ -131,11 +131,12 @@ export function buildGraph(
     makeSheetNode(id, workbookName, sheetName, workloadMap.get(id) ?? null, accessMap.get(id));
 
   // Build lookup maps for named range scope and table columns
-  const namedRangeMap = new Map<string, { scope: 'workbook' | 'sheet'; scopeSheet?: string }>();
+  const namedRangeMap = new Map<string, NamedRange>();
   const tableColumnsMap = new Map<string, string[]>();
   for (const wb of workbooks) {
     for (const nr of wb.namedRanges) {
-      namedRangeMap.set(`${wb.name}::${nr.name}`, { scope: nr.scope, scopeSheet: nr.scopeSheet });
+      const key = `${wb.name}::${scopedName(nr.name, nr.scope === 'sheet' ? nr.scopeSheet : undefined)}`;
+      if (!namedRangeMap.has(key)) namedRangeMap.set(key, nr);
     }
     for (const tbl of wb.tables) {
       if (tbl.columns && tbl.columns.length > 0) {
@@ -217,18 +218,20 @@ export function buildGraph(
         if (showNamedRanges && ref.namedRangeName) {
           // An external name ([1]!Name) belongs to the workbook it is defined in,
           // so each loaded copy of that workbook gets its own name node.
+          // A sheet-scoped name gets its own node (Jan!MonthNum), apart from
+          // a workbook name or another sheet's name spelled the same.
           const name = ref.namedRangeName;
+          const label = scopedName(name, ref.namedRangeScopeSheet);
           dataSourceIds.forEach((dataSourceId, i) => {
             const ownerBook = ref.externalName ? sourceBooks[i] : undefined;
             const owner = ref.externalName ? (ownerBook?.name ?? ref.targetWorkbook ?? wb.name) : wb.name;
-            const nrId = `[nr]${owner}::${name}`;
+            const nrId = `[nr]${owner}::${label}`;
             if (!nodesMap.has(nrId)) {
-              const nrMeta = namedRangeMap.get(`${owner}::${name}`);
+              const nrMeta = namedRangeMap.get(`${owner}::${label}`);
               const resolved = !ref.targetSheet && ownerBook ? namedRangeOf(ownerBook, name) : null;
               nodesMap.set(nrId, makeNamedRangeNode(
-                nrId, owner, name,
-                resolved ? resolved.cells : ref.cells.join(', '),
-                resolved ? resolved.targetSheet : ref.targetSheet,
+                nrId, owner, label,
+                nrMeta?.formula ? `=${nrMeta.ref}` : `${resolved ? resolved.targetSheet : ref.targetSheet}!${resolved ? resolved.cells : ref.cells.join(', ')}`,
                 nrMeta?.scope, nrMeta?.scopeSheet,
               ));
             }
@@ -505,7 +508,14 @@ function makeFileNode(id: string, workbookName: string, isExternal = true, sheet
   };
 }
 
-function makeNamedRangeNode(id: string, workbookName: string, name: string, cells: string, targetSheet: string, scope?: 'workbook' | 'sheet', scopeSheet?: string): Node<NodeData> {
+/** How a formula on another sheet writes a name: Jan!MonthNum for a sheet-scoped one. */
+function scopedName(name: string, scopeSheet: string | undefined): string {
+  if (!scopeSheet) return name;
+  return /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(scopeSheet) ? `${scopeSheet}!${name}` : `'${scopeSheet.replace(/'/g, "''")}'!${name}`;
+}
+
+/** `ref` is `Sheet!cells`, or `=formula` for a name defined by a formula. */
+function makeNamedRangeNode(id: string, workbookName: string, name: string, ref: string, scope?: 'workbook' | 'sheet', scopeSheet?: string): Node<NodeData> {
   return {
     id,
     type: 'sheet',
@@ -518,7 +528,7 @@ function makeNamedRangeNode(id: string, workbookName: string, name: string, cell
       isFileNode: false,
       isNamedRange: true,
       namedRangeName: name,
-      namedRangeRef: `${targetSheet}!${cells}`,
+      namedRangeRef: ref,
       namedRangeScope: scope,
       namedRangeScopeSheet: scopeSheet,
       isTable: false,

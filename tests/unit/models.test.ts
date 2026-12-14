@@ -132,7 +132,7 @@ describe('actuarial reserving', () => {
     expect(lob).toMatchObject({ targetWorkbook: 'Assumptions.xlsx', targetSheet: 'Control' });
   });
 
-  it.fails('B2: names defined by formulas do not invent sheets', () => {
+  it('B2: names defined by formulas do not invent sheets', () => {
     const ids = graph('actuarial-reserving').nodes.map((n) => n.id);
     expect(ids.filter((id) => id.includes('('))).toEqual([]);
   });
@@ -195,7 +195,7 @@ describe('annual budget', () => {
     expect(targets('annual-budget', 'Variance-Report.xlsx', 'Commentary')).toEqual(new Set(['!YTD Variance']));
   });
 
-  it.fails('B3: a sheet-scoped name resolves to its own sheet', () => {
+  it('B3: a sheet-scoped name resolves to its own sheet', () => {
     const jan = sheet('annual-budget', 'Budget-FY2026.xlsx', 'Jan');
     const monthNum = jan.references.filter((r) => r.namedRangeName === 'MonthNum');
     expect(monthNum.length).toBe(0); // MonthNum on Jan points at Jan!$B$2, a within-sheet reference

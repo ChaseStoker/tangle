@@ -87,20 +87,7 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
   if (selectedNodes.length === 0 && !selectedEdge) return null;
   const isMulti = selectedNodes.length > 1;
 
-  const panelStyle: React.CSSProperties = {
-    position: 'absolute',
-    bottom: 16, right: 16,
-    zIndex: 20,
-    width: 300,
-    maxHeight: 'calc(100% - 32px)',
-    overflowY: 'auto',
-    pointerEvents: 'auto',
-    background: C.bgPanel,
-    border: `1px solid ${C.border}`,
-    borderRadius: 16,
-    boxShadow: '0 24px 64px rgba(0,0,0,0.7)',
-    fontSize: 13,
-  };
+  const panelStyle: React.CSSProperties = { fontSize: 13 };
 
   const actionBtnStyle = (active: boolean): React.CSSProperties => ({
     display: 'flex', alignItems: 'center', gap: 5,
@@ -114,14 +101,12 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
   });
 
   return (
-    <div data-testid="detail-panel" className="glass-panel" style={panelStyle}>
+    <div data-testid="detail-panel" style={panelStyle}>
       {/* Header */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '10px 14px',
+        padding: '14px 16px 10px',
         borderBottom: `1px solid ${C.border}`,
-        background: C.surface,
-        position: 'sticky', top: 0, zIndex: 1,
       }}>
         <span data-testid="detail-panel-title" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
           {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.access ? accessLabel(node.data.access) : node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named Range' : 'Sheet') : 'References'}
@@ -260,8 +245,8 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onFocus, foc
                     </span>
                   )}
                 </div>
-                {/* Address breakdown */}
-                {node.data.namedRangeRef && (() => {
+                {/* Address breakdown; a name defined by a formula (=OFFSET(...)) has none */}
+                {node.data.namedRangeRef && !node.data.namedRangeRef.startsWith('=') && (() => {
                   const bangIdx = node.data.namedRangeRef!.indexOf('!');
                   const sheet = bangIdx >= 0 ? node.data.namedRangeRef!.slice(0, bangIdx) : undefined;
                   const range = bangIdx >= 0 ? node.data.namedRangeRef!.slice(bangIdx + 1) : node.data.namedRangeRef!;
