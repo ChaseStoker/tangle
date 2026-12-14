@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildGraph } from '../../src/lib/graph';
 import { parseWorkbookFromBuffer } from '../../src/lib/parser';
@@ -12,7 +12,7 @@ const DIR = join(__dirname, '../fixtures/real-world');
 
 function parse(path: string): WorkbookFile {
   const bytes = readFileSync(path);
-  const name = path.split('/').pop()!;
+  const name = basename(path);
   return parseWorkbookFromBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), name, name);
 }
 
