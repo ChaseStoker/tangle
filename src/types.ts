@@ -6,6 +6,8 @@ export interface SheetReference {
   sourceCell: string;
   namedRangeName?: string; // set when this ref was detected via a named range
   tableName?: string;      // set when this ref was detected via an Excel table
+  /** The name is defined in targetWorkbook ([1]!Name). An empty targetSheet means the link did not say where it points. */
+  externalName?: boolean;
 }
 
 export interface NamedRange {

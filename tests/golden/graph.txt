@@ -1,35 +1,34 @@
 ## acme graph LR namedRanges+tables=false hidden=[]
-digest fcf93151d5a0e561
+digest 920ff2b6422c1edf
 node Assumptions.xlsx::Global @60,863.5 in=0 out=12
-node Assumptions.xlsx::Rates @380,782 in=1 out=2
-node Assumptions.xlsx::Scenarios @380,548.25 in=2 out=0
-node Assumptions.xlsx::P&L (Draft) @380,182.25 in=1 out=0
-node Cost-Model.xlsx::COGS @1340,834.25 in=3 out=5
+node Assumptions.xlsx::Rates @380,426.75 in=1 out=3
+node Assumptions.xlsx::Scenarios @700,161.5 in=2 out=0
+node Assumptions.xlsx::P&L (Draft) @380,90 in=1 out=0
+node Cost-Model.xlsx::COGS @1340,832.75 in=3 out=5
 node Cost-Model.xlsx::OpEx @1340,670.5 in=3 out=5
 node Cost-Model.xlsx::Trends @1660,60 in=2 out=0
-node Dashboard.xlsx::KPIs @2940,1301.75 in=10 out=0
-node Financials.xlsx::Working @1660,223 in=3 out=0
-node Financials.xlsx::P&L @1980,671.25 in=5 out=5
-node Financials.xlsx::BalanceSheet @1660,1189.5 in=5 out=5
-node Financials.xlsx::CashFlow @2300,1372.5 in=3 out=3
-node Financials.xlsx::Ratios @2300,253 in=2 out=0
-node People.xlsx::Headcount @380,925 in=1 out=2
-node People.xlsx::Compensation @700,1006.5 in=2 out=2
-node People.xlsx::Summary @1020,925.75 in=2 out=2
-node Revenue-Model.xlsx::Products @380,325.25 in=0 out=2
+node Dashboard.xlsx::KPIs @2940,1250.25 in=10 out=0
+node Financials.xlsx::Working @1660,233 in=3 out=0
+node Financials.xlsx::P&L @1980,660.5 in=5 out=5
+node Financials.xlsx::BalanceSheet @1660,1138.75 in=5 out=5
+node Financials.xlsx::CashFlow @2300,1321.75 in=3 out=3
+node Financials.xlsx::Ratios @2300,293.75 in=2 out=0
+node People.xlsx::Headcount @380,874.25 in=1 out=2
+node People.xlsx::Compensation @700,955.75 in=2 out=2
+node People.xlsx::Summary @1020,915 in=2 out=2
+node Revenue-Model.xlsx::Products @380,283.75 in=0 out=2
 node Revenue-Model.xlsx::Volume @700,365.25 in=1 out=1
-node Revenue-Model.xlsx::Pricing @700,549.75 in=2 out=2
+node Revenue-Model.xlsx::Pricing @700,559 in=2 out=2
 node Revenue-Model.xlsx::Revenue @1020,375.25 in=2 out=6
-node Revenue-Model.xlsx::Mix Analysis @1340,313.75 in=3 out=0
-node Valuation.xlsx::DCF @2620,1454 in=3 out=2
-node Valuation.xlsx::Sensitivity @2940,1615.5 in=1 out=0
-node Valuation.xlsx::Comparables @2300,599.75 in=2 out=0
-node Assumptions.xlsx::Global:Scenarios @60,140.75 in=0 out=1
+node Revenue-Model.xlsx::Mix Analysis @1340,283.75 in=3 out=0
+node Valuation.xlsx::DCF @2620,1403.25 in=3 out=2
+node Valuation.xlsx::Sensitivity @2940,1564.75 in=1 out=0
+node Valuation.xlsx::Comparables @2300,589 in=2 out=0
 node [file]2 @2620,60 in=0 out=1
-node [file]1 @1980,365.25 in=0 out=1
+node [file]1 @1980,406 in=0 out=1
 edge Assumptions.xlsx::Global -> Assumptions.xlsx::Rates internal refs=15
-edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=15
-edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=16
+edge Assumptions.xlsx::Rates -> Assumptions.xlsx::Scenarios internal refs=1
 edge Assumptions.xlsx::Global -> Assumptions.xlsx::P&L (Draft) internal refs=3
 edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
 edge Assumptions.xlsx::Rates -> Cost-Model.xlsx::COGS cross-file refs=5
@@ -169,37 +168,36 @@ edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
 edge [file]1 -> Valuation.xlsx::Comparables external refs=1
 
 ## acme graph TB namedRanges+tables=false hidden=[]
-digest 337d2e432ec6bc7f
-node Assumptions.xlsx::Global @605,60 in=0 out=12
-node Assumptions.xlsx::Rates @726,224 in=1 out=2
-node Assumptions.xlsx::Scenarios @484,224 in=2 out=0
+digest ca19cdda0e546760
+node Assumptions.xlsx::Global @363,60 in=0 out=12
+node Assumptions.xlsx::Rates @484,224 in=1 out=3
+node Assumptions.xlsx::Scenarios @0,388 in=2 out=0
 node Assumptions.xlsx::P&L (Draft) @0,224 in=1 out=0
-node Cost-Model.xlsx::COGS @726,716 in=3 out=5
-node Cost-Model.xlsx::OpEx @484,716 in=3 out=5
-node Cost-Model.xlsx::Trends @242,880 in=2 out=0
-node Dashboard.xlsx::KPIs @363,1536 in=10 out=0
-node Financials.xlsx::Working @484,880 in=3 out=0
-node Financials.xlsx::P&L @605,1044 in=5 out=5
-node Financials.xlsx::BalanceSheet @726,880 in=5 out=5
-node Financials.xlsx::CashFlow @726,1208 in=3 out=3
-node Financials.xlsx::Ratios @242,1208 in=2 out=0
-node People.xlsx::Headcount @968,224 in=1 out=2
+node Cost-Model.xlsx::COGS @605,716 in=3 out=5
+node Cost-Model.xlsx::OpEx @363,716 in=3 out=5
+node Cost-Model.xlsx::Trends @121,880 in=2 out=0
+node Dashboard.xlsx::KPIs @242,1536 in=10 out=0
+node Financials.xlsx::Working @363,880 in=3 out=0
+node Financials.xlsx::P&L @484,1044 in=5 out=5
+node Financials.xlsx::BalanceSheet @605,880 in=5 out=5
+node Financials.xlsx::CashFlow @605,1208 in=3 out=3
+node Financials.xlsx::Ratios @121,1208 in=2 out=0
+node People.xlsx::Headcount @726,224 in=1 out=2
 node People.xlsx::Compensation @726,388 in=2 out=2
-node People.xlsx::Summary @605,552 in=2 out=2
+node People.xlsx::Summary @484,552 in=2 out=2
 node Revenue-Model.xlsx::Products @242,224 in=0 out=2
 node Revenue-Model.xlsx::Volume @242,388 in=1 out=1
 node Revenue-Model.xlsx::Pricing @484,388 in=2 out=2
-node Revenue-Model.xlsx::Revenue @363,552 in=2 out=6
-node Revenue-Model.xlsx::Mix Analysis @242,716 in=3 out=0
-node Valuation.xlsx::DCF @605,1372 in=3 out=2
-node Valuation.xlsx::Sensitivity @605,1536 in=1 out=0
-node Valuation.xlsx::Comparables @484,1208 in=2 out=0
-node Assumptions.xlsx::Global:Scenarios @363,60 in=0 out=1
-node [file]2 @363,1372 in=0 out=1
-node [file]1 @363,1044 in=0 out=1
+node Revenue-Model.xlsx::Revenue @242,552 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @121,716 in=3 out=0
+node Valuation.xlsx::DCF @484,1372 in=3 out=2
+node Valuation.xlsx::Sensitivity @484,1536 in=1 out=0
+node Valuation.xlsx::Comparables @363,1208 in=2 out=0
+node [file]2 @242,1372 in=0 out=1
+node [file]1 @242,1044 in=0 out=1
 edge Assumptions.xlsx::Global -> Assumptions.xlsx::Rates internal refs=15
-edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=15
-edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=16
+edge Assumptions.xlsx::Rates -> Assumptions.xlsx::Scenarios internal refs=1
 edge Assumptions.xlsx::Global -> Assumptions.xlsx::P&L (Draft) internal refs=3
 edge Revenue-Model.xlsx::Revenue -> Cost-Model.xlsx::COGS cross-file refs=20
 edge Assumptions.xlsx::Rates -> Cost-Model.xlsx::COGS cross-file refs=5
@@ -339,46 +337,45 @@ edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
 edge [file]1 -> Valuation.xlsx::Comparables external refs=1
 
 ## acme graph LR namedRanges+tables=true hidden=[]
-digest 80a2029f6d09015e
-node Assumptions.xlsx::Global @60,1633 in=0 out=21
-node Assumptions.xlsx::Rates @700,1163.25 in=3 out=2
-node Assumptions.xlsx::Scenarios @700,499 in=8 out=0
-node Assumptions.xlsx::P&L (Draft) @700,1653.75 in=3 out=0
-node Cost-Model.xlsx::COGS @1660,2275.75 in=3 out=5
-node Cost-Model.xlsx::OpEx @1660,2835.5 in=3 out=5
-node Cost-Model.xlsx::Trends @1980,2651.75 in=2 out=0
-node Dashboard.xlsx::KPIs @3260,2641.75 in=10 out=0
-node Financials.xlsx::Working @1980,2172.75 in=3 out=0
-node Financials.xlsx::P&L @2300,2581 in=5 out=5
-node Financials.xlsx::BalanceSheet @1980,2835.5 in=5 out=5
-node Financials.xlsx::CashFlow @2620,2886.25 in=3 out=3
-node Financials.xlsx::Ratios @2620,2723.25 in=2 out=0
-node People.xlsx::Headcount @700,2417.25 in=1 out=2
-node People.xlsx::Compensation @1020,2946.25 in=2 out=2
-node People.xlsx::Summary @1340,2723.25 in=2 out=2
-node Revenue-Model.xlsx::Products @700,2142.75 in=0 out=2
-node Revenue-Model.xlsx::Volume @1020,1163.25 in=1 out=1
-node Revenue-Model.xlsx::Pricing @1020,2315.75 in=2 out=2
-node Revenue-Model.xlsx::Revenue @1340,2011.25 in=2 out=6
-node Revenue-Model.xlsx::Mix Analysis @1660,2132.75 in=3 out=0
-node Valuation.xlsx::DCF @2940,2560.25 in=3 out=2
-node Valuation.xlsx::Sensitivity @3260,2396.5 in=1 out=0
-node Valuation.xlsx::Comparables @2620,2397.25 in=2 out=0
-node [nr]Assumptions.xlsx::GrowthRate @380,1347 in=1 out=1
-node [nr]Assumptions.xlsx::InflationRate @380,1061 in=1 out=1
-node [nr]Assumptions.xlsx::HeadcountGrowth @380,1204 in=1 out=1
-node [nr]Assumptions.xlsx::RevenueGrowthLow @380,775 in=1 out=1
-node [nr]Assumptions.xlsx::RevenueGrowthMid @380,632 in=1 out=1
-node [nr]Assumptions.xlsx::RevenueGrowthHigh @380,918 in=1 out=1
-node [nr]Assumptions.xlsx::TaxRate @380,489 in=1 out=1
-node [nr]Assumptions.xlsx::EffectiveTaxRate @380,1490 in=1 out=2
-node [nr]Assumptions.xlsx::WACCRate @380,203 in=1 out=1
-node [nr]Assumptions.xlsx::TerminalGrowth @380,346 in=1 out=1
-node Assumptions.xlsx::Global:Scenarios @380,60 in=0 out=1
-node [nr]Assumptions.xlsx::BaseRevenue @380,1633 in=1 out=1
-node [nr]Assumptions.xlsx::BaseGrowth @380,1776 in=1 out=1
-node [file]2 @2940,2152.75 in=0 out=1
-node [file]1 @2300,1939 in=0 out=1
+digest 598d74582c2c5cbd
+node Assumptions.xlsx::Global @60,1282.5 in=0 out=22
+node Assumptions.xlsx::Rates @700,1395.5 in=3 out=3
+node Assumptions.xlsx::Scenarios @1020,886.5 in=9 out=0
+node Assumptions.xlsx::P&L (Draft) @700,60 in=3 out=0
+node Cost-Model.xlsx::COGS @1660,1833 in=3 out=5
+node Cost-Model.xlsx::OpEx @1660,1670 in=3 out=5
+node Cost-Model.xlsx::Trends @1980,1008 in=2 out=0
+node Dashboard.xlsx::KPIs @3260,2270.5 in=10 out=0
+node Financials.xlsx::Working @1980,1171 in=3 out=0
+node Financials.xlsx::P&L @2300,1680.75 in=5 out=5
+node Financials.xlsx::BalanceSheet @1980,2159 in=5 out=5
+node Financials.xlsx::CashFlow @2620,2342 in=3 out=3
+node Financials.xlsx::Ratios @2620,1231.75 in=2 out=0
+node People.xlsx::Headcount @700,1894.5 in=1 out=2
+node People.xlsx::Compensation @1020,1976 in=2 out=2
+node People.xlsx::Summary @1340,1904.5 in=2 out=2
+node Revenue-Model.xlsx::Products @700,1252.5 in=0 out=2
+node Revenue-Model.xlsx::Volume @1020,1354 in=1 out=1
+node Revenue-Model.xlsx::Pricing @1020,1548.5 in=2 out=2
+node Revenue-Model.xlsx::Revenue @1340,1364 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @1660,1252.5 in=3 out=0
+node Valuation.xlsx::DCF @2940,2423.5 in=3 out=2
+node Valuation.xlsx::Sensitivity @3260,2585 in=1 out=0
+node Valuation.xlsx::Comparables @2620,1609.25 in=2 out=0
+node [nr]Assumptions.xlsx::GrowthRate @380,1600 in=1 out=1
+node [nr]Assumptions.xlsx::InflationRate @380,1232.5 in=1 out=1
+node [nr]Assumptions.xlsx::HeadcountGrowth @380,1395.5 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthLow @700,886.5 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthMid @700,743.5 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthHigh @700,1029.5 in=1 out=1
+node [nr]Assumptions.xlsx::TaxRate @700,600.5 in=1 out=1
+node [nr]Assumptions.xlsx::EffectiveTaxRate @380,519 in=1 out=2
+node [nr]Assumptions.xlsx::WACCRate @700,294.5 in=1 out=1
+node [nr]Assumptions.xlsx::TerminalGrowth @700,437.5 in=1 out=1
+node [nr]Assumptions.xlsx::BaseRevenue @380,70 in=1 out=1
+node [nr]Assumptions.xlsx::BaseGrowth @380,213 in=1 out=1
+node [file]2 @2940,1008 in=0 out=1
+node [file]1 @2300,1344 in=0 out=1
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::GrowthRate named-range refs=5
 edge [nr]Assumptions.xlsx::GrowthRate -> Assumptions.xlsx::Rates named-range refs=5
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::InflationRate named-range refs=5
@@ -399,7 +396,8 @@ edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::WACCRate named-range refs
 edge [nr]Assumptions.xlsx::WACCRate -> Assumptions.xlsx::Scenarios named-range refs=3
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::TerminalGrowth named-range refs=3
 edge [nr]Assumptions.xlsx::TerminalGrowth -> Assumptions.xlsx::Scenarios named-range refs=3
-edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Rates -> Assumptions.xlsx::Scenarios internal refs=1
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::BaseRevenue named-range refs=1
 edge [nr]Assumptions.xlsx::BaseRevenue -> Assumptions.xlsx::P&L (Draft) named-range refs=1
 edge [nr]Assumptions.xlsx::EffectiveTaxRate -> Assumptions.xlsx::P&L (Draft) named-range refs=1
@@ -543,46 +541,45 @@ edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
 edge [file]1 -> Valuation.xlsx::Comparables external refs=1
 
 ## acme graph TB namedRanges+tables=true hidden=[]
-digest 6833ca811aeea23f
-node Assumptions.xlsx::Global @1331,60 in=0 out=21
-node Assumptions.xlsx::Rates @1089,504 in=3 out=2
-node Assumptions.xlsx::Scenarios @847,504 in=8 out=0
-node Assumptions.xlsx::P&L (Draft) @1331,504 in=3 out=0
-node Cost-Model.xlsx::COGS @1331,996 in=3 out=5
-node Cost-Model.xlsx::OpEx @1573,996 in=3 out=5
-node Cost-Model.xlsx::Trends @1331,1160 in=2 out=0
-node Dashboard.xlsx::KPIs @1452,1816 in=10 out=0
-node Financials.xlsx::Working @1089,1160 in=3 out=0
-node Financials.xlsx::P&L @1452,1324 in=5 out=5
-node Financials.xlsx::BalanceSheet @1573,1160 in=5 out=5
-node Financials.xlsx::CashFlow @1573,1488 in=3 out=3
-node Financials.xlsx::Ratios @1331,1488 in=2 out=0
-node People.xlsx::Headcount @1815,504 in=1 out=2
-node People.xlsx::Compensation @1573,668 in=2 out=2
-node People.xlsx::Summary @1452,832 in=2 out=2
-node Revenue-Model.xlsx::Products @1573,504 in=0 out=2
-node Revenue-Model.xlsx::Volume @1089,668 in=1 out=1
-node Revenue-Model.xlsx::Pricing @1331,668 in=2 out=2
-node Revenue-Model.xlsx::Revenue @1210,832 in=2 out=6
-node Revenue-Model.xlsx::Mix Analysis @1089,996 in=3 out=0
-node Valuation.xlsx::DCF @1452,1652 in=3 out=2
-node Valuation.xlsx::Sensitivity @1210,1816 in=1 out=0
-node Valuation.xlsx::Comparables @1089,1488 in=2 out=0
-node [nr]Assumptions.xlsx::GrowthRate @2178,224 in=1 out=1
-node [nr]Assumptions.xlsx::InflationRate @1694,224 in=1 out=1
-node [nr]Assumptions.xlsx::HeadcountGrowth @1936,224 in=1 out=1
-node [nr]Assumptions.xlsx::RevenueGrowthLow @1210,224 in=1 out=1
-node [nr]Assumptions.xlsx::RevenueGrowthMid @968,224 in=1 out=1
-node [nr]Assumptions.xlsx::RevenueGrowthHigh @1452,224 in=1 out=1
-node [nr]Assumptions.xlsx::TaxRate @726,224 in=1 out=1
-node [nr]Assumptions.xlsx::EffectiveTaxRate @2420,224 in=1 out=2
-node [nr]Assumptions.xlsx::WACCRate @242,224 in=1 out=1
-node [nr]Assumptions.xlsx::TerminalGrowth @484,224 in=1 out=1
-node Assumptions.xlsx::Global:Scenarios @0,224 in=0 out=1
-node [nr]Assumptions.xlsx::BaseRevenue @2662,224 in=1 out=1
-node [nr]Assumptions.xlsx::BaseGrowth @1331,340 in=1 out=1
-node [file]2 @1210,1652 in=0 out=1
-node [file]1 @1210,1324 in=0 out=1
+digest a0ed2c2e8be162a2
+node Assumptions.xlsx::Global @1089,60 in=0 out=22
+node Assumptions.xlsx::Rates @1936,388 in=3 out=3
+node Assumptions.xlsx::Scenarios @726,552 in=9 out=0
+node Assumptions.xlsx::P&L (Draft) @0,388 in=3 out=0
+node Cost-Model.xlsx::COGS @1331,880 in=3 out=5
+node Cost-Model.xlsx::OpEx @1089,880 in=3 out=5
+node Cost-Model.xlsx::Trends @847,1044 in=2 out=0
+node Dashboard.xlsx::KPIs @968,1700 in=10 out=0
+node Financials.xlsx::Working @1089,1044 in=3 out=0
+node Financials.xlsx::P&L @1210,1208 in=5 out=5
+node Financials.xlsx::BalanceSheet @1331,1044 in=5 out=5
+node Financials.xlsx::CashFlow @1331,1372 in=3 out=3
+node Financials.xlsx::Ratios @847,1372 in=2 out=0
+node People.xlsx::Headcount @2178,388 in=1 out=2
+node People.xlsx::Compensation @1452,552 in=2 out=2
+node People.xlsx::Summary @1210,716 in=2 out=2
+node Revenue-Model.xlsx::Products @1694,388 in=0 out=2
+node Revenue-Model.xlsx::Volume @968,552 in=1 out=1
+node Revenue-Model.xlsx::Pricing @1210,552 in=2 out=2
+node Revenue-Model.xlsx::Revenue @968,716 in=2 out=6
+node Revenue-Model.xlsx::Mix Analysis @847,880 in=3 out=0
+node Valuation.xlsx::DCF @1210,1536 in=3 out=2
+node Valuation.xlsx::Sensitivity @1210,1700 in=1 out=0
+node Valuation.xlsx::Comparables @1089,1372 in=2 out=0
+node [nr]Assumptions.xlsx::GrowthRate @1694,224 in=1 out=1
+node [nr]Assumptions.xlsx::InflationRate @1210,224 in=1 out=1
+node [nr]Assumptions.xlsx::HeadcountGrowth @1452,224 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthLow @1210,388 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthMid @968,388 in=1 out=1
+node [nr]Assumptions.xlsx::RevenueGrowthHigh @1452,388 in=1 out=1
+node [nr]Assumptions.xlsx::TaxRate @726,388 in=1 out=1
+node [nr]Assumptions.xlsx::EffectiveTaxRate @968,224 in=1 out=2
+node [nr]Assumptions.xlsx::WACCRate @242,388 in=1 out=1
+node [nr]Assumptions.xlsx::TerminalGrowth @484,388 in=1 out=1
+node [nr]Assumptions.xlsx::BaseRevenue @484,224 in=1 out=1
+node [nr]Assumptions.xlsx::BaseGrowth @726,224 in=1 out=1
+node [file]2 @968,1536 in=0 out=1
+node [file]1 @968,1208 in=0 out=1
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::GrowthRate named-range refs=5
 edge [nr]Assumptions.xlsx::GrowthRate -> Assumptions.xlsx::Rates named-range refs=5
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::InflationRate named-range refs=5
@@ -603,7 +600,8 @@ edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::WACCRate named-range refs
 edge [nr]Assumptions.xlsx::WACCRate -> Assumptions.xlsx::Scenarios named-range refs=3
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::TerminalGrowth named-range refs=3
 edge [nr]Assumptions.xlsx::TerminalGrowth -> Assumptions.xlsx::Scenarios named-range refs=3
-edge Assumptions.xlsx::Global:Scenarios -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Global -> Assumptions.xlsx::Scenarios internal refs=1
+edge Assumptions.xlsx::Rates -> Assumptions.xlsx::Scenarios internal refs=1
 edge Assumptions.xlsx::Global -> [nr]Assumptions.xlsx::BaseRevenue named-range refs=1
 edge [nr]Assumptions.xlsx::BaseRevenue -> Assumptions.xlsx::P&L (Draft) named-range refs=1
 edge [nr]Assumptions.xlsx::EffectiveTaxRate -> Assumptions.xlsx::P&L (Draft) named-range refs=1

@@ -1,5 +1,9 @@
 import * as XLSX from 'xlsx';
 import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, ExcelTable } from '../types';
+import {
+  CELL_LIKE_SHEET_RE, WorkbookParts, readExternalLinks, readTables, repairSharedFormulas, splitSheetRef,
+  type ExternalLink,
+} from './workbookParts';
 
 // ── Supported Excel file types ───────────────────────────────────────────────
 export const EXCEL_EXTENSIONS = ['.xlsx', '.xls', '.xlsm', '.xlsb'];
@@ -27,79 +31,43 @@ const REF_3D_RE = new RegExp(
   'g',
 );
 
-// ── External link resolution ────────────────────────────────────────────────
+// External defined name: [1]!Name or '[1]'!Name (not a function call)
+const EXTERNAL_NAME_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([\p{L}_\\][\p{L}\p{N}_.]*)(?![\p{L}\p{N}_.([!])/gu;
 
-// Excel stores external references as [1], [2], etc. — numeric indices that map
-// to externalLink1.xml, externalLink2.xml, etc. inside the xlsx zip.
-// The .rels file for each link contains the actual filename.
-// File entry from SheetJS bookFiles — could be a raw buffer, a string, or an
-// object with a `.content` property (CFB container entry).
-interface CfbEntry { content: ArrayBuffer | Uint8Array; [k: string]: unknown }
+/** Whether `index` falls inside [...], such as a structured reference's column list. */
+function insideBrackets(formula: string, index: number): boolean {
+  let depth = 0;
+  for (let i = 0; i < index; i++) {
+    if (formula[i] === "'" && depth > 0) i++; // '[ or '] escapes a bracket in a column name
+    else if (formula[i] === '[') depth++;
+    else if (formula[i] === ']' && depth > 0) depth--;
+  }
+  return depth > 0;
+}
 
 function unescapeQuotedSheetName(sheetName: string): string {
   return sheetName.replace(/''/g, "'");
 }
 
-function readFileEntry(entry: unknown): string | null {
-  if (!entry) return null;
-  if (typeof entry === 'string') return entry;
-  if (entry instanceof Uint8Array || entry instanceof ArrayBuffer) {
-    return new TextDecoder().decode(entry);
-  }
-  // CFB-style object with .content
-  const obj = entry as CfbEntry;
-  if (obj.content) {
-    if (typeof obj.content === 'string') return obj.content;
-    if (obj.content instanceof Uint8Array || obj.content instanceof ArrayBuffer) {
-      return new TextDecoder().decode(obj.content);
-    }
-    // Node Buffer (extends Uint8Array but may not pass instanceof in all contexts)
-    if (typeof (obj.content as { toString?: (enc: string) => string }).toString === 'function') {
-      return (obj.content as { toString: (enc: string) => string }).toString('utf8');
-    }
-  }
-  return null;
+// ── External links ──────────────────────────────────────────────────────────
+
+function linkFiles(links: Map<string, ExternalLink>): Map<string, string> {
+  return new Map([...links].map(([index, link]) => [index, link.file]));
 }
 
+/** Link index as formulas write it ("1" in [1]Sheet!A1) → the linked file's name. */
 export function buildExternalLinkMap(wb: XLSX.WorkBook): Map<string, string> {
-  const map = new Map<string, string>(); // "1" → "Assumptions.xlsx"
-  const files = (wb as unknown as Record<string, unknown>).files as Record<string, unknown> | undefined;
-  if (!files) return map;
-
-  for (let i = 1; i <= 20; i++) {
-    const relsPath = `xl/externalLinks/_rels/externalLink${i}.xml.rels`;
-    const xml = readFileEntry(files[relsPath]);
-    if (!xml) break;
-
-    // Extract Target="..." from Relationship elements
-    const targets: string[] = [];
-    const relRe = /Target="([^"]+)"/g;
-    let m: RegExpExecArray | null;
-    while ((m = relRe.exec(xml)) !== null) {
-      targets.push(m[1]);
-    }
-
-    // Pick the shortest/simplest target (relative filename) or fall back to first
-    let filename: string | null = null;
-    for (const t of targets) {
-      const clean = t.replace(/\\/g, '/');
-      const basename = clean.split('/').pop() ?? clean;
-      if (!filename || (!t.startsWith('file:') && basename.length > 0)) {
-        filename = basename;
-      }
-    }
-
-    if (filename) {
-      map.set(String(i), filename);
-    }
-  }
-
-  return map;
+  return linkFiles(readExternalLinks(new WorkbookParts(wb)));
 }
 
 // ── Named range extraction ───────────────────────────────────────────────────
 
-export function extractNamedRanges(wb: XLSX.WorkBook): NamedRange[] {
+/**
+ * Defined names. A name that points into another workbook (`[2]Control!$B$5`)
+ * gets that workbook as its target, resolved through `linkMap` when the
+ * qualifier is a link index.
+ */
+export function extractNamedRanges(wb: XLSX.WorkBook, linkMap: Map<string, string> = new Map()): NamedRange[] {
   const names = (wb.Workbook?.Names ?? []) as Array<{
     Name?: string;
     Ref?: string;
@@ -113,33 +81,33 @@ export function extractNamedRanges(wb: XLSX.WorkBook): NamedRange[] {
     if (entry.Name.startsWith('_xlnm.') || entry.Name.startsWith('_xlnm\\')) continue;
 
     const ref = entry.Ref;
-    // Parse the ref: could be "Sheet1!A1:B10" or "'Sheet Name'!C3" or just "A1:B10"
+    // Parse the ref: could be "Sheet1!A1:B10", "'Sheet Name'!C3", "[2]Control!$B$5" or just "A1:B10"
     let targetSheet = '';
+    let targetWorkbook: string | null = null;
     let cells = ref;
 
-    const bangIdx = ref.indexOf('!');
-    if (bangIdx !== -1) {
-      let sheetPart = ref.slice(0, bangIdx);
-      cells = ref.slice(bangIdx + 1);
-      // Strip surrounding quotes from sheet name
-      if (sheetPart.startsWith("'") && sheetPart.endsWith("'")) {
-        sheetPart = unescapeQuotedSheetName(sheetPart.slice(1, -1));
+    const split = splitSheetRef(ref);
+    if (split) {
+      targetSheet = split.sheet;
+      cells = split.cells;
+      if (split.workbook) targetWorkbook = linkMap.get(split.workbook) ?? split.workbook;
+    } else {
+      const bangIdx = ref.indexOf('!');
+      if (bangIdx !== -1) {
+        let sheetPart = ref.slice(0, bangIdx);
+        cells = ref.slice(bangIdx + 1);
+        // Strip surrounding quotes from sheet name
+        if (sheetPart.startsWith("'") && sheetPart.endsWith("'")) {
+          sheetPart = unescapeQuotedSheetName(sheetPart.slice(1, -1));
+        }
+        targetSheet = sheetPart;
       }
-      targetSheet = sheetPart;
     }
 
     const scope: 'workbook' | 'sheet' = entry.Sheet != null ? 'sheet' : 'workbook';
     const scopeSheet = entry.Sheet != null ? (wb.SheetNames[entry.Sheet] ?? undefined) : undefined;
 
-    ranges.push({
-      name: entry.Name,
-      ref,
-      targetSheet,
-      targetWorkbook: null, // named ranges are local to the workbook
-      cells,
-      scope,
-      scopeSheet,
-    });
+    ranges.push({ name: entry.Name, ref, targetSheet, targetWorkbook, cells, scope, scopeSheet });
   }
 
   return ranges;
@@ -147,7 +115,14 @@ export function extractNamedRanges(wb: XLSX.WorkBook): NamedRange[] {
 
 // ── Excel table extraction ───────────────────────────────────────────────────
 
-export function extractTables(wb: XLSX.WorkBook): ExcelTable[] {
+/**
+ * Excel tables. SheetJS Community Edition does not read table parts, so they
+ * come from the zip (`xl/tables/*.xml`); a SheetJS build that exposes
+ * `!tables` on a sheet is used when the zip has none.
+ */
+export function extractTables(wb: XLSX.WorkBook, parts: WorkbookParts = new WorkbookParts(wb)): ExcelTable[] {
+  const fromParts = readTables(parts, wb.SheetNames);
+  if (fromParts.length > 0) return fromParts;
   const tables: ExcelTable[] = [];
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName] as Record<string, unknown>;
@@ -162,7 +137,6 @@ export function extractTables(wb: XLSX.WorkBook): ExcelTable[] {
     }[]) {
       if (!entry.ref) continue;
       const name = entry.displayName ?? entry.name ?? 'Table';
-      // Extract column names if SheetJS exposes them in the table metadata
       let columns: string[] | undefined;
       if (Array.isArray(entry.columns) && entry.columns.length > 0) {
         const names = entry.columns.map((c) =>
@@ -206,6 +180,7 @@ export function extractReferences(
   namedRangeMap: Map<string, NamedRange>,
   tableMap: Map<string, ExcelTable> = new Map(),
   sheetNames: readonly string[] = [],
+  externalLinks: ReadonlyMap<string, ExternalLink> = new Map(),
 ): { references: SheetReference[]; workload: SheetWorkload } {
   const refs: SheetReference[] = [];
   const workload: SheetWorkload = { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 };
@@ -232,11 +207,14 @@ export function extractReferences(
   // Also match plain TableName\b when not followed by ( (to catch full-table references)
   let tableRe: RegExp | null = null;
   if (tableMap.size > 0) {
-    const escaped = Array.from(tableMap.values()).map((t) =>
-      t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-    );
-    // Match TableName[ (structured ref) or TableName\b not followed by (
-    tableRe = new RegExp(`\\b(${escaped.join('|')})(?:\\[|\\b(?!\\())`, 'gi');
+    // Longest names first, so Sales.Total wins over Sales
+    const escaped = Array.from(tableMap.values())
+      .map((t) => t.name)
+      .sort((x, y) => y.length - x.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // TableName[ (structured ref, also Query.Result[) or TableName not followed
+    // by more of a name, a function call or a sheet qualifier
+    tableRe = new RegExp(`(?<![\\w.])(${escaped.join('|')})(?:\\[|(?![\\w(!]))`, 'gi');
   }
 
   for (const [cellAddr, cell] of Object.entries(sheet)) {
@@ -247,6 +225,14 @@ export function extractReferences(
     // Mask string literals so regex passes don't produce false-positive refs
     // from ref-like patterns inside "..." segments. Keep original for display.
     const maskedFormula = maskStringLiterals(formula);
+    // For the local name and table passes, external names ([1]!Total) and
+    // quoted sheet names ('Sales Data'!A1) are blanked too
+    let namesFormula = maskedFormula.includes(']!')
+      ? maskedFormula.replace(EXTERNAL_NAME_RE, (m) => ' '.repeat(m.length))
+      : maskedFormula;
+    if (namesFormula.includes("'")) {
+      namesFormula = namesFormula.replace(/'(?:[^']|'')*'(?=!)/g, (m) => ' '.repeat(m.length));
+    }
 
     workload.totalFormulas++;
 
@@ -288,6 +274,22 @@ export function extractReferences(
       byTarget.get(key)!.cells.push(cellRange);
     }
 
+    // A 3D reference covers every sheet from the first to the last in workbook
+    // order. An external one records only its two ends, since that workbook's
+    // sheet order is unknown. For a local unquoted one (Jan:Dec!A1) the first
+    // pass has already recorded the end sheet.
+    function add3D(external: string | null, startSheet: string, endSheet: string, cellRange: string, withEnd: boolean) {
+      addFormulaReference(external, startSheet, cellRange);
+      if (external || withEnd) addFormulaReference(external, endSheet, cellRange);
+      if (external) return;
+      const a = sheetIndex.get(startSheet.toLowerCase());
+      const b = sheetIndex.get(endSheet.toLowerCase());
+      if (a === undefined || b === undefined) return;
+      for (let i = Math.min(a, b) + 1; i < Math.max(a, b); i++) {
+        addFormulaReference(null, sheetNames[i], cellRange);
+      }
+    }
+
     // External 3D references ([Book.xlsx]Jan:Mar!A1) are recorded in the 3D
     // pass below, so the first pass skips the end sheet it would otherwise take
     // for a local one.
@@ -307,11 +309,14 @@ export function extractReferences(
       }
       const at = match.index;
       if (externalSpans3D.some(([start, end]) => at > start && at < end)) continue;
-      addFormulaReference(
-        wbQuoted ?? wbUnquoted ?? null,
-        sheetQuoted ? unescapeQuotedSheetName(sheetQuoted) : sheetUnquoted,
-        cellRange,
-      );
+      const targetSheet = sheetQuoted ? unescapeQuotedSheetName(sheetQuoted) : sheetUnquoted;
+      // Sheet names cannot contain ':', so a quoted 'Jan:Dec' is a 3D span.
+      const colon = sheetQuoted ? targetSheet.indexOf(':') : -1;
+      if (colon !== -1) {
+        add3D(wbQuoted ?? null, targetSheet.slice(0, colon), targetSheet.slice(colon + 1), cellRange, true);
+        continue;
+      }
+      addFormulaReference(wbQuoted ?? wbUnquoted ?? null, targetSheet, cellRange);
     }
 
     MALFORMED_EXT_QUOTED_RE.lastIndex = 0;
@@ -324,8 +329,11 @@ export function extractReferences(
     if (namedRangeRe) {
       namedRangeRe.lastIndex = 0;
       let nrMatch: RegExpExecArray | null;
-      while ((nrMatch = namedRangeRe.exec(maskedFormula)) !== null) {
+      while ((nrMatch = namedRangeRe.exec(namesFormula)) !== null) {
         const matchedName = nrMatch[0];
+        if (insideBrackets(namesFormula, nrMatch.index)) continue; // a column header: T[Rate]
+        // [1]!Name is an external name, read below
+        if (maskedFormula.slice(Math.max(0, nrMatch.index - 2), nrMatch.index) === ']!') continue;
         const nr = namedRangeMap.get(matchedName.toLowerCase());
         if (!nr) continue;
         // Skip if the named range targets the same sheet (within-sheet ref)
@@ -352,7 +360,8 @@ export function extractReferences(
     if (tableRe) {
       tableRe.lastIndex = 0;
       let tMatch: RegExpExecArray | null;
-      while ((tMatch = tableRe.exec(maskedFormula)) !== null) {
+      while ((tMatch = tableRe.exec(namesFormula)) !== null) {
+        if (insideBrackets(namesFormula, tMatch.index)) continue; // a column header: Sales[Revenue]
         const matchedName = tMatch[1] ?? tMatch[0].replace(/\[$/, '');
         const table = tableMap.get(matchedName.toLowerCase());
         if (!table) continue;
@@ -384,29 +393,39 @@ export function extractReferences(
       }
     }
 
-    // 3D references cover every sheet from the first to the last in workbook
-    // order. For a local one the first pass already recorded the end sheet;
-    // this records the start sheet and, when both ends are in sheetNames, the
-    // sheets in between. An external one records only its two ends, against
-    // that workbook, since its sheet order is unknown. All go through the same
-    // target-keyed path as plain refs.
     REF_3D_RE.lastIndex = 0;
     while ((match = REF_3D_RE.exec(maskedFormula)) !== null) {
       const [, startQuoted, endQuoted, startUnquoted, endUnquoted, cellRange] = match;
-      const startSheet = startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted;
-      const endSheet = endQuoted ? unescapeQuotedSheetName(endQuoted) : endUnquoted;
-      const external = externalWorkbookBefore(maskedFormula, match.index);
-      addFormulaReference(external, startSheet, cellRange);
-      if (external) {
-        addFormulaReference(external, endSheet, cellRange);
-        continue;
-      }
-      const a = sheetIndex.get(startSheet.toLowerCase());
-      const b = sheetIndex.get(endSheet.toLowerCase());
-      if (a === undefined || b === undefined) continue;
-      for (let i = Math.min(a, b) + 1; i < Math.max(a, b); i++) {
-        addFormulaReference(null, sheetNames[i], cellRange);
-      }
+      add3D(
+        externalWorkbookBefore(maskedFormula, match.index),
+        startQuoted ? unescapeQuotedSheetName(startQuoted) : startUnquoted,
+        endQuoted ? unescapeQuotedSheetName(endQuoted) : endUnquoted,
+        cellRange,
+        false,
+      );
+    }
+
+    // External defined names: [1]!TotalIBNR. The link part usually caches
+    // where the name points; when it does not, the sheet is left empty and
+    // buildGraph resolves the name against the loaded workbook.
+    EXTERNAL_NAME_RE.lastIndex = 0;
+    while ((match = EXTERNAL_NAME_RE.exec(maskedFormula)) !== null) {
+      const [, wbQuoted, wbUnquoted, name] = match;
+      const index = wbQuoted ?? wbUnquoted;
+      const link = externalLinks.get(index);
+      const targetWorkbook = link?.file ?? linkMap.get(index) ?? index;
+      const cached = link?.names.get(name.toLowerCase());
+      const key = `XN|${name.toLowerCase()}|${targetWorkbook}`;
+      if (byTarget.has(key)) continue;
+      byTarget.set(key, {
+        targetWorkbook,
+        targetSheet: cached?.sheet ?? '',
+        cells: [cached?.cells ?? name],
+        formula: formulaText,
+        sourceCell: cellAddr,
+        namedRangeName: name,
+        externalName: true,
+      });
     }
 
     for (const ref of byTarget.values()) {
@@ -430,14 +449,17 @@ export function extractReferences(
  */
 export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fileId: string): WorkbookFile {
   const wb = XLSX.read(data, { type: 'array', cellFormula: true, bookFiles: true });
-  const linkMap = buildExternalLinkMap(wb);
-  const namedRanges = extractNamedRanges(wb);
+  const parts = new WorkbookParts(wb);
+  const externalLinks = readExternalLinks(parts);
+  const linkMap = linkFiles(externalLinks);
+  repairCellLikeSheetNames(wb, parts, externalLinks);
+  const namedRanges = extractNamedRanges(wb, linkMap);
   // Build lookup map: lowercase name → NamedRange
   const namedRangeMap = new Map<string, NamedRange>();
   for (const nr of namedRanges) {
     namedRangeMap.set(nr.name.toLowerCase(), nr);
   }
-  const tables = extractTables(wb);
+  const tables = extractTables(wb, parts);
   // Build lookup map: lowercase name → ExcelTable
   const tableMap = new Map<string, ExcelTable>();
   for (const t of tables) {
@@ -445,9 +467,21 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
   }
   const sheets: ParsedSheet[] = wb.SheetNames.map((sheetName) => {
     const { references, workload } = extractReferences(
-      wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap, wb.SheetNames,
+      wb.Sheets[sheetName], sheetName, fileName, linkMap, namedRangeMap, tableMap, wb.SheetNames, externalLinks,
     );
     return { workbookName: fileName, sheetName, references, workload };
   });
   return { id: fileId, name: fileName, originalName: fileName, sheets, namedRanges, tables };
+}
+
+/** Undo SheetJS's shifting of sheet names like Q1 or M01 in shared formulas. */
+function repairCellLikeSheetNames(wb: XLSX.WorkBook, parts: WorkbookParts, externalLinks: Map<string, ExternalLink>) {
+  const cellLike = [...wb.SheetNames, ...[...externalLinks.values()].flatMap((l) => l.sheetNames)]
+    .filter((name) => CELL_LIKE_SHEET_RE.test(name));
+  if (cellLike.length === 0) return;
+  const paths = parts.sheetPaths();
+  for (const sheetName of wb.SheetNames) {
+    const path = paths.get(sheetName);
+    if (path && wb.Sheets[sheetName]) repairSharedFormulas(parts, path, wb.Sheets[sheetName], [...new Set(cellLike)]);
+  }
 }

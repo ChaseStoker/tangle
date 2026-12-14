@@ -30,7 +30,7 @@ For a bigger portfolio, `TANGLE_LARGE_LOANS=5000 node tests/fixtures/models/gene
 | --- | --- |
 | Cross-sheet references, quoted sheet names with spaces, `&` and `'` | every set; `'Shareholders'' Equity'!C9` and `'PP&E Schedule'` in three-statement |
 | External references by link index, quoted and unquoted | every set except large |
-| More than 20 external links (B4) | `Group-Consolidation.xlsx` links 25 files |
+| More than 20 external links | `Group-Consolidation.xlsx` links 25 files |
 | 3D references `Jan:Dec!C5`, `Q1:Q4!C12` | `Budget-FY2026.xlsx`, `Actuals-FY2026.xlsx` |
 | External 3D reference `[1]Jan:Dec!H5` | `Variance-Report.xlsx`, YTD Variance |
 | Quoted 3D reference `'Month 01:Month 36'!C402` | `Loan-Portfolio-Large.xlsx`, Summary |
