@@ -39,7 +39,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "fixtures:generate": "node tests/fixtures/generate.ts"
+    "fixtures:generate": "node tests/fixtures/generate.ts",
+    "fixtures:models": "node tests/fixtures/models/generate.ts"
   },
   "dependencies": {
     "@dagrejs/dagre": "^2.0.4",

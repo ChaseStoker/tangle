@@ -73,6 +73,7 @@ How an import becomes a graph: FilePanel reads each file, `parseWorkbookFromBuff
 ## Tests
 
 - Unit tests are `tests/unit/*.test.ts`; end-to-end tests are `tests/e2e/*.spec.ts`. The fixture workbooks come from `npm run fixtures:generate`.
+- `tests/fixtures/models/` holds realistic multi-file models (reserving, life pricing, three-statement, budget, a 26-file consolidation, a large portfolio) from `npm run fixtures:models`; its README lists what each one exercises. `models.test.ts` checks them and records the result in `tests/golden/models.txt`. Re-record with `npx vitest run tests/unit/models.test.ts -u`. Known parser gaps there are `it.fails` tests; a fix that makes one pass turns it into a plain `it`.
 - Rule tests turn the decisions above into failures:
   - `layers.test.ts`: the dependency rule
   - `version.test.ts`: the versions agree
@@ -103,5 +104,10 @@ Release tags are protected: a published tag never moves. Fix a bad release with 
   - B2: named ranges defined by formulas are not resolved.
   - B3: sheet-scoped names can resolve to the wrong scope.
   - B4: only the first 20 external links are read.
+  - B5: Excel tables are not read (SheetJS Community Edition does not expose table parts), so structured references like `GL[Amount]` give no edge.
+  - B6: a name that points into another workbook (`[1]Control!$B$5`) becomes a local sheet named `[1]Control`.
+  - B7: SheetJS shifts sheet names that look like cells (`Q1`, `M01`, `FY24`) when it expands shared formulas, so `SUM(Q1:Q4!C12)` filled right reads as `SUM(R1:R4!D12)` and invents sheets.
+  - B8: a quoted 3D reference (`'Month 01:Month 36'!C5`) is read as one sheet named `Month 01:Month 36`.
+  - B9: external defined names (`[1]!TotalIBNR`) give no reference.
 - Large workbooks parse on the main thread (#31).
 - The desktop app has no Content Security Policy (`csp: null`); see SECURITY.md.

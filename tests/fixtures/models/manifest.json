@@ -1,0 +1,260 @@
+{
+  "actuarial-reserving": {
+    "Claims-Data.xlsx": {
+      "sheets": 5,
+      "formulas": 704,
+      "tables": 1,
+      "names": 5
+    },
+    "Assumptions.xlsx": {
+      "sheets": 5,
+      "formulas": 44,
+      "tables": 1,
+      "names": 10
+    },
+    "Reserving-Model.xlsx": {
+      "sheets": 13,
+      "formulas": 840,
+      "tables": 0,
+      "names": 7
+    },
+    "Board-Exhibits.xlsx": {
+      "sheets": 4,
+      "formulas": 213,
+      "tables": 0,
+      "names": 0
+    }
+  },
+  "life-pricing": {
+    "Mortality-Tables.xlsx": {
+      "sheets": 4,
+      "formulas": 166,
+      "tables": 1,
+      "names": 4
+    },
+    "Lapse-Expense.xlsx": {
+      "sheets": 3,
+      "formulas": 1,
+      "tables": 1,
+      "names": 2
+    },
+    "Term-Pricing.xlsx": {
+      "sheets": 6,
+      "formulas": 675,
+      "tables": 0,
+      "names": 13
+    }
+  },
+  "three-statement": {
+    "Drivers.xlsx": {
+      "sheets": 5,
+      "formulas": 42,
+      "tables": 0,
+      "names": 10
+    },
+    "Operating-Model.xlsx": {
+      "sheets": 11,
+      "formulas": 627,
+      "tables": 0,
+      "names": 12
+    },
+    "DCF-Valuation.xlsx": {
+      "sheets": 4,
+      "formulas": 90,
+      "tables": 1,
+      "names": 2
+    },
+    "Board-Pack.xlsx": {
+      "sheets": 2,
+      "formulas": 40,
+      "tables": 0,
+      "names": 0
+    }
+  },
+  "annual-budget": {
+    "Budget-FY2026.xlsx": {
+      "sheets": 20,
+      "formulas": 1159,
+      "tables": 1,
+      "names": 21
+    },
+    "Actuals-FY2026.xlsx": {
+      "sheets": 14,
+      "formulas": 702,
+      "tables": 1,
+      "names": 0
+    },
+    "Variance-Report.xlsx": {
+      "sheets": 5,
+      "formulas": 95,
+      "tables": 0,
+      "names": 1
+    }
+  },
+  "group-consolidation": {
+    "Group-Consolidation.xlsx": {
+      "sheets": 6,
+      "formulas": 816,
+      "tables": 1,
+      "names": 1
+    },
+    "FX-Rates.xlsx": {
+      "sheets": 1,
+      "formulas": 0,
+      "tables": 0,
+      "names": 1
+    },
+    "Entity-01 UK Ltd.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-02 US Inc.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-03 Canada Corp.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-04 Deutschland GmbH.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-05 France SAS.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-06 Nederland BV.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-07 Espana SL.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-08 Italia Srl.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-09 Ireland DAC.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-10 Sverige AB.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-11 Norge AS.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-12 Danmark ApS.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-13 Schweiz AG.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-14 Polska Sp zoo.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-15 Japan KK.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-16 Singapore Pte.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-17 Australia Pty.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-18 NZ Ltd.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-19 India Pvt.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-20 Brasil Ltda.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-21 Mexico SA.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-22 South Africa Pty.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-23 Hong Kong Ltd.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    },
+    "Entity-24 UAE FZE.xlsx": {
+      "sheets": 3,
+      "formulas": 58,
+      "tables": 1,
+      "names": 0
+    }
+  },
+  "large": {
+    "Loan-Portfolio-Large.xlsx": {
+      "sheets": 40,
+      "formulas": 116150,
+      "tables": 1,
+      "names": 4
+    }
+  }
+}
