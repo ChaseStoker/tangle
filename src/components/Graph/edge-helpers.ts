@@ -16,6 +16,8 @@ export const EDGE_KINDS: Record<EdgeKind, { label: string; color: string }> = {
   external:      { label: 'External',    color: 'var(--tg-edge-external)' },
   'named-range': { label: 'Named range', color: 'var(--tg-edge-named)' },
   table:         { label: 'Table',       color: 'var(--tg-edge-table)' },
+  query:         { label: 'Query reads', color: 'var(--tg-edge-query)' },
+  writes:        { label: 'Query writes', color: 'var(--tg-edge-writes)' },
 };
 
 export const EDGE_KIND_ORDER = Object.keys(EDGE_KINDS) as EdgeKind[];

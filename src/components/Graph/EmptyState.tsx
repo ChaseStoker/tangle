@@ -26,7 +26,7 @@ export function EmptyState() {
           No files loaded
         </p>
         <p style={{ fontSize: 12, color: C.textMuted }}>
-          Upload Excel files to visualize references
+          Upload Excel files or Access databases to visualize references
         </p>
       </div>
     </div>

@@ -41,13 +41,16 @@
     "test:e2e": "playwright test",
     "fixtures:generate": "node tests/fixtures/generate.ts",
     "fixtures:models": "node tests/fixtures/models/generate.ts",
-    "fixtures:real-world": "node tests/fixtures/real-world/split.ts"
+    "fixtures:real-world": "node tests/fixtures/real-world/split.ts",
+    "fixtures:access": "node tests/fixtures/access/generate.ts"
   },
   "dependencies": {
     "@dagrejs/dagre": "^2.0.4",
     "@tailwindcss/vite": "^4.2.1",
     "@xyflow/react": "^12.10.1",
+    "buffer": "^6.0.3",
     "html-to-image": "^1.11.13",
+    "mdb-reader": "^3.2.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.2.1",

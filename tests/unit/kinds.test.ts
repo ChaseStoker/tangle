@@ -28,7 +28,7 @@ describe('nodeKind (one rule for canvas, detail panel and minimap)', () => {
 describe('EDGE_KINDS', () => {
   it('KIND-04: kindRecord covers every edge kind', () => {
     expect(Object.keys(kindRecord(0))).toEqual(EDGE_KIND_ORDER)
-    expect(EDGE_KIND_ORDER).toEqual(['internal', 'cross-file', 'external', 'named-range', 'table'])
+    expect(EDGE_KIND_ORDER).toEqual(['internal', 'cross-file', 'external', 'named-range', 'table', 'query', 'writes'])
     for (const kind of EDGE_KIND_ORDER) {
       expect(EDGE_KINDS[kind].label).not.toBe('')
       expect(EDGE_KINDS[kind].color).toMatch(/^var\(--tg-edge-/)

@@ -8,6 +8,28 @@ export interface SheetReference {
   tableName?: string;      // set when this ref was detected via an Excel table
   /** The name is defined in targetWorkbook ([1]!Name). An empty targetSheet means the link did not say where it points. */
   externalName?: boolean;
+  /**
+   * Set on Access query references. `reads`: the query reads the target.
+   * `writes`: the query changes the target (append, update, delete, make-table, DDL),
+   * so data flows from the query to the target.
+   */
+  flow?: 'reads' | 'writes';
+}
+
+/** What an object in an Access database is. */
+export type AccessObjectKind = 'table' | 'linked-table' | 'query';
+
+export type AccessQueryType =
+  | 'select' | 'crosstab' | 'union' | 'append' | 'update' | 'delete'
+  | 'make-table' | 'pass-through' | 'data-definition';
+
+export interface AccessObject {
+  kind: AccessObjectKind;
+  queryType?: AccessQueryType;
+  /** The query's SQL, rebuilt from MSysQueries. */
+  sql?: string;
+  /** Where a linked table's data lives: a file path, or an ODBC connection's label. */
+  linkedTo?: string;
 }
 
 export interface NamedRange {
@@ -33,6 +55,8 @@ export interface ParsedSheet {
   sheetName: string;
   references: SheetReference[];
   workload: SheetWorkload;
+  /** Set when the "sheet" is a table or query of an Access database. */
+  access?: AccessObject;
 }
 
 export interface WorkbookFile {
@@ -47,6 +71,8 @@ export interface WorkbookFile {
   sheets: ParsedSheet[];
   namedRanges: NamedRange[];
   tables: ExcelTable[];
+  /** Set for an Access database (.accdb, .mdb). Its sheets are its tables and queries. */
+  format?: 'access';
 }
 
 export interface SheetWorkload {

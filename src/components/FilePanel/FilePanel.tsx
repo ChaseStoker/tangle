@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import type { WorkbookFile } from '../../types';
-import { parseWorkbookFromBuffer, EXCEL_EXTENSIONS } from '../../lib/parser';
+import { isSupportedFile, parseFileFromBuffer, SUPPORTED_EXTENSIONS } from '../../lib/importFile';
 import { formatDuplicateImportNotice, resolveImportedWorkbooks } from './importUtils';
 import { C, alpha } from '../Graph/constants';
 
@@ -119,16 +119,14 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
     if (!files || files.length === 0) return;
     setError(null);
     setNotice(null);
-    const excelFiles = Array.from(files).filter((f) =>
-      EXCEL_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext)),
-    );
-    if (excelFiles.length === 0) {
-      setError('Only Excel files (.xlsx, .xls, .xlsm, .xlsb) are supported.');
+    const supportedFiles = Array.from(files).filter((f) => isSupportedFile(f.name));
+    if (supportedFiles.length === 0) {
+      setError('Only Excel files (.xlsx, .xls, .xlsm, .xlsb) and Access databases (.accdb, .mdb) are supported.');
       return;
     }
     // Read + parse each file independently so one bad file doesn't drop the batch.
     const settled = await Promise.allSettled(
-      excelFiles.map(async (f) => ({
+      supportedFiles.map(async (f) => ({
         file: f,
         buffer: await readFileAsBuffer(f),
       })),
@@ -140,12 +138,12 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
     for (let i = 0; i < settled.length; i++) {
       const result = settled[i];
       if (result.status === 'rejected') {
-        console.warn(`[tangle] read ${excelFiles[i].name}:`, result.reason);
-        failures.push(excelFiles[i].name);
+        console.warn(`[tangle] read ${supportedFiles[i].name}:`, result.reason);
+        failures.push(supportedFiles[i].name);
         continue;
       }
       try {
-        const parsed = parseWorkbookFromBuffer(result.value.buffer, result.value.file.name, crypto.randomUUID());
+        const parsed = parseFileFromBuffer(result.value.buffer, result.value.file.name, crypto.randomUUID());
         succeeded.push({ file: result.value.file, buffer: result.value.buffer, parsed });
       } catch (err) {
         console.warn(`[tangle] parse ${result.value.file.name}:`, err);
@@ -242,7 +240,7 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
             <IconUpload />
           </div>
           <p className="text-xs text-center leading-relaxed" style={{ color: C.textSecondary }}>
-            Drop <span style={{ color: C.textPrimary, fontWeight: 600 }}>Excel</span> files here
+            Drop <span style={{ color: C.textPrimary, fontWeight: 600 }}>Excel</span> or <span style={{ color: C.textPrimary, fontWeight: 600 }}>Access</span> files here
             <br />
             <span style={{ color: C.accent, opacity: dragging ? 1 : 0.7 }}>
               or click to browse
@@ -251,7 +249,7 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
           <input
             ref={inputRef}
             type="file"
-            accept=".xlsx,.xls,.xlsm,.xlsb"
+            accept={SUPPORTED_EXTENSIONS.join(',')}
             multiple
             className="hidden"
             onChange={(e) => {

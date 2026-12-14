@@ -1,6 +1,6 @@
 import Dagre from '@dagrejs/dagre';
 import type { Node, Edge } from '@xyflow/react';
-import type { WorkbookFile, EdgeReference, SheetWorkload } from '../types';
+import type { AccessObject, WorkbookFile, EdgeReference, SheetReference, SheetWorkload } from '../types';
 import { EXCEL_EXT_RE } from './parser';
 
 /** Strip any known Excel extension from a filename */
@@ -27,10 +27,13 @@ export type NodeData = {
   outgoingCount: number;
   incomingCount: number;
   workload: SheetWorkload | null;
+  /** Set when the node is a table, linked table or query of a loaded Access database. */
+  access?: AccessObject;
   [key: string]: unknown;
 };
 
-export type EdgeKind = 'internal' | 'cross-file' | 'external' | 'named-range' | 'table';
+/** `query`: a query reads a table or query of its own database. `writes`: an action query changes a table. */
+export type EdgeKind = 'internal' | 'cross-file' | 'external' | 'named-range' | 'table' | 'query' | 'writes';
 
 export type EdgeData = {
   references: EdgeReference[];
@@ -117,11 +120,15 @@ export function buildGraph(
 
   // Build workload lookup from all workbooks (including hidden, for resolution)
   const workloadMap = new Map<string, SheetWorkload>();
+  const accessMap = new Map<string, AccessObject>();
   for (const wb of workbooks) {
     for (const sheet of wb.sheets) {
       workloadMap.set(sheetNodeId(wb.name, sheet.sheetName), sheet.workload);
+      if (sheet.access) accessMap.set(sheetNodeId(wb.name, sheet.sheetName), sheet.access);
     }
   }
+  const sheetNode = (id: string, workbookName: string, sheetName: string) =>
+    makeSheetNode(id, workbookName, sheetName, workloadMap.get(id) ?? null, accessMap.get(id));
 
   // Build lookup maps for named range scope and table columns
   const namedRangeMap = new Map<string, { scope: 'workbook' | 'sheet'; scopeSheet?: string }>();
@@ -143,7 +150,7 @@ export function buildGraph(
       const id = sheetNodeId(wb.name, sheet.sheetName);
       uploadedSheetIds.add(id);
       if (!nodesMap.has(id)) {
-        nodesMap.set(id, makeSheetNode(id, wb.name, sheet.sheetName, workloadMap.get(id) ?? null));
+        nodesMap.set(id, sheetNode(id, wb.name, sheet.sheetName));
       }
     }
   }
@@ -160,11 +167,7 @@ export function buildGraph(
         const uploadedTargets = ref.targetWorkbook
           ? getMatchedWorkbooks(uploadedWorkbookAliases, ref.targetWorkbook)
           : [wb];
-        const edgeKind: EdgeKind = ref.targetWorkbook === null
-          ? 'internal'
-          : uploadedTargets.length > 0
-            ? 'cross-file'
-            : 'external';
+        const edgeKind = edgeKindOf(ref, uploadedTargets.length > 0);
 
         const edgeRef: EdgeReference = {
           sourceCell: ref.sourceCell,
@@ -189,7 +192,7 @@ export function buildGraph(
             }
             const dataSourceId = sheetNodeId(targetWorkbook.name, targetSheet);
             if (!nodesMap.has(dataSourceId)) {
-              nodesMap.set(dataSourceId, makeSheetNode(dataSourceId, targetWorkbook.name, targetSheet, workloadMap.get(dataSourceId) ?? null));
+              nodesMap.set(dataSourceId, sheetNode(dataSourceId, targetWorkbook.name, targetSheet));
             }
             if (dataSourceId !== consumerId) {
               dataSourceIds.push(dataSourceId);
@@ -244,8 +247,12 @@ export function buildGraph(
           for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, tableId, 'table', edgeRef);
           addRef(edgesMap, tableId, consumerId, 'table', edgeRef);
         } else {
-          // Standard direct edge: data SOURCE → data CONSUMER
-          for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, consumerId, edgeKind, edgeRef);
+          // Standard direct edge: data SOURCE → data CONSUMER. An action query
+          // is the source of the table it changes.
+          for (const dataSourceId of dataSourceIds) {
+            if (ref.flow === 'writes') addRef(edgesMap, consumerId, dataSourceId, edgeKind, edgeRef);
+            else addRef(edgesMap, dataSourceId, consumerId, edgeKind, edgeRef);
+          }
         }
       }
     }
@@ -394,11 +401,10 @@ function buildOverviewGraph(
         for (const target of targets) {
           const targetId = fileNodeId(target.workbookName);
           if (!nodesMap.has(targetId)) nodesMap.set(targetId, makeFileNode(targetId, target.workbookName, target.isExternal));
-          addRef(edgesMap, targetId, sourceFileId, target.isExternal ? 'external' : 'cross-file', {
-            sourceCell: ref.sourceCell,
-            targetCells: ref.cells,
-            formula: ref.formula,
-          });
+          const edgeRef = { sourceCell: ref.sourceCell, targetCells: ref.cells, formula: ref.formula };
+          const kind = edgeKindOf(ref, !target.isExternal);
+          if (ref.flow === 'writes') addRef(edgesMap, sourceFileId, targetId, kind, edgeRef);
+          else addRef(edgesMap, targetId, sourceFileId, kind, edgeRef);
         }
       }
     }
@@ -408,6 +414,12 @@ function buildOverviewGraph(
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+function edgeKindOf(ref: SheetReference, targetLoaded: boolean): EdgeKind {
+  if (ref.flow === 'writes') return 'writes';
+  if (ref.targetWorkbook === null) return ref.flow === 'reads' ? 'query' : 'internal';
+  return targetLoaded ? 'cross-file' : 'external';
+}
 
 function sheetNodeId(workbook: string, sheet: string): string {
   return `${workbook}::${sheet}`;
@@ -463,12 +475,15 @@ function finalize(
   return { nodes, edges };
 }
 
-function makeSheetNode(id: string, workbookName: string, sheetName: string, workload: SheetWorkload | null): Node<NodeData> {
+function makeSheetNode(id: string, workbookName: string, sheetName: string, workload: SheetWorkload | null, access?: AccessObject): Node<NodeData> {
   return {
     id,
     type: 'sheet',
     position: { x: 0, y: 0 },
-    data: { label: sheetName, workbookName, sheetName, isExternal: false, isFileNode: false, isNamedRange: false, isTable: false, outgoingCount: 0, incomingCount: 0, workload },
+    data: {
+      label: sheetName, workbookName, sheetName, isExternal: false, isFileNode: false, isNamedRange: false, isTable: false,
+      outgoingCount: 0, incomingCount: 0, workload, ...(access ? { access } : {}),
+    },
   };
 }
 

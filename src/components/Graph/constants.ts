@@ -1,4 +1,5 @@
 import type { NodeData } from '../../lib/graph';
+import type { AccessObject } from '../../types';
 
 // Design tokens — CSS custom properties defined in src/index.css and swapped
 // per theme via `:root[data-theme="..."]`. Values are var() strings (not hex)
@@ -49,6 +50,8 @@ export const C = {
   edgeExternal: 'var(--tg-edge-external)',
   edgeNamed: 'var(--tg-edge-named)',
   edgeTable: 'var(--tg-edge-table)',
+  edgeQuery: 'var(--tg-edge-query)',
+  edgeWrites: 'var(--tg-edge-writes)',
 } as const;
 
 export type NodeKind = 'sheet' | 'table' | 'named-range' | 'file';
@@ -67,6 +70,31 @@ const NODE_ACCENTS: Record<NodeKind, { color: string; dim: string; glow: string;
   'named-range': { color: C.emerald, dim: C.emeraldDim, glow: C.emeraldGlow, glowFaint: C.emeraldGlowFaint },
   file:          { color: C.amber,   dim: C.amberDim,   glow: C.amberGlow,   glowFaint: C.amberGlowFaint   },
 };
+
+const QUERY_TYPE_LABELS: Record<NonNullable<AccessObject['queryType']>, string> = {
+  select: 'Select query',
+  crosstab: 'Crosstab query',
+  union: 'Union query',
+  append: 'Append query',
+  update: 'Update query',
+  delete: 'Delete query',
+  'make-table': 'Make-table query',
+  'pass-through': 'Pass-through query',
+  'data-definition': 'Data-definition query',
+};
+
+/** What an Access object is, for its node chip and the detail panel: "Append query", "Linked table". */
+export function accessLabel(access: AccessObject): string {
+  if (access.kind === 'query') return QUERY_TYPE_LABELS[access.queryType ?? 'select'];
+  return access.kind === 'linked-table' ? 'Linked table' : 'Table';
+}
+
+/** Queries that change tables take the writes color; other queries the reads color. */
+export function accessColor(access: AccessObject): string {
+  if (access.kind !== 'query') return C.textSecondary;
+  const changes = ['append', 'update', 'delete', 'make-table', 'data-definition'].includes(access.queryType ?? 'select');
+  return changes ? C.edgeWrites : C.edgeQuery;
+}
 
 export function nodeAccent(data: NodeData) {
   return NODE_ACCENTS[nodeKind(data)];

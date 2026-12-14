@@ -1,0 +1,1213 @@
+==== claims-system/Claims_BE.accdb
+Claim Notes [table]
+tblAdjuster [table]
+tblClaim [table]
+tblPayment [table]
+tblPolicy [table]
+tblReserve [table]
+tlkpCause [table]
+graph: 7 nodes, 0 edges
+==== claims-system/Claims_FE.accdb
+tblParams [table]
+tmpClaimSummary [table]
+Claim Notes [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]Claim Notes
+tblAdjuster [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]tblAdjuster
+tblClaim [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]tblClaim
+tblPayment [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]tblPayment
+tblPolicy [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]tblPolicy
+tblReserve [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]tblReserve
+tlkpCause [linked-table] -> \\fileserver\Claims\Data\Claims_BE.accdb
+  reads linked table: [Claims_BE.accdb]tlkpCause
+xlsExposure [linked-table] -> C:\Actuarial\Reserving\Claims-Data.xlsx
+  reads linked table: [Claims-Data.xlsx]Exposure
+xlsLedger [linked-table] -> C:\Actuarial\Reserving\Claims-Data.xlsx
+  reads linked table: [Claims-Data.xlsx]Ledger!A1:K5000
+qapp_ArchiveToHistory [append]
+  reads FROM: tblClaimArchive_2025
+  writes INSERT INTO: [ClaimsHistory.accdb]tblClaimHistory
+    | INSERT INTO tblClaimHistory (ClaimID, ClaimNo) IN '\\fileserver\Claims\Archive\ClaimsHistory.accdb'
+    | SELECT tblClaimArchive_2025.ClaimID, tblClaimArchive_2025.ClaimNo
+    | FROM tblClaimArchive_2025;
+qapp_ClaimSummary [append]
+  reads FROM: qryUltimate
+  reads FROM: qryPaidByClaim
+  writes INSERT INTO: tmpClaimSummary
+    | INSERT INTO tmpClaimSummary (ClaimID, LOB, Paid, Incurred, Ultimate)
+    | SELECT qryUltimate.ClaimID, qryUltimate.LOB, qryPaidByClaim.Paid, qryUltimate.Incurred, qryUltimate.Ultimate
+    | FROM qryUltimate LEFT JOIN qryPaidByClaim ON (qryUltimate.ClaimID = qryPaidByClaim.ClaimID);
+qdel_ClaimSummary [delete]
+  writes DELETE FROM: tmpClaimSummary
+    | DELETE tmpClaimSummary.*
+    | FROM tmpClaimSummary;
+qmak_ClosedClaimsArchive [make-table]
+  reads FROM: tblClaim
+  writes SELECT INTO: tblClaimArchive_2025
+    | SELECT tblClaim.* INTO tblClaimArchive_2025
+    | FROM tblClaim
+    | WHERE (((tblClaim.Status)="Closed") AND ((Year([ReportDate]))=2025));
+qryAllTransactions_Union [union]
+  reads UNION: tblPayment
+  reads UNION: tblReserve
+    | SELECT ClaimID, PayDate AS TxnDate, Amount, "Payment" AS TxnType FROM tblPayment
+    | UNION ALL SELECT ClaimID, AsOf, CaseReserve, "Reserve" FROM [tblReserve] WHERE CaseReserve <> 0 ORDER BY 1
+qryCatClaims [select]
+  reads FROM: tblClaim
+  reads FROM: tlkpCause
+    | SELECT tblClaim.*
+    | FROM tblClaim INNER JOIN tlkpCause ON (tblClaim.CauseCode = tlkpCause.CauseCode)
+    | WHERE (((tlkpCause.Catastrophe)=True));
+qryClaimNotes_Recent [select]
+  reads FROM: Claim Notes
+  reads FROM: qryOpenClaims
+    | SELECT TOP 50 qryOpenClaims.ClaimNo, n.NoteDate, n.Note
+    | FROM [Claim Notes] AS n INNER JOIN qryOpenClaims ON (n.ClaimID = qryOpenClaims.ClaimID)
+    | ORDER BY n.NoteDate DESC;
+qryIncurred [select]
+  reads FROM: qryOpenClaims
+  reads FROM: qryPaidByClaim
+  reads FROM: qryLatestReserve
+    | SELECT qryOpenClaims.ClaimID, qryOpenClaims.LOB, Year([LossDate]) AS AccYear, Nz([Paid],0) AS PaidToDate, Nz([CaseReserve],0) AS CaseRes, [PaidToDate]+[CaseRes] AS Incurred
+    | FROM (qryOpenClaims LEFT JOIN qryPaidByClaim ON (qryOpenClaims.ClaimID = qryPaidByClaim.ClaimID)) LEFT JOIN qryLatestReserve ON (qryOpenClaims.ClaimID = qryLatestReserve.ClaimID);
+qryIncurredByYear_Crosstab [crosstab]
+  reads FROM: qryIncurred
+    | TRANSFORM Sum(qryIncurred.Incurred) AS SumOfIncurred
+    | SELECT qryIncurred.LOB AS LOB
+    | FROM qryIncurred
+    | GROUP BY qryIncurred.LOB
+    | PIVOT qryIncurred.AccYear;
+qryLargeLosses [select]
+  reads FROM: tblClaim
+  reads DSum: tblPayment
+    | PARAMETERS [Threshold] Currency;
+    | SELECT tblClaim.ClaimNo, tblClaim.Status, DSum("Amount","tblPayment","ClaimID=" & [ClaimID]) AS TotalPaid
+    | FROM tblClaim
+    | WHERE (((tblClaim.ClaimID) In (SELECT ClaimID FROM tblPayment GROUP BY ClaimID HAVING Sum(Amount) > [Threshold])));
+qryLatestReserve [select]
+  reads FROM: tblReserve
+    | SELECT r.ClaimID, r.CaseReserve, r.IBNRLoad
+    | FROM tblReserve AS r
+    | WHERE (((r.AsOf)=(SELECT Max(AsOf) FROM tblReserve AS r2 WHERE r2.ClaimID = r.ClaimID)));
+qryLedgerCheck [select]
+  reads FROM: xlsLedger
+  reads FROM: qryPaidByClaim
+    | SELECT xlsLedger.[Claim ID], xlsLedger.Paid AS LedgerPaid, qryPaidByClaim.Paid AS SystemPaid
+    | FROM xlsLedger LEFT JOIN qryPaidByClaim ON (xlsLedger.[Claim ID] = qryPaidByClaim.ClaimID)
+    | WHERE (((Abs(Nz([xlsLedger].[Paid],0)-Nz([qryPaidByClaim].[Paid],0)))>0.01));
+qryOpenClaims [select]
+  reads FROM: tblClaim
+  reads FROM: tblPolicy
+  reads FROM: tblAdjuster
+    | SELECT tblClaim.ClaimID, tblClaim.ClaimNo, tblPolicy.PolicyNo, tblPolicy.LOB, tblClaim.LossDate, tblAdjuster.AdjusterName
+    | FROM (tblClaim INNER JOIN tblPolicy ON (tblClaim.PolicyID = tblPolicy.PolicyID)) LEFT JOIN tblAdjuster ON (tblClaim.AdjusterID = tblAdjuster.AdjusterID)
+    | WHERE (((tblClaim.Status)="Open"))
+    | ORDER BY tblClaim.LossDate;
+qryPaidByClaim [select]
+  reads FROM: tblPayment
+    | SELECT tblPayment.ClaimID, Sum(tblPayment.Amount) AS Paid
+    | FROM tblPayment
+    | GROUP BY tblPayment.ClaimID;
+qryUltimate [select]
+  reads FROM: qryIncurred
+  reads FROM: xlsExposure
+  reads DLookUp: qryLatestReserve
+    | SELECT qryIncurred.ClaimID, qryIncurred.LOB, qryIncurred.Incurred, [Incurred]*Nz(DLookUp("IBNRLoad","qryLatestReserve","ClaimID=" & [ClaimID]),1) AS Ultimate
+    | FROM qryIncurred LEFT JOIN xlsExposure ON (qryIncurred.LOB = xlsExposure.LOB) AND (qryIncurred.AccYear = xlsExposure.AY);
+qupd_ReserveLoad [update]
+  reads FROM: tmpClaimSummary
+  reads DLookUp: tblParams
+  writes UPDATE: tblReserve
+    | UPDATE tblReserve INNER JOIN tmpClaimSummary ON (tblReserve.ClaimID = tmpClaimSummary.ClaimID)
+    | SET tblReserve.IBNRLoad = [tmpClaimSummary].[Ultimate]/[tmpClaimSummary].[Incurred]
+    | WHERE (((tmpClaimSummary.Incurred)<>0) AND ((tblReserve.AsOf)=CDate(DLookUp("ParamValue","tblParams","ParamName='ValuationDate'"))));
+graph: 31 nodes, 42 edges
+==== membership/Membership.mdb
+Attendance [table]
+Dues [table]
+Events [table]
+MailingLabels [table]
+Members [table]
+Donations_xls [linked-table] -> C:\My Documents\Club\Donations 2003.xls
+  reads linked table: [Donations 2003.xls]Sheet1
+Active Members [select]
+  reads FROM: Members
+    | SELECT DISTINCT Members.MemberID, [FirstName] & " " & [LastName] AS FullName, Members.City
+    | FROM Members
+    | WHERE (((Members.Active)=Yes))
+    | ORDER BY Members.LastName;
+Deactivate Lapsed [update]
+  reads subquery: Dues
+  writes UPDATE: Members
+    | UPDATE Members
+    | SET Members.Active = No
+    | WHERE (((Members.MemberID) Not In (SELECT MemberID FROM Dues WHERE Year >= Year(Date())-1)));
+Donors Who Are Members [select]
+  reads FROM: Donations_xls
+  reads FROM: Members
+    | SELECT m.MemberID, d.Amount
+    | FROM Donations_xls AS d INNER JOIN Members AS m ON (d.[Last Name] = m.LastName);
+Event Turnout [select]
+  reads FROM: Events
+  reads FROM: Attendance
+    | SELECT Events.EventName, Count(Attendance.MemberID) AS Attendees
+    | FROM Events LEFT JOIN Attendance ON (Events.EventID = Attendance.EventID)
+    | GROUP BY Events.EventName
+    | HAVING (((Count(Attendance.MemberID))>0));
+Make Labels [make-table]
+  reads FROM: Active Members
+  reads FROM: Members
+  writes SELECT INTO: MailingLabels
+    | SELECT [Active Members].FullName, Members.Address, [City] & " " & [Zip] AS CityZip INTO MailingLabels
+    | FROM [Active Members] INNER JOIN Members ON ([Active Members].MemberID = Members.MemberID);
+Unpaid Dues [select]
+  reads FROM: Active Members
+  reads FROM: Dues
+    | PARAMETERS [Which year?] Long;
+    | SELECT [Active Members].FullName, [Active Members].City
+    | FROM [Active Members] LEFT JOIN Dues ON ([Active Members].MemberID = Dues.MemberID) AND (Dues.Year = [Which year?])
+    | WHERE (((Dues.DuesID) Is Null));
+graph: 13 nodes, 13 edges
+==== gl-warehouse/GL_Warehouse.accdb
+factBalance [table]
+logLoad [table]
+mapAccount [table]
+stgBank [table]
+stgJournal [table]
+dbo_CostCenter [linked-table] -> Finance on FINSQL01 (ODBC)
+  reads linked table: [Finance on FINSQL01 (ODBC)]dbo.CostCenter
+dbo_GL_Account [linked-table] -> Finance on FINSQL01 (ODBC)
+  reads linked table: [Finance on FINSQL01 (ODBC)]dbo.GL_Account
+dbo_GL_Journal [linked-table] -> Finance on FINSQL01 (ODBC)
+  reads linked table: [Finance on FINSQL01 (ODBC)]dbo.GL_Journal
+txtBankFeed [linked-table] -> C:\Finance\Drops\bank_feed.csv
+  reads linked table: [bank_feed.csv]
+xlsGLExport [linked-table] -> C:\Finance\FY2026\Actuals-FY2026.xlsx
+  reads linked table: [Actuals-FY2026.xlsx]GL Export
+01_del_stgJournal [delete]
+  writes DELETE FROM: stgJournal
+    | DELETE stgJournal.*
+    | FROM stgJournal;
+02_app_stgJournal_SQL [append]
+  reads FROM: dbo_GL_Journal
+  reads FROM: dbo_GL_Account
+  writes INSERT INTO: stgJournal
+    | INSERT INTO stgJournal (Period, Account, CostCenter, Amount, Source)
+    | SELECT dbo_GL_Journal.Period, dbo_GL_Account.AccountNo, dbo_GL_Journal.CostCenter, dbo_GL_Journal.Amount, "SQL"
+    | FROM dbo_GL_Journal INNER JOIN dbo_GL_Account ON (dbo_GL_Journal.AccountKey = dbo_GL_Account.AccountKey)
+    | WHERE (((dbo_GL_Journal.Period)=[Forms]![frmLoad]![txtPeriod]));
+03_app_stgJournal_Excel [append]
+  reads FROM: xlsGLExport
+  writes INSERT INTO: stgJournal
+    | INSERT INTO stgJournal (Period, Account, CostCenter, Amount, Source)
+    | SELECT xlsGLExport.Period, xlsGLExport.Account, xlsGLExport.[Cost Centre], xlsGLExport.Amount, "Excel"
+    | FROM xlsGLExport;
+04_del_stgBank [delete]
+  writes DELETE FROM: stgBank
+    | DELETE stgBank.*
+    | FROM stgBank;
+05_app_stgBank [append]
+  reads FROM: txtBankFeed
+  writes INSERT INTO: stgBank
+    | INSERT INTO stgBank (TxnDate, Description, Amount)
+    | SELECT CDate([txtBankFeed].[F1]), txtBankFeed.F2, CDbl([txtBankFeed].[F3])
+    | FROM txtBankFeed;
+06_upd_FlipSigns [update]
+  reads FROM: mapAccount
+  writes UPDATE: stgJournal
+    | UPDATE stgJournal INNER JOIN mapAccount ON (stgJournal.Account = mapAccount.Account)
+    | SET stgJournal.Amount = [stgJournal].[Amount]*[mapAccount].[Sign];
+07_qryJournalMapped [select]
+  reads FROM: stgJournal
+  reads FROM: mapAccount
+  reads FROM: dbo_CostCenter
+    | SELECT stgJournal.Period, Nz([ReportLine],"Unmapped") AS Line, dbo_CostCenter.Name AS CostCenter, Sum(stgJournal.Amount) AS Total
+    | FROM (stgJournal LEFT JOIN mapAccount ON (stgJournal.Account = mapAccount.Account)) LEFT JOIN dbo_CostCenter ON (stgJournal.CostCenter = dbo_CostCenter.Code)
+    | GROUP BY stgJournal.Period, Nz([ReportLine],"Unmapped"), dbo_CostCenter.Name;
+08_app_factBalance [append]
+  reads FROM: 07_qryJournalMapped
+  writes INSERT INTO: factBalance
+    | INSERT INTO factBalance (Period, ReportLine, CostCenter, Amount)
+    | SELECT [07_qryJournalMapped].Period, [07_qryJournalMapped].Line, [07_qryJournalMapped].CostCenter, [07_qryJournalMapped].Total
+    | FROM [07_qryJournalMapped];
+09_app_logLoad [append]
+  reads DCount: factBalance
+  writes INSERT INTO: logLoad
+    | INSERT INTO logLoad (Step, RunAt, RowsAffected)
+    | VALUES ("factBalance", Now(), DCount("*","factBalance"));
+qddl_IndexFact [data-definition]
+  writes DDL: factBalance
+    | CREATE INDEX idxPeriodLine ON factBalance (Period, ReportLine);
+qptGLTrialBalance [pass-through]
+  reads EXEC: [Finance on FINSQL01 (ODBC)]dbo.usp_TrialBalance
+    | EXEC dbo.usp_TrialBalance @Period = '2026-11';
+qptOpenPOs [pass-through]
+  reads FROM: [Finance on FINSQL01 (ODBC)]dbo.PurchaseOrder
+  reads JOIN: [Finance on FINSQL01 (ODBC)]dbo.POLine
+    | SELECT po.PONumber, po.Vendor, SUM(l.Amount) AS Open
+    | FROM dbo.PurchaseOrder AS po
+    |   INNER JOIN dbo.POLine AS l ON l.POID = po.POID
+    | WHERE po.Status = 'Open'
+    | GROUP BY po.PONumber, po.Vendor;
+qryBankRec [select]
+  reads FROM: stgBank
+  reads subquery: stgJournal
+    | SELECT b.TxnDate, b.Amount, (SELECT Sum(Amount) FROM stgJournal WHERE Account = "1010") AS BookCash
+    | FROM stgBank AS b;
+qryBudgetFile [select]
+  reads FROM: [Budget.accdb]Budget
+    | SELECT Budget.*
+    | FROM [C:\Finance\FY2026\Budget.accdb].Budget;
+qryFactVsSQL [select]
+  reads FROM: factBalance
+  reads FROM: qptGLTrialBalance
+    | SELECT factBalance.ReportLine, factBalance.Amount, qptGLTrialBalance.Balance
+    | FROM factBalance LEFT JOIN qptGLTrialBalance ON (factBalance.ReportLine = qptGLTrialBalance.Line);
+qryUnmappedAccounts [select]
+  reads FROM: stgJournal
+  reads subquery: mapAccount
+    | SELECT stgJournal.Account
+    | FROM stgJournal
+    | WHERE (((stgJournal.Account) Not In (SELECT Account FROM mapAccount)))
+    | GROUP BY stgJournal.Account;
+graph: 30 nodes, 33 edges
+==== large/Reporting_Large.accdb
+tblSource00 [table]
+tblSource01 [table]
+tblSource02 [table]
+tblSource03 [table]
+tblSource04 [table]
+tblSource05 [table]
+tblSource06 [table]
+tblSource07 [table]
+tblSource08 [table]
+tblSource09 [table]
+tblSource10 [table]
+tblSource11 [table]
+tblSource12 [table]
+tblSource13 [table]
+tblSource14 [table]
+tblSource15 [table]
+tblSource16 [table]
+tblSource17 [table]
+tblSource18 [table]
+tblSource19 [table]
+tblSource20 [table]
+tblSource21 [table]
+tblSource22 [table]
+tblSource23 [table]
+tblSource24 [table]
+tblSource25 [table]
+tblSource26 [table]
+tblSource27 [table]
+tblSource28 [table]
+tblSource29 [table]
+tblSource30 [table]
+tblSource31 [table]
+tblSource32 [table]
+tblSource33 [table]
+tblSource34 [table]
+tblSource35 [table]
+tblSource36 [table]
+tblSource37 [table]
+tblSource38 [table]
+tblSource39 [table]
+qryL1_00 [select]
+  reads FROM: tblSource32
+  reads FROM: tblSource36
+qryL1_01 [select]
+  reads FROM: tblSource24
+  reads FROM: tblSource30
+qryL1_02 [select]
+  reads FROM: tblSource03
+  reads FROM: tblSource29
+qryL1_03 [select]
+  reads FROM: tblSource09
+  reads FROM: tblSource39
+qryL1_04 [select]
+  reads FROM: tblSource36
+  reads FROM: tblSource20
+qryL1_05 [select]
+  reads FROM: tblSource11
+  reads FROM: tblSource19
+qryL1_06 [select]
+  reads FROM: tblSource39
+  reads FROM: tblSource05
+qryL1_07 [select]
+  reads FROM: tblSource34
+  reads FROM: tblSource30
+qryL1_08 [select]
+  reads FROM: tblSource22
+  reads FROM: tblSource24
+qryL1_09 [select]
+  reads FROM: tblSource24
+  reads FROM: tblSource32
+qryL1_10 [select]
+  reads FROM: tblSource27
+  reads FROM: tblSource11
+qryL1_11 [select]
+  reads FROM: tblSource39
+  reads FROM: tblSource18
+qryL1_12 [select]
+  reads FROM: tblSource31
+  reads FROM: tblSource29
+qryL1_13 [select]
+  reads FROM: tblSource35
+  reads FROM: tblSource05
+qryL1_14 [select]
+  reads FROM: tblSource28
+  reads FROM: tblSource15
+qryL1_15 [select]
+  reads FROM: tblSource02
+  reads FROM: tblSource38
+qryL1_16 [select]
+  reads FROM: tblSource05
+qryL1_17 [select]
+  reads FROM: tblSource16
+  reads FROM: tblSource21
+qryL1_18 [select]
+  reads FROM: tblSource24
+  reads FROM: tblSource10
+qryL1_19 [select]
+  reads FROM: tblSource27
+  reads FROM: tblSource29
+qryL1_20 [select]
+  reads FROM: tblSource29
+  reads FROM: tblSource18
+qryL1_21 [select]
+  reads FROM: tblSource00
+  reads FROM: tblSource14
+qryL1_22 [select]
+  reads FROM: tblSource07
+  reads FROM: tblSource16
+qryL1_23 [select]
+  reads FROM: tblSource16
+  reads FROM: tblSource30
+qryL1_24 [select]
+  reads FROM: tblSource03
+  reads FROM: tblSource16
+qryL1_25 [select]
+  reads FROM: tblSource26
+  reads FROM: tblSource30
+qryL1_26 [select]
+  reads FROM: tblSource01
+  reads FROM: tblSource15
+qryL1_27 [select]
+  reads FROM: tblSource22
+  reads FROM: tblSource32
+qryL1_28 [select]
+  reads FROM: tblSource06
+  reads FROM: tblSource14
+qryL1_29 [select]
+  reads FROM: tblSource27
+  reads FROM: tblSource31
+qryL1_30 [select]
+  reads FROM: tblSource27
+  reads FROM: tblSource14
+qryL1_31 [select]
+  reads FROM: tblSource14
+  reads FROM: tblSource22
+qryL1_32 [select]
+  reads FROM: tblSource30
+  reads FROM: tblSource37
+qryL1_33 [select]
+  reads FROM: tblSource09
+  reads FROM: tblSource27
+qryL1_34 [select]
+  reads FROM: tblSource12
+  reads FROM: tblSource38
+qryL1_35 [select]
+  reads FROM: tblSource35
+  reads FROM: tblSource29
+qryL1_36 [select]
+  reads FROM: tblSource23
+  reads FROM: tblSource31
+qryL1_37 [select]
+  reads FROM: tblSource25
+  reads FROM: tblSource23
+qryL1_38 [select]
+  reads FROM: tblSource25
+  reads FROM: tblSource04
+qryL1_39 [select]
+  reads FROM: tblSource09
+  reads FROM: tblSource33
+qryL1_40 [select]
+  reads FROM: tblSource22
+  reads FROM: tblSource33
+qryL1_41 [select]
+  reads FROM: tblSource22
+  reads FROM: tblSource36
+qryL1_42 [select]
+  reads FROM: tblSource15
+  reads FROM: tblSource20
+qryL1_43 [select]
+  reads FROM: tblSource37
+  reads FROM: tblSource19
+qryL1_44 [select]
+  reads FROM: tblSource32
+  reads FROM: tblSource33
+qryL1_45 [select]
+  reads FROM: tblSource03
+  reads FROM: tblSource17
+qryL1_46 [select]
+  reads FROM: tblSource23
+  reads FROM: tblSource07
+qryL1_47 [select]
+  reads FROM: tblSource33
+  reads FROM: tblSource29
+qryL1_48 [select]
+  reads FROM: tblSource07
+qryL1_49 [select]
+  reads FROM: tblSource29
+  reads FROM: tblSource02
+qryL2_00 [select]
+  reads FROM: qryL1_47
+  reads FROM: qryL1_25
+qryL2_01 [select]
+  reads FROM: qryL1_00
+  reads FROM: qryL1_37
+qryL2_02 [select]
+  reads FROM: qryL1_42
+  reads FROM: qryL1_36
+qryL2_03 [select]
+  reads FROM: qryL1_37
+  reads FROM: qryL1_24
+qryL2_04 [select]
+  reads FROM: qryL1_10
+  reads FROM: qryL1_47
+qryL2_05 [select]
+  reads FROM: qryL1_45
+  reads FROM: qryL1_43
+qryL2_06 [select]
+  reads FROM: qryL1_36
+  reads FROM: qryL1_16
+qryL2_07 [select]
+  reads FROM: qryL1_48
+  reads FROM: qryL1_09
+qryL2_08 [select]
+  reads FROM: qryL1_37
+  reads FROM: qryL1_20
+qryL2_09 [select]
+  reads FROM: qryL1_34
+  reads FROM: qryL1_11
+qryL2_10 [select]
+  reads FROM: qryL1_41
+  reads FROM: qryL1_42
+qryL2_11 [select]
+  reads FROM: qryL1_37
+  reads FROM: qryL1_12
+qryL2_12 [select]
+  reads FROM: qryL1_33
+  reads FROM: qryL1_40
+qryL2_13 [select]
+  reads FROM: qryL1_46
+  reads FROM: qryL1_32
+qryL2_14 [select]
+  reads FROM: qryL1_32
+  reads FROM: qryL1_08
+qryL2_15 [select]
+  reads FROM: qryL1_31
+  reads FROM: qryL1_15
+qryL2_16 [select]
+  reads FROM: qryL1_45
+  reads FROM: qryL1_44
+qryL2_17 [select]
+  reads FROM: qryL1_25
+  reads FROM: qryL1_35
+qryL2_18 [select]
+  reads FROM: qryL1_36
+  reads FROM: qryL1_20
+qryL2_19 [select]
+  reads FROM: qryL1_35
+  reads FROM: qryL1_25
+qryL2_20 [select]
+  reads FROM: qryL1_11
+  reads FROM: qryL1_23
+qryL2_21 [select]
+  reads FROM: qryL1_17
+  reads FROM: qryL1_33
+qryL2_22 [select]
+  reads FROM: qryL1_46
+  reads FROM: qryL1_07
+qryL2_23 [select]
+  reads FROM: qryL1_41
+  reads FROM: qryL1_49
+qryL2_24 [select]
+  reads FROM: qryL1_07
+  reads FROM: qryL1_22
+qryL2_25 [select]
+  reads FROM: qryL1_48
+  reads FROM: qryL1_44
+qryL2_26 [select]
+  reads FROM: qryL1_16
+  reads FROM: qryL1_04
+qryL2_27 [select]
+  reads FROM: qryL1_38
+  reads FROM: qryL1_02
+qryL2_28 [select]
+  reads FROM: qryL1_15
+  reads FROM: qryL1_33
+qryL2_29 [select]
+  reads FROM: qryL1_47
+  reads FROM: qryL1_15
+qryL2_30 [select]
+  reads FROM: qryL1_40
+  reads FROM: qryL1_44
+qryL2_31 [select]
+  reads FROM: qryL1_17
+  reads FROM: qryL1_33
+qryL2_32 [select]
+  reads FROM: qryL1_22
+  reads FROM: qryL1_13
+qryL2_33 [select]
+  reads FROM: qryL1_36
+  reads FROM: qryL1_08
+qryL2_34 [select]
+  reads FROM: qryL1_48
+  reads FROM: qryL1_13
+qryL2_35 [select]
+  reads FROM: qryL1_49
+  reads FROM: qryL1_08
+qryL2_36 [select]
+  reads FROM: qryL1_11
+  reads FROM: qryL1_29
+qryL2_37 [select]
+  reads FROM: qryL1_10
+  reads FROM: qryL1_31
+qryL2_38 [select]
+  reads FROM: qryL1_35
+  reads FROM: qryL1_08
+qryL2_39 [select]
+  reads FROM: qryL1_31
+  reads FROM: qryL1_42
+qryL2_40 [select]
+  reads FROM: qryL1_09
+  reads FROM: qryL1_34
+qryL2_41 [select]
+  reads FROM: qryL1_48
+  reads FROM: qryL1_26
+qryL2_42 [select]
+  reads FROM: qryL1_14
+  reads FROM: qryL1_43
+qryL2_43 [select]
+  reads FROM: qryL1_42
+  reads FROM: qryL1_26
+qryL2_44 [select]
+  reads FROM: qryL1_08
+  reads FROM: qryL1_46
+qryL2_45 [select]
+  reads FROM: qryL1_19
+  reads FROM: qryL1_45
+qryL2_46 [select]
+  reads FROM: qryL1_44
+  reads FROM: qryL1_32
+qryL2_47 [select]
+  reads FROM: qryL1_39
+  reads FROM: qryL1_46
+qryL2_48 [select]
+  reads FROM: qryL1_28
+  reads FROM: qryL1_31
+qryL2_49 [select]
+  reads FROM: qryL1_14
+  reads FROM: qryL1_37
+qryL3_00 [select]
+  reads FROM: qryL2_07
+  reads FROM: qryL2_03
+qryL3_01 [select]
+  reads FROM: qryL2_02
+  reads FROM: qryL2_45
+qryL3_02 [select]
+  reads FROM: qryL2_19
+  reads FROM: qryL2_02
+qryL3_03 [select]
+  reads FROM: qryL2_46
+  reads FROM: qryL2_12
+qryL3_04 [select]
+  reads FROM: qryL2_44
+  reads FROM: qryL2_02
+qryL3_05 [select]
+  reads FROM: qryL2_08
+  reads FROM: qryL2_14
+qryL3_06 [select]
+  reads FROM: qryL2_48
+  reads FROM: qryL2_33
+qryL3_07 [select]
+  reads FROM: qryL2_45
+  reads FROM: qryL2_35
+qryL3_08 [select]
+  reads FROM: qryL2_33
+  reads FROM: qryL2_25
+qryL3_09 [select]
+  reads FROM: qryL2_31
+  reads FROM: qryL2_32
+qryL3_10 [select]
+  reads FROM: qryL2_43
+  reads FROM: qryL2_13
+qryL3_11 [select]
+  reads FROM: qryL2_03
+  reads FROM: qryL2_40
+qryL3_12 [select]
+  reads FROM: qryL2_29
+  reads FROM: qryL2_40
+qryL3_13 [select]
+  reads FROM: qryL2_13
+  reads FROM: qryL2_22
+qryL3_14 [select]
+  reads FROM: qryL2_42
+  reads FROM: qryL2_26
+qryL3_15 [select]
+  reads FROM: qryL2_20
+  reads FROM: qryL2_26
+qryL3_16 [select]
+  reads FROM: qryL2_06
+  reads FROM: qryL2_19
+qryL3_17 [select]
+  reads FROM: qryL2_00
+  reads FROM: qryL2_36
+qryL3_18 [select]
+  reads FROM: qryL2_14
+  reads FROM: qryL2_02
+qryL3_19 [select]
+  reads FROM: qryL2_36
+  reads FROM: qryL2_37
+qryL3_20 [select]
+  reads FROM: qryL2_23
+  reads FROM: qryL2_13
+qryL3_21 [select]
+  reads FROM: qryL2_19
+  reads FROM: qryL2_09
+qryL3_22 [select]
+  reads FROM: qryL2_37
+  reads FROM: qryL2_19
+qryL3_23 [select]
+  reads FROM: qryL2_42
+  reads FROM: qryL2_25
+qryL3_24 [select]
+  reads FROM: qryL2_22
+  reads FROM: qryL2_19
+qryL3_25 [select]
+  reads FROM: qryL2_13
+  reads FROM: qryL2_44
+qryL3_26 [select]
+  reads FROM: qryL2_17
+  reads FROM: qryL2_44
+qryL3_27 [select]
+  reads FROM: qryL2_34
+  reads FROM: qryL2_49
+qryL3_28 [select]
+  reads FROM: qryL2_16
+  reads FROM: qryL2_47
+qryL3_29 [select]
+  reads FROM: qryL2_23
+  reads FROM: qryL2_32
+qryL3_30 [select]
+  reads FROM: qryL2_11
+  reads FROM: qryL2_25
+qryL3_31 [select]
+  reads FROM: qryL2_15
+  reads FROM: qryL2_34
+qryL3_32 [select]
+  reads FROM: qryL2_09
+  reads FROM: qryL2_46
+qryL3_33 [select]
+  reads FROM: qryL2_07
+  reads FROM: qryL2_14
+qryL3_34 [select]
+  reads FROM: qryL2_42
+  reads FROM: qryL2_02
+qryL3_35 [select]
+  reads FROM: qryL2_14
+  reads FROM: qryL2_08
+qryL3_36 [select]
+  reads FROM: qryL2_22
+  reads FROM: qryL2_21
+qryL3_37 [select]
+  reads FROM: qryL2_15
+  reads FROM: qryL2_44
+qryL3_38 [select]
+  reads FROM: qryL2_21
+  reads FROM: qryL2_07
+qryL3_39 [select]
+  reads FROM: qryL2_03
+  reads FROM: qryL2_02
+qryL3_40 [select]
+  reads FROM: qryL2_42
+  reads FROM: qryL2_25
+qryL3_41 [select]
+  reads FROM: qryL2_08
+  reads FROM: qryL2_37
+qryL3_42 [select]
+  reads FROM: qryL2_42
+qryL3_43 [select]
+  reads FROM: qryL2_33
+  reads FROM: qryL2_43
+qryL3_44 [select]
+  reads FROM: qryL2_37
+  reads FROM: qryL2_33
+qryL3_45 [select]
+  reads FROM: qryL2_12
+  reads FROM: qryL2_16
+qryL3_46 [select]
+  reads FROM: qryL2_35
+  reads FROM: qryL2_10
+qryL3_47 [select]
+  reads FROM: qryL2_26
+  reads FROM: qryL2_27
+qryL3_48 [select]
+  reads FROM: qryL2_29
+  reads FROM: qryL2_45
+qryL3_49 [select]
+  reads FROM: qryL2_16
+  reads FROM: qryL2_07
+qryL4_00 [select]
+  reads FROM: qryL3_23
+  reads FROM: qryL3_21
+qryL4_01 [select]
+  reads FROM: qryL3_21
+  reads FROM: qryL3_28
+qryL4_02 [select]
+  reads FROM: qryL3_20
+  reads FROM: qryL3_40
+qryL4_03 [select]
+  reads FROM: qryL3_24
+  reads FROM: qryL3_14
+qryL4_04 [select]
+  reads FROM: qryL3_46
+  reads FROM: qryL3_47
+qryL4_05 [select]
+  reads FROM: qryL3_39
+  reads FROM: qryL3_04
+qryL4_06 [select]
+  reads FROM: qryL3_43
+  reads FROM: qryL3_46
+qryL4_07 [select]
+  reads FROM: qryL3_00
+  reads FROM: qryL3_11
+qryL4_08 [select]
+  reads FROM: qryL3_44
+  reads FROM: qryL3_03
+qryL4_09 [select]
+  reads FROM: qryL3_49
+  reads FROM: qryL3_14
+qryL4_10 [select]
+  reads FROM: qryL3_20
+  reads FROM: qryL3_09
+qryL4_11 [select]
+  reads FROM: qryL3_34
+  reads FROM: qryL3_10
+qryL4_12 [select]
+  reads FROM: qryL3_06
+  reads FROM: qryL3_38
+qryL4_13 [select]
+  reads FROM: qryL3_25
+  reads FROM: qryL3_24
+qryL4_14 [select]
+  reads FROM: qryL3_13
+  reads FROM: qryL3_15
+qryL4_15 [select]
+  reads FROM: qryL3_29
+  reads FROM: qryL3_07
+qryL4_16 [select]
+  reads FROM: qryL3_41
+  reads FROM: qryL3_25
+qryL4_17 [select]
+  reads FROM: qryL3_37
+  reads FROM: qryL3_15
+qryL4_18 [select]
+  reads FROM: qryL3_17
+  reads FROM: qryL3_48
+qryL4_19 [select]
+  reads FROM: qryL3_15
+  reads FROM: qryL3_38
+qryL4_20 [select]
+  reads FROM: qryL3_41
+qryL4_21 [select]
+  reads FROM: qryL3_25
+  reads FROM: qryL3_19
+qryL4_22 [select]
+  reads FROM: qryL3_24
+  reads FROM: qryL3_02
+qryL4_23 [select]
+  reads FROM: qryL3_02
+  reads FROM: qryL3_37
+qryL4_24 [select]
+  reads FROM: qryL3_39
+  reads FROM: qryL3_04
+qryL4_25 [select]
+  reads FROM: qryL3_06
+  reads FROM: qryL3_02
+qryL4_26 [select]
+  reads FROM: qryL3_36
+  reads FROM: qryL3_49
+qryL4_27 [select]
+  reads FROM: qryL3_39
+  reads FROM: qryL3_13
+qryL4_28 [select]
+  reads FROM: qryL3_14
+  reads FROM: qryL3_36
+qryL4_29 [select]
+  reads FROM: qryL3_27
+  reads FROM: qryL3_44
+qryL4_30 [select]
+  reads FROM: qryL3_33
+  reads FROM: qryL3_19
+qryL4_31 [select]
+  reads FROM: qryL3_29
+  reads FROM: qryL3_47
+qryL4_32 [select]
+  reads FROM: qryL3_10
+  reads FROM: qryL3_03
+qryL4_33 [select]
+  reads FROM: qryL3_40
+  reads FROM: qryL3_38
+qryL4_34 [select]
+  reads FROM: qryL3_49
+  reads FROM: qryL3_26
+qryL4_35 [select]
+  reads FROM: qryL3_44
+  reads FROM: qryL3_28
+qryL4_36 [select]
+  reads FROM: qryL3_09
+  reads FROM: qryL3_31
+qryL4_37 [select]
+  reads FROM: qryL3_33
+  reads FROM: qryL3_34
+qryL4_38 [select]
+  reads FROM: qryL3_06
+  reads FROM: qryL3_16
+qryL4_39 [select]
+  reads FROM: qryL3_46
+  reads FROM: qryL3_41
+qryL4_40 [select]
+  reads FROM: qryL3_08
+  reads FROM: qryL3_06
+qryL4_41 [select]
+  reads FROM: qryL3_13
+  reads FROM: qryL3_04
+qryL4_42 [select]
+  reads FROM: qryL3_33
+  reads FROM: qryL3_42
+qryL4_43 [select]
+  reads FROM: qryL3_23
+  reads FROM: qryL3_32
+qryL4_44 [select]
+  reads FROM: qryL3_01
+  reads FROM: qryL3_00
+qryL4_45 [select]
+  reads FROM: qryL3_32
+  reads FROM: qryL3_23
+qryL4_46 [select]
+  reads FROM: qryL3_48
+  reads FROM: qryL3_36
+qryL4_47 [select]
+  reads FROM: qryL3_01
+  reads FROM: qryL3_32
+qryL4_48 [select]
+  reads FROM: qryL3_29
+  reads FROM: qryL3_19
+qryL4_49 [select]
+  reads FROM: qryL3_17
+  reads FROM: qryL3_46
+qryL5_00 [select]
+  reads FROM: qryL4_46
+  reads FROM: qryL4_42
+qryL5_01 [select]
+  reads FROM: qryL4_19
+  reads FROM: qryL4_17
+qryL5_02 [select]
+  reads FROM: qryL4_22
+  reads FROM: qryL4_30
+qryL5_03 [select]
+  reads FROM: qryL4_00
+  reads FROM: qryL4_43
+qryL5_04 [select]
+  reads FROM: qryL4_03
+  reads FROM: qryL4_02
+qryL5_05 [select]
+  reads FROM: qryL4_06
+  reads FROM: qryL4_25
+qryL5_06 [select]
+  reads FROM: qryL4_05
+  reads FROM: qryL4_43
+qryL5_07 [select]
+  reads FROM: qryL4_11
+  reads FROM: qryL4_27
+qryL5_08 [select]
+  reads FROM: qryL4_07
+  reads FROM: qryL4_14
+qryL5_09 [select]
+  reads FROM: qryL4_46
+  reads FROM: qryL4_29
+qryL5_10 [select]
+  reads FROM: qryL4_00
+qryL5_11 [select]
+  reads FROM: qryL4_38
+  reads FROM: qryL4_12
+qryL5_12 [select]
+  reads FROM: qryL4_25
+  reads FROM: qryL4_38
+qryL5_13 [select]
+  reads FROM: qryL4_26
+  reads FROM: qryL4_28
+qryL5_14 [select]
+  reads FROM: qryL4_36
+  reads FROM: qryL4_03
+qryL5_15 [select]
+  reads FROM: qryL4_10
+  reads FROM: qryL4_19
+qryL5_16 [select]
+  reads FROM: qryL4_09
+  reads FROM: qryL4_44
+qryL5_17 [select]
+  reads FROM: qryL4_17
+  reads FROM: qryL4_00
+qryL5_18 [select]
+  reads FROM: qryL4_38
+  reads FROM: qryL4_23
+qryL5_19 [select]
+  reads FROM: qryL4_48
+  reads FROM: qryL4_25
+qryL5_20 [select]
+  reads FROM: qryL4_26
+  reads FROM: qryL4_17
+qryL5_21 [select]
+  reads FROM: qryL4_26
+  reads FROM: qryL4_44
+qryL5_22 [select]
+  reads FROM: qryL4_18
+  reads FROM: qryL4_20
+qryL5_23 [select]
+  reads FROM: qryL4_39
+  reads FROM: qryL4_43
+qryL5_24 [select]
+  reads FROM: qryL4_42
+  reads FROM: qryL4_16
+qryL5_25 [select]
+  reads FROM: qryL4_17
+  reads FROM: qryL4_28
+qryL5_26 [select]
+  reads FROM: qryL4_23
+  reads FROM: qryL4_04
+qryL5_27 [select]
+  reads FROM: qryL4_25
+  reads FROM: qryL4_37
+qryL5_28 [select]
+  reads FROM: qryL4_15
+  reads FROM: qryL4_35
+qryL5_29 [select]
+  reads FROM: qryL4_47
+  reads FROM: qryL4_13
+qryL5_30 [select]
+  reads FROM: qryL4_27
+  reads FROM: qryL4_03
+qryL5_31 [select]
+  reads FROM: qryL4_08
+  reads FROM: qryL4_29
+qryL5_32 [select]
+  reads FROM: qryL4_39
+  reads FROM: qryL4_29
+qryL5_33 [select]
+  reads FROM: qryL4_18
+  reads FROM: qryL4_32
+qryL5_34 [select]
+  reads FROM: qryL4_17
+  reads FROM: qryL4_09
+qryL5_35 [select]
+  reads FROM: qryL4_00
+  reads FROM: qryL4_27
+qryL5_36 [select]
+  reads FROM: qryL4_16
+  reads FROM: qryL4_32
+qryL5_37 [select]
+  reads FROM: qryL4_20
+  reads FROM: qryL4_11
+qryL5_38 [select]
+  reads FROM: qryL4_44
+  reads FROM: qryL4_36
+qryL5_39 [select]
+  reads FROM: qryL4_02
+  reads FROM: qryL4_03
+qryL5_40 [select]
+  reads FROM: qryL4_33
+  reads FROM: qryL4_25
+qryL5_41 [select]
+  reads FROM: qryL4_10
+  reads FROM: qryL4_08
+qryL5_42 [select]
+  reads FROM: qryL4_09
+  reads FROM: qryL4_30
+qryL5_43 [select]
+  reads FROM: qryL4_19
+  reads FROM: qryL4_26
+qryL5_44 [select]
+  reads FROM: qryL4_08
+  reads FROM: qryL4_12
+qryL5_45 [select]
+  reads FROM: qryL4_46
+  reads FROM: qryL4_13
+qryL5_46 [select]
+  reads FROM: qryL4_25
+qryL5_47 [select]
+  reads FROM: qryL4_31
+  reads FROM: qryL4_05
+qryL5_48 [select]
+  reads FROM: qryL4_49
+  reads FROM: qryL4_14
+qryL5_49 [select]
+  reads FROM: qryL4_26
+  reads FROM: qryL4_06
+qryL6_00 [select]
+  reads FROM: qryL5_39
+  reads FROM: qryL5_33
+qryL6_01 [select]
+  reads FROM: qryL5_00
+  reads FROM: qryL5_35
+qryL6_02 [select]
+  reads FROM: qryL5_46
+  reads FROM: qryL5_48
+qryL6_03 [select]
+  reads FROM: qryL5_27
+  reads FROM: qryL5_10
+qryL6_04 [select]
+  reads FROM: qryL5_49
+  reads FROM: qryL5_31
+qryL6_05 [select]
+  reads FROM: qryL5_28
+  reads FROM: qryL5_20
+qryL6_06 [select]
+  reads FROM: qryL5_07
+  reads FROM: qryL5_28
+qryL6_07 [select]
+  reads FROM: qryL5_33
+  reads FROM: qryL5_15
+qryL6_08 [select]
+  reads FROM: qryL5_46
+  reads FROM: qryL5_21
+qryL6_09 [select]
+  reads FROM: qryL5_45
+  reads FROM: qryL5_16
+qryL6_10 [select]
+  reads FROM: qryL5_29
+  reads FROM: qryL5_03
+qryL6_11 [select]
+  reads FROM: qryL5_38
+  reads FROM: qryL5_29
+qryL6_12 [select]
+  reads FROM: qryL5_34
+  reads FROM: qryL5_37
+qryL6_13 [select]
+  reads FROM: qryL5_05
+  reads FROM: qryL5_02
+qryL6_14 [select]
+  reads FROM: qryL5_45
+  reads FROM: qryL5_32
+qryL6_15 [select]
+  reads FROM: qryL5_23
+  reads FROM: qryL5_19
+qryL6_16 [select]
+  reads FROM: qryL5_49
+  reads FROM: qryL5_35
+qryL6_17 [select]
+  reads FROM: qryL5_24
+  reads FROM: qryL5_33
+qryL6_18 [select]
+  reads FROM: qryL5_46
+  reads FROM: qryL5_42
+qryL6_19 [select]
+  reads FROM: qryL5_37
+  reads FROM: qryL5_03
+qryL6_20 [select]
+  reads FROM: qryL5_03
+  reads FROM: qryL5_21
+qryL6_21 [select]
+  reads FROM: qryL5_06
+  reads FROM: qryL5_30
+qryL6_22 [select]
+  reads FROM: qryL5_39
+  reads FROM: qryL5_00
+qryL6_23 [select]
+  reads FROM: qryL5_34
+  reads FROM: qryL5_45
+qryL6_24 [select]
+  reads FROM: qryL5_10
+  reads FROM: qryL5_14
+qryL6_25 [select]
+  reads FROM: qryL5_29
+  reads FROM: qryL5_28
+qryL6_26 [select]
+  reads FROM: qryL5_10
+  reads FROM: qryL5_33
+qryL6_27 [select]
+  reads FROM: qryL5_43
+  reads FROM: qryL5_36
+qryL6_28 [select]
+  reads FROM: qryL5_25
+  reads FROM: qryL5_21
+qryL6_29 [select]
+  reads FROM: qryL5_23
+  reads FROM: qryL5_46
+qryL6_30 [select]
+  reads FROM: qryL5_06
+  reads FROM: qryL5_19
+qryL6_31 [select]
+  reads FROM: qryL5_11
+  reads FROM: qryL5_30
+qryL6_32 [select]
+  reads FROM: qryL5_42
+  reads FROM: qryL5_43
+qryL6_33 [select]
+  reads FROM: qryL5_37
+  reads FROM: qryL5_04
+qryL6_34 [select]
+  reads FROM: qryL5_06
+  reads FROM: qryL5_11
+qryL6_35 [select]
+  reads FROM: qryL5_14
+  reads FROM: qryL5_13
+qryL6_36 [select]
+  reads FROM: qryL5_33
+  reads FROM: qryL5_12
+qryL6_37 [select]
+  reads FROM: qryL5_49
+  reads FROM: qryL5_27
+qryL6_38 [select]
+  reads FROM: qryL5_43
+  reads FROM: qryL5_16
+qryL6_39 [select]
+  reads FROM: qryL5_15
+  reads FROM: qryL5_18
+qryL6_40 [select]
+  reads FROM: qryL5_34
+  reads FROM: qryL5_31
+qryL6_41 [select]
+  reads FROM: qryL5_14
+  reads FROM: qryL5_47
+qryL6_42 [select]
+  reads FROM: qryL5_16
+  reads FROM: qryL5_44
+qryL6_43 [select]
+  reads FROM: qryL5_19
+  reads FROM: qryL5_16
+qryL6_44 [select]
+  reads FROM: qryL5_46
+  reads FROM: qryL5_27
+qryL6_45 [select]
+  reads FROM: qryL5_09
+  reads FROM: qryL5_28
+qryL6_46 [select]
+  reads FROM: qryL5_13
+  reads FROM: qryL5_00
+qryL6_47 [select]
+  reads FROM: qryL5_20
+  reads FROM: qryL5_42
+qryL6_48 [select]
+  reads FROM: qryL5_20
+  reads FROM: qryL5_49
+qryL6_49 [select]
+  reads FROM: qryL5_11
+  reads FROM: qryL5_25
+graph: 340 nodes, 594 edges

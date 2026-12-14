@@ -3,7 +3,7 @@ import { FilePanel } from './components/FilePanel/FilePanel';
 import { GraphView } from './components/Graph/GraphView';
 import { TangleLogo } from './components/ui/TangleLogo';
 import { saveFile, loadAllFiles, removeFile, clearAllFiles, type StoredFile } from './lib/storage';
-import { parseWorkbookFromBuffer } from './lib/parser';
+import { parseFileFromBuffer } from './lib/importFile';
 import { resolveImportedWorkbooks } from './components/FilePanel/importUtils';
 import { C } from './components/Graph/constants';
 import type { WorkbookFile } from './types';
@@ -27,7 +27,7 @@ export default function App() {
         const failed: StoredFile[] = [];
         for (const sf of stored) {
           try {
-            restored.push(parseWorkbookFromBuffer(sf.data, sf.name, sf.id));
+            restored.push(parseFileFromBuffer(sf.data, sf.name, sf.id));
           } catch (err) {
             console.warn(`[tangle] could not restore ${sf.name}:`, err);
             failed.push(sf);
