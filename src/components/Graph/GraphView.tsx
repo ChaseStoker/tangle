@@ -665,18 +665,19 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       const edgeData = edge.data as EdgeData | undefined;
       const refCount = edgeData?.refCount ?? 1;
       const kind = edgeData?.edgeKind ?? 'internal';
+      const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, edge);
+      const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
+      const inPath = pathResult !== null && pathResult.pathEdgeIds.has(edge.id);
+      // Links a path, cycle, search or focus picks out keep their full weight too.
+      const emphasized = emphasis !== null && !dimmed;
       const fullWidth = edgeStrokeWidth(refCount);
-      const resting = busy && !highlight;
+      const resting = busy && !highlight && !emphasized && !inCycle && !inPath;
       const baseWidth = resting ? Math.min(fullWidth, BUSY_REST_WIDTH) : fullWidth;
       const strokeColor = highlight ? edgeAccentColor(kind) : 'var(--tg-link)';
       const glowColor = edgeAccentColor(kind);
       const arrowSize = Math.max(6, Math.min(6 + (baseWidth - 1.2) * 0.3, 8));
 
       const dimmedBySelection = (hasSelection || peekId !== null) && !highlight;
-      const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, edge);
-      const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
-      const inPath = pathResult !== null && pathResult.pathEdgeIds.has(edge.id);
-
       return {
         ...edge,
         type: 'weighted',
