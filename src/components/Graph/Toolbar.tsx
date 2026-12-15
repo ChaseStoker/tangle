@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import type { LayoutAlgorithm, LayoutDirection } from '../../lib/graph';
 import { C } from './constants';
 import { useTheme } from '../../themes/useTheme';
-import { menuStyle, pressedStyle, toolbarButtonBaseStyle, toolbarDividerStyle, toolbarGroupStyle, toolbarRowStyle } from './toolbarStyles';
+import { menuStyle, pressedStyle, toolbarButtonBaseStyle, toolbarGroupStyle, toolbarRowStyle } from './toolbarStyles';
 
 /** Closes a dropdown on a click outside `ref` or on Escape. */
 function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, close: () => void) {
@@ -32,11 +32,10 @@ function Icon({ d, size = 15 }: { d: string; size?: number }) {
 }
 
 const ICONS = {
-  layout: 'M4 5h6v6H4zM14 13h6v6h-6zM10 8h4a2 2 0 0 1 2 2v3',
   warning: 'M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z',
   export: 'M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3',
   theme: 'M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z',
-  fit: 'M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4',
+  options: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
 };
 
 // ── Circular Reference Warning Badge ─────────────────────────────────────────
@@ -154,10 +153,6 @@ const ADVANCED_LAYOUT_OPTIONS: { algorithm: LayoutAlgorithm; label: string; desc
   { algorithm: 'radial', label: 'Radial', description: 'Breadth / concentric' },
 ];
 
-function ToolbarDivider() {
-  return <div aria-hidden="true" style={toolbarDividerStyle} />;
-}
-
 function ToolbarBtn({
   active, onClick, title, children, testId, ariaExpanded, ariaLabel, iconOnly,
 }: {
@@ -249,12 +244,11 @@ export function Toolbar({
   onSelectCycle?: (index: number | null) => void;
   selectedCycleIndex?: number | null;
 }) {
-  const [reorganizeOpen, setReorganizeOpen] = useState(false);
-  const [menuMode, setMenuMode] = useState<'simple' | 'advanced'>('simple');
-  const showReorganizeMenu = !!onResetLayout || !!onRandomizeLayout || !!onApplyLayoutAlgorithm;
-  const reorganizeRef = useRef<HTMLDivElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const { theme, cycleTheme } = useTheme();
-  useDismiss(reorganizeOpen, reorganizeRef, () => setReorganizeOpen(false));
+  useDismiss(menuOpen, menuRef, () => setMenuOpen(false));
 
   const menuItemStyle = {
     ...toolbarButtonBaseStyle,
@@ -264,86 +258,49 @@ export function Toolbar({
     background: 'transparent',
     color: C.textPrimary,
   };
+  const sectionStyle = { padding: '8px 10px 4px', fontSize: 11, fontWeight: 600, color: C.textMuted } as const;
+  const tick = (on: boolean) => (on ? <span style={{ color: C.accent }}>✓</span> : null);
 
   const graph = viewMode === 'graph';
   return (
     <div role="toolbar" aria-label="Graph controls" style={toolbarRowStyle}>
-      {/* Canvas tools — the matrix has no canvas to lay out, fit or export */}
+      {/* Layout, direction, auto-fit and export live in one menu, so the header stays calm.
+          The matrix has no canvas to lay out, fit or export. */}
       {graph && (
-        <>
-          <div role="group" aria-label="Layout direction" style={toolbarGroupStyle}>
-            {DIRECTION_OPTIONS.map(({ dir, label, title }) => (
-              <ToolbarBtn
-                key={dir}
-                testId={`direction-${dir}`}
-                active={layoutDirection === dir}
-                onClick={() => onDirectionChange(dir)}
-                title={title}
-              >
-                {label}
-              </ToolbarBtn>
-            ))}
-          </div>
-          <ToolbarDivider />
-        </>
-      )}
-
-      {graph && <ToolbarBtn
-        testId="fit-toggle"
-        active={fitEnabled}
-        onClick={onFitToggle}
-        title={fitEnabled ? 'Auto-fit is on' : 'Auto-fit is off'}
-        ariaLabel="Auto-fit"
-        iconOnly
-      >
-        <Icon d={ICONS.fit} />
-      </ToolbarBtn>}
-
-      {showReorganizeMenu && graph && (
-        <div ref={reorganizeRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div ref={menuRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <ToolbarBtn
             testId="reorganize"
-            active={reorganizeOpen}
+            active={menuOpen}
             onClick={() => {
-              setReorganizeOpen((open) => {
-                const next = !open;
-                if (next) setMenuMode('simple');
-                return next;
-              });
+              setMenuOpen((open) => !open);
+              setShowAdvanced(false);
             }}
-            title="Layout"
-            ariaLabel="Layout"
-            ariaExpanded={reorganizeOpen}
+            title="View options"
+            ariaLabel="View options"
+            ariaExpanded={menuOpen}
             iconOnly
           >
-            <Icon d={ICONS.layout} />
+            <Icon d={ICONS.options} />
           </ToolbarBtn>
-          {reorganizeOpen && (
+          {menuOpen && (
             <div
               role="menu"
-              aria-label="Reorganize layout"
-              style={{
-                ...menuStyle,
-                minWidth: menuMode === 'advanced' ? 420 : 200,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 2,
-                padding: 6,
-              }}
+              aria-label="View options"
+              style={{ ...menuStyle, minWidth: showAdvanced ? 420 : 230, display: 'flex', flexDirection: 'column', gap: 2, padding: 6 }}
             >
-              {menuMode === 'simple' ? (
+              {!showAdvanced ? (
                 <>
+                  <div style={sectionStyle}>Layout</div>
                   {onResetLayout && (
                     <button
                       type="button"
                       data-testid="layout-reset"
                       aria-pressed={layoutAlgorithm === 'islands'}
-                      onClick={() => { onResetLayout(); setReorganizeOpen(false); }}
+                      onClick={() => { onResetLayout(); setMenuOpen(false); }}
                       title="Reset to the default layout: sheets grouped by workbook"
                       style={menuItemStyle}
                     >
-                      Reset
-                      {layoutAlgorithm === 'islands' && <span style={{ color: C.accent }}>✓</span>}
+                      Islands (default){tick(layoutAlgorithm === 'islands')}
                     </button>
                   )}
                   {onRandomizeLayout && (
@@ -351,26 +308,66 @@ export function Toolbar({
                       type="button"
                       data-testid="layout-randomize"
                       aria-pressed={layoutAlgorithm === 'classic'}
-                      onClick={() => { onRandomizeLayout(); setReorganizeOpen(false); }}
+                      onClick={() => { onRandomizeLayout(); setMenuOpen(false); }}
                       title="Generate a fresh randomized layout"
                       style={menuItemStyle}
                     >
-                      Randomize
-                      {layoutAlgorithm === 'classic' && <span style={{ color: C.accent }}>✓</span>}
+                      Randomize{tick(layoutAlgorithm === 'classic')}
                     </button>
                   )}
                   {onApplyLayoutAlgorithm && (
-                    <button type="button" onClick={() => setMenuMode('advanced')} style={menuItemStyle}>
-                      <span>Advanced</span>
+                    <button type="button" onClick={() => setShowAdvanced(true)} style={menuItemStyle}>
+                      <span>Other layouts</span>
                       <span style={{ color: C.textMuted }}>›</span>
+                    </button>
+                  )}
+                  <div aria-hidden="true" style={{ height: 1, background: C.border, margin: '4px 8px' }} />
+                  <div style={{ ...menuItemStyle, cursor: 'default' }}>
+                    <span>Direction</span>
+                    <div role="group" aria-label="Layout direction" style={toolbarGroupStyle}>
+                      {DIRECTION_OPTIONS.map(({ dir, label, title }) => (
+                        <ToolbarBtn
+                          key={dir}
+                          testId={`direction-${dir}`}
+                          active={layoutDirection === dir}
+                          onClick={() => onDirectionChange(dir)}
+                          title={title}
+                        >
+                          {label}
+                        </ToolbarBtn>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="fit-toggle"
+                    aria-pressed={fitEnabled}
+                    aria-label="Auto-fit"
+                    onClick={onFitToggle}
+                    title={fitEnabled ? 'Auto-fit is on' : 'Auto-fit is off'}
+                    style={menuItemStyle}
+                  >
+                    Fit to window on changes{tick(fitEnabled)}
+                  </button>
+                  {onExportPng && (
+                    <button
+                      type="button"
+                      data-testid="export-png"
+                      aria-label="Export PNG"
+                      onClick={() => { onExportPng(); setMenuOpen(false); }}
+                      title="Export graph as PNG image"
+                      style={menuItemStyle}
+                    >
+                      Export as PNG
+                      <Icon d={ICONS.export} size={14} />
                     </button>
                   )}
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={() => setMenuMode('simple')} style={menuItemStyle}>
-                    <span>‹ Simple</span>
-                    <span style={{ fontSize: 11, color: C.textMuted }}>Choose algorithm</span>
+                  <button type="button" onClick={() => setShowAdvanced(false)} style={menuItemStyle}>
+                    <span>‹ Back</span>
+                    <span style={{ fontSize: 11, color: C.textMuted }}>Choose a layout</span>
                   </button>
                   {onApplyLayoutAlgorithm && (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, padding: 4 }}>
@@ -380,7 +377,7 @@ export function Toolbar({
                           <button
                             key={label}
                             type="button"
-                            onClick={() => { onApplyLayoutAlgorithm(algorithm); setReorganizeOpen(false); }}
+                            onClick={() => { onApplyLayoutAlgorithm(algorithm); setMenuOpen(false); }}
                             title={description}
                             aria-pressed={on}
                             style={{
@@ -415,12 +412,6 @@ export function Toolbar({
 
       {graph && cycles.length > 0 && onSelectCycle && (
         <CycleWarningBadge cycles={cycles} onSelectCycle={onSelectCycle} selectedCycleIndex={selectedCycleIndex ?? null} />
-      )}
-
-      {graph && onExportPng && (
-        <ToolbarBtn testId="export-png" active={false} onClick={onExportPng} title="Export graph as PNG image" ariaLabel="Export PNG" iconOnly>
-          <Icon d={ICONS.export} />
-        </ToolbarBtn>
       )}
 
       <ToolbarBtn

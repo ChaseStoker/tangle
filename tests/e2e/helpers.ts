@@ -21,6 +21,12 @@ export async function uploadFiles(page: Page, filenames: string[]): Promise<void
   await input.setInputFiles(filenames.map(fixturePath))
 }
 
+/** Open the View options menu (layout, direction, auto-fit, export) unless it is open already. */
+export async function openViewOptions(page: Page): Promise<void> {
+  const button = page.getByTestId('reorganize')
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
+}
+
 /** Wait for at least one sheet-node to be visible in the graph */
 export async function waitForNodes(page: Page): Promise<void> {
   await page.getByTestId('sheet-node').first().waitFor({ state: 'visible' })

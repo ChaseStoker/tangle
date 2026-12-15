@@ -8,7 +8,7 @@ export interface Emphasis {
 
 /**
  * The one highlight in effect, by priority: path, then search, then cycle,
- * then focus. Null when none is active. Nodes and edges both read this, so
+ * then focus, then the selected sheet's neighbours. Null when none is active. Nodes and edges both read this, so
  * they never disagree about what is dimmed.
  */
 export function emphasisFor(
@@ -16,9 +16,10 @@ export function emphasisFor(
   search: Set<string> | null,
   cycle: Set<string> | null,
   focus: Set<string> | null,
+  selection: Set<string> | null = null,
 ): Emphasis | null {
   if (path) return { nodeIds: path.pathNodeIds, edgeIds: path.pathEdgeIds };
-  const nodeIds = search ?? cycle ?? focus;
+  const nodeIds = search ?? cycle ?? focus ?? selection;
   return nodeIds ? { nodeIds } : null;
 }
 

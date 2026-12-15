@@ -27,7 +27,7 @@ export function EmptyState() {
           Choose files…
         </button>
         <p style={{ margin: 0, fontSize: 12, color: C.textSecondary }}>
-          Or drop them in the sidebar. Files are read on this device and never uploaded.
+          Or drop them anywhere in this window. Files are read on this device and never uploaded.
         </p>
       </div>
     </div>

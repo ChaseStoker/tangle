@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Focus columns.** Focusing a sheet moves the sheets that feed it into columns on its left and the sheets that read from it into columns on its right, one column per step, and parks unconnected sheets underneath. The focus bar picks **Neighbours**, **Two steps** or **Everything**, **Back** returns to the sheet focused before, and **Exit focus** or Escape animates the graph back. This replaces the hop slider and direction toggle.
 
+- **Closer to the design prototype.**
+  - The workbook sidebar now starts closed, so the graph gets the whole window, and files dropped anywhere in the window load as if dropped on the sidebar.
+  - Selecting a sheet fades the sheets and islands it has no link with, and its links stay solid in their kind's colour instead of animating.
+  - The right-hand pane reads like the prototype: Statistics shows links by kind, the busiest and most depended-on sheets (click to select them), external files, named ranges, circular references and hidden workbooks; a selected sheet shows Formulas, Feeds and Reads from, where its formulas point, and the sheets it reads from and feeds, each a link.
+  - Islands put the biggest workbook first among equals and each external file just before the workbook that reads it, so its link no longer crosses other islands. Links between islands are plain curves; only sheets on one island arc over each other.
+  - Layout, direction, auto-fit and PNG export share one **View options** menu. The Query reads and Query writes filters only appear when Access files are loaded, and the bottom bar is one hint plus the link kinds these files have.
+
 ### Fixed
 
 - **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.

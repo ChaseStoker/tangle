@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { FilePanel } from './components/FilePanel/FilePanel';
+import { FilePanel, FILE_INPUT_ID } from './components/FilePanel/FilePanel';
 import { GraphView } from './components/Graph/GraphView';
 import { TangleLogo } from './components/ui/TangleLogo';
 import { saveFile, loadAllFiles, removeFile, clearAllFiles, type StoredFile } from './lib/storage';
@@ -11,13 +11,27 @@ import type { WorkbookFile } from './types';
 const SIDEBAR_KEY = 'tangle.sidebar';
 const SIDEBAR_WIDTH = 252;
 
-/** The sidebar starts open, so new users see where files go, and then remembers the user's choice. */
+/** The sidebar starts closed, so the graph gets the whole window, and then remembers the user's choice. */
 function readSidebarOpen(): boolean {
   try {
-    return window.localStorage.getItem(SIDEBAR_KEY) !== 'closed';
+    return window.localStorage.getItem(SIDEBAR_KEY) === 'open';
   } catch {
-    return true;
+    return false;
   }
+}
+
+/** Files dropped anywhere outside the sidebar go through the sidebar's file input, as if picked there. */
+function forwardDroppedFiles(files: FileList) {
+  const input = document.getElementById(FILE_INPUT_ID) as HTMLInputElement | null;
+  if (!input || files.length === 0) return;
+  const transfer = new DataTransfer();
+  for (const file of Array.from(files)) transfer.items.add(file);
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function hasFiles(e: React.DragEvent): boolean {
+  return Array.from(e.dataTransfer?.types ?? []).includes('Files');
 }
 
 export default function App() {
@@ -121,7 +135,17 @@ export default function App() {
   const sidebarLabel = sidebarOpen ? 'Hide workbooks' : 'Show workbooks';
 
   return (
-    <div className="app-shell relative h-screen overflow-hidden" style={{ background: C.bg }}>
+    <div
+      className="app-shell relative h-screen overflow-hidden"
+      style={{ background: C.bg }}
+      onDragOver={(e) => { if (hasFiles(e)) e.preventDefault(); }}
+      onDrop={(e) => {
+        // The sidebar's own drop zone handles its drops and marks them handled.
+        if (e.defaultPrevented || !hasFiles(e)) return;
+        e.preventDefault();
+        forwardDroppedFiles(e.dataTransfer.files);
+      }}
+    >
       <div className="app-main absolute inset-0 flex flex-col">
         <GraphView
           workbooks={workbooks}

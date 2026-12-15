@@ -106,4 +106,19 @@ describe('islandsLayout', () => {
       Object.fromEntries(islandsLayout(nodes, es).map((n) => [n.id, n.position]))
     expect(pos([...edges].reverse())).toEqual(pos(edges))
   })
+
+  it('ISL-09: the biggest workbook leads, and an external file sits just before the workbook that reads it', () => {
+    const { nodes, edges } = buildGraph([
+      workbook('a-small.xlsx', { One: [], Two: [ref(null, 'One')] }),
+      workbook('z-main.xlsx', { In: [], Calc: [ref(null, 'In')], Out: [ref(null, 'Calc')], Notes: [] }),
+      workbook('m-reader.xlsx', { Sheet1: [ref('Ext.xlsx', 'Data')] }),
+    ])
+    const islands = islandBounds(islandsLayout(nodes, edges), edges, size)
+    const at = (name: string) => islands.find((i) => i.workbookName === name)!
+    // Reading order: left to right along a row, rows top to bottom.
+    const order = [...islands].sort((p, q) => p.y - q.y || p.x - q.x).map((i) => i.workbookName)
+    expect(order[0]).toBe('z-main.xlsx')
+    expect(order.indexOf('Ext.xlsx')).toBe(order.indexOf('m-reader.xlsx') - 1)
+    expect(at('Ext.xlsx').external).toBe(true)
+  })
 })

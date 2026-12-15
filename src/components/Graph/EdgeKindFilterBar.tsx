@@ -17,6 +17,8 @@ export function EdgeKindFilterBar({ filter, onFilterChange, showNamedRanges, sho
   const visibleKinds = EDGE_KIND_ORDER.filter((kind) => {
     if (kind === 'named-range' && !showNamedRanges) return false;
     if (kind === 'table' && !showTables) return false;
+    // Query links only exist in Access databases: no chip for them in a set of workbooks.
+    if ((kind === 'query' || kind === 'writes') && counts && !counts[kind]) return false;
     return true;
   });
 

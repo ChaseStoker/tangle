@@ -19,6 +19,14 @@ describe('emphasisFor: nodes and edges share one highlight', () => {
     expect(emphasisFor(path, search, cycle, focus)!.nodeIds).toBe(path.pathNodeIds)
   })
 
+  it('EMPH-05: a selected sheet\'s neighbours come last, after focus', () => {
+    const focus = new Set(['c'])
+    const selection = new Set(['s', 't'])
+    expect(emphasisFor(null, null, null, focus, selection)!.nodeIds).toBe(focus)
+    expect(emphasisFor(null, null, null, null, selection)!.nodeIds).toBe(selection)
+    expect(emphasisFor(null, new Set(['a']), null, null, selection)!.nodeIds).toEqual(new Set(['a']))
+  })
+
   it('EMPH-03: with search and cycle both active, an edge follows the search like its nodes do', () => {
     const e = emphasisFor(null, new Set(['a', 'b']), new Set(['c', 'd']), null)!
     expect(isEdgeEmphasized(e, edge('a', 'b'))).toBe(true)
