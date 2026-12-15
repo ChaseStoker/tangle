@@ -482,7 +482,7 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
           );
           const writes = selectedEdge.data.edgeKind === 'writes';
           const [first, second] = writes ? [selectedEdge.source, selectedEdge.target] : [selectedEdge.target, selectedEdge.source];
-          const circular = allEdges.some((e) => e.source === selectedEdge.target && e.target === selectedEdge.source);
+          const circular = reaches(allEdges, selectedEdge.target, selectedEdge.source);
           const count = selectedEdge.data.references.length;
           return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -539,6 +539,29 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
       </div>
     </div>
   );
+}
+
+/** Whether a chain of links leads from one node to another: a link back from its target closes a loop. */
+function reaches(edges: Edge<EdgeData>[], from: string, to: string): boolean {
+  const out = new Map<string, string[]>();
+  for (const e of edges) {
+    const list = out.get(e.source);
+    if (list) list.push(e.target);
+    else out.set(e.source, [e.target]);
+  }
+  const seen = new Set([from]);
+  const queue = [from];
+  while (queue.length) {
+    const n = queue.shift()!;
+    if (n === to) return true;
+    for (const t of out.get(n) ?? []) {
+      if (!seen.has(t)) {
+        seen.add(t);
+        queue.push(t);
+      }
+    }
+  }
+  return false;
 }
 
 interface Neighbour {

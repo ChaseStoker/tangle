@@ -167,18 +167,22 @@ export function LinkFacts({ nodes, edges, onNavigateToNode }: { nodes: Node<Node
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const sources = new Map<string, Set<string>>();
     let heaviest: Edge<EdgeData> | null = null;
-    for (const e of edges) {
-      if (e.source === e.target) continue;
+    // A write runs from a query to the table it changes: it counts as a link, not as a read.
+    const reads = edges.filter((e) => e.source !== e.target && e.data?.edgeKind !== 'writes');
+    for (const e of reads) {
       let set = sources.get(e.target);
       if (!set) sources.set(e.target, (set = new Set()));
       set.add(e.source);
+    }
+    for (const e of edges) {
+      if (e.source === e.target) continue;
       if (!heaviest || (e.data?.refCount ?? 0) > (heaviest.data?.refCount ?? 0)) heaviest = e;
     }
     let readsMost: { id: string; count: number } | null = null;
     for (const [id, set] of [...sources].sort(([a], [b]) => a.localeCompare(b))) {
       if (!readsMost || set.size > readsMost.count) readsMost = { id, count: set.size };
     }
-    const fed = new Set(edges.filter((e) => e.source !== e.target).map((e) => e.source));
+    const fed = new Set(reads.map((e) => e.source));
     const unread = nodes
       .filter((n) => !n.data.isFileNode && !n.data.isNamedRange && !n.data.isTable && !n.data.isExternal && !fed.has(n.id))
       .map((n) => n.data.sheetName);
