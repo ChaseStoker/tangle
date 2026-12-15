@@ -100,3 +100,21 @@ test('E2E-63: focus chain strip', async ({ page }) => {
   await expect(page.getByTestId('focus-panel')).toContainText(`Focused on ${name}`)
   await expect(strip.locator('[aria-current="step"]')).toHaveText(name)
 })
+
+// E2E-65: On a busy graph links rest faint; hovering a sheet lights its own links and fades the rest.
+test('E2E-65: busy graph links rest faint and light up on hover', async ({ page }) => {
+  const dir = 'models/three-statement/'
+  await uploadFiles(page, ['Board-Pack.xlsx', 'DCF-Valuation.xlsx', 'Drivers.xlsx', 'Operating-Model.xlsx'].map((f) => dir + f))
+  await waitForNodes(page)
+  const opacities = () => page.locator('.react-flow__edge-path').evaluateAll((paths) => paths.map((p) => (p as SVGPathElement).style.opacity))
+
+  await expect.poll(async () => new Set(await opacities())).toEqual(new Set(['0.7']))
+
+  await page.getByTestId('sheet-node').filter({ hasText: 'DCF' }).first().hover()
+  await expect.poll(async () => (await opacities()).filter((o) => o === '1').length).toBeGreaterThan(0)
+  const after = await opacities()
+  expect(after.every((o) => o === '1' || o === '0.12')).toBe(true)
+
+  await page.mouse.move(5, 890)
+  await expect.poll(async () => new Set(await opacities())).toEqual(new Set(['0.7']))
+})

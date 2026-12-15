@@ -13,6 +13,8 @@ const ROW_GAP = 24;      // between capsule rows in an island
 const BAND_GAP = 18;     // between bands when an island wraps its columns
 const MAX_COLS = 5;      // columns per band before an island wraps
 const ISLAND_GAP = 40;   // between islands
+/** Width over height of the space the graph is usually fitted into, beside the side pane. */
+export const CANVAS_ASPECT = 1.45;
 /** Extra room above an island whose links arc over its sheets. */
 export const ARC_ROOM = 56;
 
@@ -103,6 +105,47 @@ function hasArc(ids: string[], edges: Edge<EdgeData>[], at: (id: string) => { x:
   });
 }
 
+/**
+ * Splits islands, kept in order, into rows so the whole layout comes out close to
+ * the canvas's shape: the arrangement that lets fit-to-view draw it largest. Each
+ * row width that some run of islands fills is tried; ties go to fewer rows.
+ */
+export function packRows(boxes: { width: number; height: number }[], aspect: number): { rowOf: number[]; width: number; height: number } {
+  const widest = Math.max(...boxes.map((b) => b.width));
+  const limits = new Set<number>([widest]);
+  for (let i = 0; i < boxes.length; i++) {
+    let run = -ISLAND_GAP;
+    for (let j = i; j < boxes.length; j++) {
+      run += boxes[j].width + ISLAND_GAP;
+      if (run >= widest) limits.add(run);
+    }
+  }
+  let best: { rowOf: number[]; width: number; height: number; cost: number; rows: number } | null = null;
+  for (const limit of [...limits].sort((a, b) => a - b)) {
+    const rowOf: number[] = [];
+    let row = 0, x = 0, rowHeight = 0, width = 0, height = 0;
+    boxes.forEach((b, i) => {
+      if (i > 0 && x + b.width > limit + 0.5) {
+        height += rowHeight + ISLAND_GAP;
+        row++;
+        x = 0;
+        rowHeight = 0;
+      }
+      rowOf.push(row);
+      x += b.width + ISLAND_GAP;
+      width = Math.max(width, x - ISLAND_GAP);
+      rowHeight = Math.max(rowHeight, b.height);
+    });
+    height += rowHeight;
+    // The scale fit-to-view can use is set by whichever side runs out first.
+    const cost = Math.max(width / aspect, height);
+    if (!best || cost < best.cost - 0.5 || (Math.abs(cost - best.cost) <= 0.5 && row + 1 < best.rows)) {
+      best = { rowOf, width, height, cost, rows: row + 1 };
+    }
+  }
+  return best!;
+}
+
 function isSheet(node: Node<NodeData>): boolean {
   return !node.data.isFileNode && !node.data.isNamedRange && !node.data.isTable;
 }
@@ -117,6 +160,7 @@ export function islandsLayout(
   nodes: Node<NodeData>[],
   edges: Edge<EdgeData>[],
   direction: LayoutDirection = 'LR',
+  aspect = CANVAS_ASPECT,
 ): Node<NodeData>[] {
   if (nodes.length === 0) return nodes;
   const back = backEdges(nodes, edges);
@@ -191,15 +235,13 @@ export function islandsLayout(
     else ordered.push(ext);
   }
   boxes.splice(0, boxes.length, ...ordered);
-  const area = boxes.reduce((sum, b) => sum + (b.width + ISLAND_GAP) * (b.height + ISLAND_GAP), 0);
-  const rowLimit = Math.max(1100, Math.sqrt(area * 1.6), ...boxes.map((b) => b.width));
-
+  const { rowOf } = packRows(boxes, aspect);
   const position = new Map<string, { x: number; y: number }>();
   let x = 0;
   let y = 0;
   let rowHeight = 0;
-  for (const box of boxes) {
-    if (x > 0 && x + box.width > rowLimit) {
+  boxes.forEach((box, i) => {
+    if (i > 0 && rowOf[i] !== rowOf[i - 1]) {
       x = 0;
       y += rowHeight + ISLAND_GAP;
       rowHeight = 0;
@@ -210,7 +252,7 @@ export function islandsLayout(
     }
     x += box.width + ISLAND_GAP;
     rowHeight = Math.max(rowHeight, box.height);
-  }
+  });
 
   return nodes.map((n) => ({ ...n, position: position.get(n.id)! }));
 }

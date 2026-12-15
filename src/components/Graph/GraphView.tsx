@@ -71,6 +71,10 @@ const SIDEBAR_BUTTON_EDGE = 112;
 const HEADER_BOTTOM = 104;
 /** Fitting a small graph stops at a little over actual size instead of filling the window. */
 const FIT_MAX_ZOOM = 1.25;
+/** Past this many links the graph counts as busy: links rest thin and light until a sheet is hovered or picked. */
+const BUSY_LINKS = 24;
+const BUSY_REST_WIDTH = 1.3;
+const BUSY_REST_OPACITY = 0.7;
 
 type Px = `${number}px`;
 
@@ -624,6 +628,11 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     return lit;
   }, [selectedNodes, focus, edges]);
 
+  // Hovering a sheet, with nothing else picked out, lights its own links and fades the rest.
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const onNodeMouseEnter = useCallback((_: unknown, node: Node) => setHoveredNodeId(node.id), []);
+  const onNodeMouseLeave = useCallback(() => setHoveredNodeId(null), []);
+
   const emphasis = useMemo(
     () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds),
     [pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds],
@@ -632,6 +641,11 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
   // Apply edge filter + styles
   const styledEdges = useMemo(() => {
+    const hasSelection = selectedNodeIds.size > 0 || selectedEdge !== null;
+    const peekId = !hasSelection && !emphasis && hoveredNodeId ? hoveredNodeId : null;
+    // A busy graph draws its links thin and light at rest, so the sheets stay readable;
+    // a link lights up, at its full weight, once its sheet is hovered or picked.
+    const busy = edges.length > BUSY_LINKS;
     return edges.filter((edge) => {
       // Focus hides links to parked sheets, unless a path, cycle or search being shown needs them.
       if (focus && (focus.parked.has(edge.source) || focus.parked.has(edge.target))) {
@@ -645,18 +659,20 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     }).map((edge) => {
       const adjacent = selectedNodeIds.has(edge.source) || selectedNodeIds.has(edge.target);
       const isSelectedEdge = selectedEdge?.id === edge.id;
-      const highlight = adjacent || isSelectedEdge;
-      const hasSelection = selectedNodeIds.size > 0 || selectedEdge !== null;
+      const peeked = peekId !== null && (edge.source === peekId || edge.target === peekId);
+      const highlight = adjacent || isSelectedEdge || peeked;
 
       const edgeData = edge.data as EdgeData | undefined;
       const refCount = edgeData?.refCount ?? 1;
       const kind = edgeData?.edgeKind ?? 'internal';
-      const baseWidth = edgeStrokeWidth(refCount);
+      const fullWidth = edgeStrokeWidth(refCount);
+      const resting = busy && !highlight;
+      const baseWidth = resting ? Math.min(fullWidth, BUSY_REST_WIDTH) : fullWidth;
       const strokeColor = highlight ? edgeAccentColor(kind) : 'var(--tg-link)';
       const glowColor = edgeAccentColor(kind);
       const arrowSize = Math.max(6, Math.min(6 + (baseWidth - 1.2) * 0.3, 8));
 
-      const dimmedBySelection = hasSelection && !highlight;
+      const dimmedBySelection = (hasSelection || peekId !== null) && !highlight;
       const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, edge);
       const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
       const inPath = pathResult !== null && pathResult.pathEdgeIds.has(edge.id);
@@ -667,7 +683,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         style: {
           stroke: inPath ? edgeAccentColor(kind) : inCycle ? C.amber : strokeColor,
           strokeWidth: inPath ? baseWidth + 1.5 : inCycle ? baseWidth + 1.5 : highlight ? baseWidth + 1 : baseWidth,
-          opacity: dimmed ? (softEmphasis ? 0.2 : 0.06) : dimmedBySelection ? 0.2 : 1,
+          opacity: dimmed ? (softEmphasis ? 0.2 : 0.06) : dimmedBySelection ? (busy ? 0.12 : 0.2) : resting ? BUSY_REST_OPACITY : 1,
           filter: inPath ? `drop-shadow(0 0 ${baseWidth + 3}px ${alpha(glowColor, 53)})` : inCycle ? `drop-shadow(0 0 ${baseWidth + 3}px ${C.amberGlow})` : 'none',
           transition: 'stroke 0.2s, stroke-width 0.2s, opacity 0.2s, filter 0.2s',
         },
@@ -682,7 +698,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         },
       };
     });
-  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, softEmphasis, cycleHighlightIds, pathResult, focus, searchMatchIds]);
+  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, softEmphasis, cycleHighlightIds, pathResult, focus, searchMatchIds, hoveredNodeId]);
 
   // Dim nodes outside the active emphasis
   const styledNodes = useMemo((): Node<NodeData>[] => {
@@ -805,6 +821,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         nodesConnectable={false}
         onSelectionChange={onSelectionChange}
         onPaneClick={onPaneClick}
+        onNodeMouseEnter={onNodeMouseEnter}
+        onNodeMouseLeave={onNodeMouseLeave}
         multiSelectionKeyCode="Shift"
         fitView
         fitViewOptions={{ padding: viewPadding, maxZoom: FIT_MAX_ZOOM }}

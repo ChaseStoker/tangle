@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - Focus shows the longest chain of links through the focused sheet along the bottom, from first input to last output; click a step to focus it.
   - A selected link reads as a sentence ("Income reads Assumptions") with its reference count, kind and formulas. In Matrix, Statistics adds the sheet that reads the most, the heaviest link and the sheets nothing reads.
   - Sheet capsules are a little wider, large formula counts are shortened (45.4k), and a cut-off name shows in full on hover.
+  - Big models stay readable. Islands are packed into rows that match the window's shape, so fitting the graph draws the sheets larger. Once there are more than 24 links, links rest thin and light, and hovering a sheet lights its own links and fades the rest.
 
 ### Fixed
 
