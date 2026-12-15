@@ -796,7 +796,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
             edges={styledEdges}
             selectedEdgeId={selectedEdge?.id ?? null}
             onSelectEdge={selectEdgeById}
-            matchIds={searchMatchIds}
+            emphasis={emphasis}
             style={{
               position: 'absolute', top: Math.max(HEADER_BOTTOM, filterRowBottom + 8), bottom: 16, left: canvasLeft,
               right: paneOpen ? PANE_WIDTH + 32 : 16, transition: slide,

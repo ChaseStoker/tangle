@@ -7,6 +7,9 @@ export type MatrixSort = 'workbook' | 'links' | 'depth';
 
 export interface MatrixCell {
   edgeId: string;
+  /** The sheet whose formulas read (the row) and the sheet read from (the column). */
+  reader: string;
+  source: string;
   refCount: number;
   kind: EdgeKind;
   /** The link is part of a circular reference: the reader also feeds, directly or not, the sheet it reads. */
@@ -76,6 +79,8 @@ export function buildMatrix(nodes: Node<NodeData>[], edges: Edge<EdgeData>[], so
     const refCount = (prev?.refCount ?? 0) + (e.data?.refCount ?? 1);
     cells.set(key, {
       edgeId: prev?.edgeId ?? e.id,
+      reader: e.target,
+      source: e.source,
       refCount,
       kind: prev?.kind ?? e.data?.edgeKind ?? 'internal',
       circular: reaches(e.target, e.source),

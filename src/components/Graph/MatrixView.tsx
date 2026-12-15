@@ -4,6 +4,7 @@ import type { EdgeData, NodeData } from '../../lib/graph';
 import { buildMatrix, cellKey, type MatrixSort } from '../../lib/matrix';
 import { C } from './constants';
 import { EDGE_KINDS, edgeAccentColor } from './edge-helpers';
+import { isEdgeEmphasized, type Emphasis } from './emphasis';
 import { glassStyle, pressedStyle, toolbarButtonBaseStyle, toolbarRowStyle } from './toolbarStyles';
 
 const SORTS: { sort: MatrixSort; label: string }[] = [
@@ -22,8 +23,8 @@ interface MatrixViewProps {
   edges: Edge<EdgeData>[];
   selectedEdgeId: string | null;
   onSelectEdge: (edgeId: string) => void;
-  /** Sheets the search matches; the others fade. Null when not searching. */
-  matchIds: Set<string> | null;
+  /** The graph's active highlight (path, search, cycle or focus); what it leaves out fades. */
+  emphasis: Emphasis | null;
   style: CSSProperties;
 }
 
@@ -33,7 +34,7 @@ function relation(kind: EdgeData['edgeKind'] | undefined, row: string, col: stri
 }
 
 /** Who reads whom: one row and one column per sheet; a filled cell means the row reads from the column. */
-export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, matchIds, style }: MatrixViewProps) {
+export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasis, style }: MatrixViewProps) {
   const [sort, setSort] = useState<MatrixSort>('workbook');
   const [hoverAt, setHover] = useState<{ row: number; col: number } | null>(null);
   const matrix = useMemo(() => buildMatrix(nodes, edges, sort), [nodes, edges, sort]);
@@ -54,8 +55,43 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, matchId
     if (hover?.row !== row || hover?.col !== col) setHover({ row, col });
   };
 
-  const faded = (id: string) => matchIds !== null && !matchIds.has(id);
+  const faded = (id: string) => emphasis !== null && !emphasis.nodeIds.has(id);
   const hoverCell = hover ? cells.get(cellKey(order[hover.row].id, order[hover.col].id)) : undefined;
+
+  // Only filled cells are drawn, from an id-to-position index, and not again on every hover move.
+  const grid = useMemo(() => {
+    const at = new Map(order.map((node, i) => [node.id, i]));
+    const out = [];
+    for (const cell of cells.values()) {
+      const i = at.get(cell.reader);
+      const j = at.get(cell.source);
+      if (i === undefined || j === undefined) continue;
+      const on = cell.edgeId === selectedEdgeId;
+      const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, { id: cell.edgeId, source: cell.source, target: cell.reader });
+      const label = `${relation(cell.kind, order[i].data.label, order[j].data.label)}, ${cell.refCount} reference${cell.refCount === 1 ? '' : 's'}`;
+      out.push(
+        <button
+          type="button"
+          key={cell.edgeId}
+          data-testid="matrix-cell"
+          aria-label={label}
+          aria-pressed={on}
+          onClick={() => onSelectEdge(cell.edgeId)}
+          style={{
+            position: 'absolute', left: j * S + inset, top: i * S + inset, width: S - 2 * inset, height: S - 2 * inset,
+            padding: 0, border: 0, borderRadius: S > 30 ? 10 : 4, cursor: 'pointer',
+            background: edgeAccentColor(cell.kind), color: '#fff', fontSize: S > 30 ? 13 : 10, fontWeight: 700,
+            outline: cell.circular ? `2px dashed ${C.amber}` : 'none', outlineOffset: 2,
+            boxShadow: on ? `0 0 0 2px ${C.bg}, 0 0 0 4px ${C.accent}` : '0 2px 6px rgba(0,0,0,0.12)',
+            opacity: dimmed ? 0.3 : 1,
+          }}
+        >
+          {S >= 24 ? cell.refCount : ''}
+        </button>,
+      );
+    }
+    return out;
+  }, [cells, order, S, inset, selectedEdgeId, emphasis, onSelectEdge]);
 
   return (
     <div data-testid="matrix-view" style={{ ...glassStyle, borderRadius: 24, overflow: 'auto', ...style }}>
@@ -174,34 +210,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, matchId
             boxShadow: `inset 0 0 0 1px ${C.border}`,
           }}
         >
-          {order.map((r, i) =>
-            order.map((c, j) => {
-              const cell = cells.get(cellKey(r.id, c.id));
-              if (!cell) return null;
-              const on = cell.edgeId === selectedEdgeId;
-              const label = `${relation(cell.kind, r.data.label, c.data.label)}, ${cell.refCount} reference${cell.refCount === 1 ? '' : 's'}`;
-              return (
-                <button
-                  type="button"
-                  key={cell.edgeId}
-                  data-testid="matrix-cell"
-                  aria-label={label}
-                  aria-pressed={on}
-                  onClick={() => onSelectEdge(cell.edgeId)}
-                  style={{
-                    position: 'absolute', left: j * S + inset, top: i * S + inset, width: S - 2 * inset, height: S - 2 * inset,
-                    padding: 0, border: 0, borderRadius: S > 30 ? 10 : 4, cursor: 'pointer',
-                    background: edgeAccentColor(cell.kind), color: '#fff', fontSize: S > 30 ? 13 : 10, fontWeight: 700,
-                    outline: cell.circular ? `2px dashed ${C.amber}` : 'none', outlineOffset: 2,
-                    boxShadow: on ? `0 0 0 2px ${C.bg}, 0 0 0 4px ${C.accent}` : '0 2px 6px rgba(0,0,0,0.12)',
-                    opacity: faded(r.id) && faded(c.id) ? 0.3 : 1,
-                  }}
-                >
-                  {S >= 24 ? cell.refCount : ''}
-                </button>
-              );
-            }),
-          )}
+          {grid}
         </div>
 
         {/* Column totals */}

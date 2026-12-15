@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { Edge, Node } from '@xyflow/react';
 import type { EdgeData, NodeData } from '../../src/lib/graph';
 import { MatrixView } from '../../src/components/Graph/MatrixView';
+import type { Emphasis } from '../../src/components/Graph/emphasis';
 
 function sheet(id: string): Node<NodeData> {
   return {
@@ -25,9 +26,9 @@ let root: Root | null = null;
 let host: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
-function render(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]) {
+function render(nodes: Node<NodeData>[], edges: Edge<EdgeData>[], emphasis: Emphasis | null = null) {
   act(() => root!.render(
-    <MatrixView nodes={nodes} edges={edges} selectedEdgeId={null} onSelectEdge={() => {}} matchIds={null} style={{}} />,
+    <MatrixView nodes={nodes} edges={edges} selectedEdgeId={null} onSelectEdge={() => {}} emphasis={emphasis} style={{}} />,
   ));
 }
 
@@ -52,5 +53,19 @@ describe('MatrixView', () => {
     render([sheet('qdel_Old'), sheet('tblClaims')], [link('qdel_Old', 'tblClaims', 'writes')]);
     const cell = host.querySelector('[data-testid="matrix-cell"]')!;
     expect(cell.getAttribute('aria-label')).toMatch(/^qdel_Old writes tblClaims/);
+  });
+
+  it('MAT-08: cells dim like graph links: both ends must be emphasized', () => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    const nodes = [sheet('A'), sheet('B'), sheet('C')];
+    const edges = [link('A', 'B', 'internal'), link('B', 'C', 'internal')];
+    // A search that matches A and B only: A->B stays, B->C fades.
+    render(nodes, edges, { nodeIds: new Set(['A', 'B']) });
+    const opacity = (name: RegExp) =>
+      [...host!.querySelectorAll<HTMLElement>('[data-testid="matrix-cell"]')].find((c) => name.test(c.getAttribute('aria-label')!))!.style.opacity;
+    expect(opacity(/^B reads A/)).toBe('1');
+    expect(opacity(/^C reads B/)).toBe('0.3');
   });
 });
