@@ -80,7 +80,7 @@ Drop `.xlsx` files into Tangle and instantly see how sheets reference each other
 
 Switch between two tabs at the top of the window:
 
-- **Graph** — every sheet is a capsule, grouped on one island per workbook. The graph can run left → right or top → bottom, and the layout menu offers Islands (the default), Classic, Layered, Fruchterman-Reingold (force-directed) or Radial.
+- **Graph** — every sheet is a capsule, grouped on one island per workbook. The **View options** menu in the header switches between left → right and top → bottom, turns auto-fit on or off, exports a PNG, and offers Islands (the default), Classic, Layered, Fruchterman-Reingold (force-directed) or Radial layouts.
 - **Matrix** — who reads whom: one row and one column per sheet, and a filled cell where the row's formulas read from the column's sheet. Sort the rows by workbook, by number of links or by depth in the flow. Hover a cell to trace its row and column; click a filled cell to see its formulas in the right-hand pane. Dashed rings mark circular references. The link-kind filters and search apply here too.
 
 Press `G` to switch tabs.

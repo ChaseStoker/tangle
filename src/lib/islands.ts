@@ -167,10 +167,30 @@ export function islandsLayout(
       width: innerW + ISLAND_PAD.x * 2,
       height: innerH + ISLAND_PAD.top + ISLAND_PAD.bottom + (arcs ? ARC_ROOM : 0),
       order: Math.min(...ids.map((id) => globalDepth.get(id)!)),
+      external: members.every((n) => n.data.isExternal),
+      size: members.length,
     };
   });
 
-  boxes.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  // Loaded workbooks by where their chain starts, the bigger one first among equals,
+  // so the main model leads. Each external file then goes just before the first
+  // workbook that reads it, keeping its links short instead of crossing other islands.
+  const workbookOf = new Map(nodes.map((n) => [n.id, n.data.workbookName]));
+  const loaded = boxes.filter((b) => !b.external)
+    .sort((a, b) => a.order - b.order || b.size - a.size || a.name.localeCompare(b.name));
+  const externals = boxes.filter((b) => b.external).sort((a, b) => a.name.localeCompare(b.name));
+  const readers = new Map(externals.map((b) => [b.name, new Set<string>()]));
+  for (const e of edges) {
+    const from = workbookOf.get(e.source), to = workbookOf.get(e.target);
+    if (from !== undefined && to !== undefined && from !== to) readers.get(from)?.add(to);
+  }
+  const ordered = [...loaded];
+  for (const ext of externals) {
+    const reader = ordered.findIndex((b) => !b.external && readers.get(ext.name)!.has(b.name));
+    if (reader >= 0) ordered.splice(reader, 0, ext);
+    else ordered.push(ext);
+  }
+  boxes.splice(0, boxes.length, ...ordered);
   const area = boxes.reduce((sum, b) => sum + (b.width + ISLAND_GAP) * (b.height + ISLAND_GAP), 0);
   const rowLimit = Math.max(1100, Math.sqrt(area * 1.6), ...boxes.map((b) => b.width));
 

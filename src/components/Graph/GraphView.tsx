@@ -605,10 +605,23 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [focusNodeId, pathResult, exitFocus]);
 
+  // One selected sheet lights itself and the sheets it links with; the rest fade back.
+  const selectionNeighborIds = useMemo(() => {
+    if (selectedNodes.length !== 1 || focus) return null;
+    const id = selectedNodes[0].id;
+    const lit = new Set([id]);
+    for (const e of edges) {
+      if (e.source === id) lit.add(e.target);
+      else if (e.target === id) lit.add(e.source);
+    }
+    return lit;
+  }, [selectedNodes, focus, edges]);
+
   const emphasis = useMemo(
-    () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds),
-    [pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds],
+    () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds),
+    [pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds],
   );
+  const softEmphasis = emphasis !== null && (emphasis.nodeIds === focusNeighborIds || emphasis.nodeIds === selectionNeighborIds);
 
   // Apply edge filter + styles
   const styledEdges = useMemo(() => {
@@ -647,11 +660,13 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         style: {
           stroke: inPath ? edgeAccentColor(kind) : inCycle ? C.amber : strokeColor,
           strokeWidth: inPath ? baseWidth + 1.5 : inCycle ? baseWidth + 1.5 : highlight ? baseWidth + 1 : baseWidth,
-          opacity: dimmed ? 0.06 : dimmedBySelection ? 0.12 : 1,
-          filter: inPath ? `drop-shadow(0 0 ${baseWidth + 3}px ${alpha(glowColor, 53)})` : inCycle ? `drop-shadow(0 0 ${baseWidth + 3}px ${C.amberGlow})` : highlight ? `drop-shadow(0 0 ${baseWidth + 2}px ${alpha(glowColor, 53)})` : 'none',
+          opacity: dimmed ? (softEmphasis ? 0.2 : 0.06) : dimmedBySelection ? 0.2 : 1,
+          filter: inPath ? `drop-shadow(0 0 ${baseWidth + 3}px ${alpha(glowColor, 53)})` : inCycle ? `drop-shadow(0 0 ${baseWidth + 3}px ${C.amberGlow})` : 'none',
           transition: 'stroke 0.2s, stroke-width 0.2s, opacity 0.2s, filter 0.2s',
         },
-        animated: highlight || inCycle || inPath,
+        // A selected sheet's links stay solid; only a path or a cycle being traced moves.
+        animated: inCycle || inPath,
+        data: { ...edgeData, highlighted: highlight || inCycle || inPath } as EdgeData,
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: inCycle ? C.amber : strokeColor,
@@ -660,7 +675,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         },
       };
     });
-  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, cycleHighlightIds, pathResult, focus, searchMatchIds]);
+  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, softEmphasis, cycleHighlightIds, pathResult, focus, searchMatchIds]);
 
   // Dim nodes outside the active emphasis
   const styledNodes = useMemo((): Node<NodeData>[] => {
@@ -671,12 +686,12 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         ...node,
         style: {
           ...node.style,
-          opacity: emphasis.nodeIds.has(node.id) ? 1 : emphasis.nodeIds === focusNeighborIds ? 0.45 : 0.08,
+          opacity: emphasis.nodeIds.has(node.id) ? 1 : emphasis.nodeIds === focusNeighborIds ? 0.45 : emphasis.nodeIds === selectionNeighborIds ? 0.4 : 0.08,
           transition: existingTransition ? `${existingTransition}, opacity 0.2s` : 'opacity 0.2s',
         },
       };
     });
-  }, [nodes, emphasis, focusNeighborIds]);
+  }, [nodes, emphasis, focusNeighborIds, selectionNeighborIds]);
 
   // Skip the no-op selection events React Flow fires during hover passes —
   // saves a styledEdges/styledNodes recompute on every hovered edge.
@@ -937,7 +952,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         )}
       </div>
 
-      {viewMode === 'graph' && <Legend showNamedRanges={showNamedRanges} showTables={showTables} left={canvasLeft} />}
+      {viewMode === 'graph' && <Legend counts={kindCounts} left={canvasLeft} />}
 
 
       {/* Right pane */}
@@ -965,7 +980,15 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
               onClearPaths={handleClearPaths}
             />
           ) : (
-            <StatsPanel workbooks={workbooks} nodes={nodes} edges={edges} onClose={() => setStatsOpen(false)} />
+            <StatsPanel
+              workbooks={workbooks}
+              nodes={nodes}
+              edges={edges}
+              cycleCount={cycles.length}
+              hiddenCount={workbooks.filter((wb) => hiddenFiles?.has(wb.name)).length}
+              onClose={() => setStatsOpen(false)}
+              onNavigateToNode={handleNavigateToNode}
+            />
           )}
         </aside>
       )}

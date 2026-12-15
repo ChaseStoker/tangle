@@ -51,7 +51,9 @@ function skipArc(sourceNode: InternalNode, targetNode: InternalNode): [string, n
   if (!a.w || !b.w) return null;
   const ay = a.y + a.h / 2, by = b.y + b.h / 2;
   const ax = a.x + a.w / 2, bx = b.x + b.w / 2;
-  if (Math.abs(ay - by) < 4 && Math.abs(bx - ax) > a.w * 1.5) {
+  // Only sheets in one workbook share an island row; between islands a plain curve is shorter and crosses no labels.
+  const sameBook = (sourceNode.data as { workbookName?: string }).workbookName === (targetNode.data as { workbookName?: string }).workbookName;
+  if (sameBook && Math.abs(ay - by) < 4 && Math.abs(bx - ax) > a.w * 1.5) {
     const top = Math.min(a.y, b.y) - 26 - Math.min(Math.abs(bx - ax) / 7, 60);
     const dir = Math.sign(bx - ax);
     const path = `M${ax} ${a.y} C${ax + dir * 30} ${top} ${bx - dir * 30} ${top} ${bx} ${b.y - 3}`;
@@ -156,7 +158,7 @@ function WeightedEdgeImpl({
       )}
 
       {/* Count badge: on highlighted or hovered links with more than one reference */}
-      {refCount > 1 && (animated || hovered) && (
+      {refCount > 1 && (edgeData?.highlighted === true || animated || hovered) && (
         <EdgeLabelRenderer>
           <div
             className="nodrag nopan"

@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeReference } from '../../types';
-import type { NodeData, EdgeData, EdgeKind } from '../../lib/graph';
-import { C, accessColor, accessLabel, alpha, nodeAccent, nodeKind } from './constants';
-import { EDGE_KINDS, EDGE_KIND_ORDER, kindRecord } from './edge-helpers';
+import type { NodeData, EdgeData } from '../../lib/graph';
+import { C, accessColor, accessLabel, alpha, nodeAccent } from './constants';
+import { EDGE_KINDS } from './edge-helpers';
+import { Row, Tile } from './StatsPanel';
 
 interface DetailPanelProps {
   selectedNodes: Node<NodeData>[];
@@ -32,19 +33,6 @@ const navLinkStyle: React.CSSProperties = {
 export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidden, hiddenFiles, allEdges, allNodes, onNavigateToNode, pathActive, onShowPaths, onClearPaths }: DetailPanelProps) {
   const node = selectedNodes.length === 1 ? selectedNodes[0] : null;
 
-  // Compute edge kind breakdown for single-node selection (must be before early return)
-  const edgeBreakdown = useMemo(() => {
-    if (!node) return null;
-    const counts: Record<EdgeKind, number> = kindRecord(0);
-    for (const edge of allEdges) {
-      if (edge.source === node.id || edge.target === node.id) {
-        const kind = (edge.data as EdgeData | undefined)?.edgeKind ?? 'internal';
-        counts[kind]++;
-      }
-    }
-    return counts;
-  }, [node, allEdges]);
-
   // Build a lookup map from node ID to display info
   const nodeDisplayMap = useMemo(() => {
     const map = new Map<string, { sheetName: string; workbookName: string }>();
@@ -53,6 +41,31 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
     }
     return map;
   }, [allNodes]);
+
+  // For a single sheet: the links into it and out of it, one row per other sheet.
+  const neighbours = useMemo(() => {
+    if (!node) return null;
+    const row = (otherId: string, edge: Edge<EdgeData>): Neighbour => {
+      const info = nodeDisplayMap.get(otherId);
+      const data = edge.data as EdgeData | undefined;
+      const kind = data?.edgeKind ?? 'internal';
+      return {
+        id: otherId,
+        name: info ? info.sheetName : otherId,
+        workbook: info && info.workbookName !== node.data.workbookName ? info.workbookName : null,
+        count: data?.refCount ?? 1,
+        color: EDGE_KINDS[kind].color,
+        kind: EDGE_KINDS[kind].label,
+      };
+    };
+    const reads: Neighbour[] = [];
+    const feeds: Neighbour[] = [];
+    for (const edge of allEdges) {
+      if (edge.target === node.id && edge.source !== node.id) reads.push(row(edge.source, edge));
+      if (edge.source === node.id && edge.target !== node.id) feeds.push(row(edge.target, edge));
+    }
+    return { reads, feeds };
+  }, [node, allEdges, nodeDisplayMap]);
 
   // Compute connected sheets for named range / table nodes (with node IDs for navigation)
   const connectedSheets = useMemo(() => {
@@ -100,37 +113,27 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
 
   return (
     <div data-testid="detail-panel" style={panelStyle}>
-      {/* Header */}
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '14px 16px 10px',
-        borderBottom: `1px solid ${C.border}`,
-      }}>
-        <span data-testid="detail-panel-title" style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
-          {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.access ? accessLabel(node.data.access) : node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named Range' : 'Sheet') : 'References'}
+      {/* Header: what is selected, and Close to go back to Statistics */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 16px 4px 20px' }}>
+        <span data-testid="detail-panel-title" style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary }}>
+          {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.access ? accessLabel(node.data.access) : node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named range' : node.data.isExternal ? 'Sheet in an external file' : 'Sheet') : 'References'}
         </span>
         <button
+          type="button"
           data-testid="detail-panel-close"
           onClick={(e) => {
             e.stopPropagation();
             onClose();
           }}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: C.textMuted, padding: 3, borderRadius: 6, display: 'flex',
-            pointerEvents: 'auto',
-            transition: 'color 0.15s',
-          }}
-          onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = C.textPrimary)}
-          onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = C.textMuted)}
+          aria-label="Close"
+          title="Back to statistics"
+          style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 13, background: C.surface, color: C.textSecondary, fontSize: 11, fontWeight: 600, cursor: 'pointer', pointerEvents: 'auto' }}
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          Close
         </button>
       </div>
 
-      <div style={{ padding: 14 }}>
+      <div style={{ padding: '10px 16px 16px' }}>
         {/* Multi-select */}
         {isMulti && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -194,20 +197,13 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
         {/* Single node */}
         {node && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {/* Name card */}
-            <div style={{
-              background: C.surface,
-              border: `1px solid ${alpha(nodeAccent(node.data).color, nodeKind(node.data) === 'sheet' ? 20 : 27)}`,
-              borderLeft: `3px solid ${nodeAccent(node.data).color}`,
-              borderRadius: 10, padding: '10px 12px',
-              boxShadow: `0 0 16px ${nodeAccent(node.data).glowFaint}`,
-            }}>
-              <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: C.textMuted, marginBottom: 3 }}>
-                {node.data.workbookName}
+            {/* Name */}
+            <div style={{ padding: '0 4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: nodeAccent(node.data).color }} />
+                <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', color: C.textPrimary, overflowWrap: 'anywhere' }}>{node.data.sheetName}</span>
               </div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: C.textPrimary }}>
-                {node.data.sheetName}
-              </div>
+              <div style={{ fontSize: 12, color: C.textSecondary, marginTop: 2, paddingLeft: 16, overflowWrap: 'anywhere' }}>{node.data.workbookName}</div>
             </div>
 
             {/* Named range details */}
@@ -364,22 +360,11 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
               </div>
             )}
 
-            {/* Edge stats */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {[
-                { label: 'outgoing', value: node.data.outgoingCount, color: node.data.isNamedRange ? C.emerald : C.accent },
-                { label: 'incoming', value: node.data.incomingCount, color: C.textSecondary },
-              ].map(({ label, value, color }) => (
-                <div key={label} style={{
-                  background: C.surface, border: `1px solid ${C.border}`,
-                  borderRadius: 10, padding: '10px 12px', textAlign: 'center',
-                }}>
-                  <div style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1 }}>
-                    {value}
-                  </div>
-                  <div style={{ fontSize: 10, color: C.textMuted, marginTop: 3 }}>{label}</div>
-                </div>
-              ))}
+            {/* Headline numbers */}
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${node.data.workload && !node.data.access ? 3 : 2}, minmax(0, 1fr))`, gap: 6 }}>
+              {node.data.workload && !node.data.access && <Tile value={node.data.workload.totalFormulas.toLocaleString()} label="Formulas" />}
+              <Tile value={node.data.outgoingCount} label="Feeds" />
+              <Tile value={node.data.incomingCount} label="Reads from" />
             </div>
 
             {/* Access object: what it is, where a link points, a query's SQL */}
@@ -406,60 +391,36 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
               </div>
             )}
 
-            {/* Workload stats */}
+            {/* Where this sheet's formulas point */}
             {node.data.workload && !node.data.access && (
-              <>
-                <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
-                  Workload
-                </div>
-                <div data-testid="workload-metrics" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  {[
-                    { label: 'formulas', value: node.data.workload.totalFormulas, color: C.textPrimary },
-                    { label: 'within-sheet', value: node.data.workload.withinSheetRefs, color: C.textSecondary },
-                    { label: 'cross-sheet', value: node.data.workload.crossSheetRefs, color: C.accent },
-                    { label: 'cross-file', value: node.data.workload.crossFileRefs, color: C.indigo },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} style={{
-                      background: C.surface, border: `1px solid ${C.border}`,
-                      borderRadius: 10, padding: '8px 10px', textAlign: 'center',
-                    }}>
-                      <div style={{ fontSize: 18, fontWeight: 800, color, lineHeight: 1 }}>
-                        {value}
-                      </div>
-                      <div style={{ fontSize: 9, color: C.textMuted, marginTop: 3 }}>{label}</div>
-                    </div>
-                  ))}
-                </div>
-              </>
+              <div data-testid="workload-metrics" style={{ borderRadius: 14, background: C.surface, padding: '0 12px' }}>
+                <Row first label="Total formulas" value={node.data.workload.totalFormulas.toLocaleString()} />
+                <Row label="Refs within the sheet" value={node.data.workload.withinSheetRefs.toLocaleString()} />
+                <Row label="Refs to other sheets" value={node.data.workload.crossSheetRefs.toLocaleString()} />
+                <Row label="Refs to other files" value={node.data.workload.crossFileRefs.toLocaleString()} />
+              </div>
             )}
 
-            {/* Edge kind breakdown */}
-            {edgeBreakdown && EDGE_KIND_ORDER.some((kind) => edgeBreakdown[kind] > 0) && (
+            {/* The sheets it reads from and the ones it feeds, each a link to that sheet */}
+            {neighbours && !node.data.isNamedRange && !node.data.isTable && (
               <>
-                <div style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: C.textMuted }}>
-                  Edges by kind
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {EDGE_KIND_ORDER.filter((kind) => edgeBreakdown[kind] > 0).map((kind) => {
-                    const { label, color } = EDGE_KINDS[kind];
-                    return (
-                      <div key={kind} style={{
-                        display: 'flex', alignItems: 'center', gap: 5,
-                        background: alpha(color, 7), border: `1px solid ${alpha(color, 20)}`,
-                        borderRadius: 8, padding: '5px 9px',
-                      }}>
-                        <div style={{ width: 6, height: 6, borderRadius: 2, background: color }} />
-                        <span style={{ fontSize: 10, fontWeight: 600, color }}>{edgeBreakdown[kind]}</span>
-                        <span style={{ fontSize: 9, color: C.textMuted }}>{label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <NeighbourList
+                  title={`Reads from (${neighbours.reads.length})`}
+                  items={neighbours.reads}
+                  empty={node.data.isExternal ? 'Not loaded, so Tangle cannot see inside it.' : 'Nothing. This sheet is an input.'}
+                  onPick={onNavigateToNode}
+                />
+                <NeighbourList
+                  title={`Feeds (${neighbours.feeds.length})`}
+                  items={neighbours.feeds}
+                  empty="Nothing reads this sheet."
+                  onPick={onNavigateToNode}
+                />
               </>
             )}
 
             {/* Quick actions */}
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
               {onToggleHidden && (() => {
                 const isHidden = !!hiddenFiles?.has(node.data.workbookName);
                 return (
@@ -579,6 +540,48 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
           </div>
           );
         })()}
+      </div>
+    </div>
+  );
+}
+
+interface Neighbour {
+  id: string;
+  name: string;
+  /** Set when the other sheet is in another workbook. */
+  workbook: string | null;
+  count: number;
+  color: string;
+  kind: string;
+}
+
+/** A titled card of linked sheets; each row selects that sheet. */
+function NeighbourList({ title, items, empty, onPick }: { title: string; items: Neighbour[]; empty: string; onPick?: (id: string) => void }) {
+  return (
+    <div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary, margin: '4px 0 8px 4px' }}>{title}</div>
+      <div style={{ borderRadius: 14, background: C.surface, padding: '2px 6px', fontSize: 12 }}>
+        {items.length === 0 && <div style={{ padding: '8px 6px', color: C.textMuted }}>{empty}</div>}
+        {items.map((item, i) => (
+          <button
+            type="button"
+            key={`${item.id}-${i}`}
+            onClick={() => onPick?.(item.id)}
+            title={`${item.kind}, ${item.count} reference${item.count === 1 ? '' : 's'}`}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '7px 6px', border: 0,
+              borderTop: i === 0 ? 'none' : `1px solid ${C.border}`, background: 'transparent',
+              cursor: onPick ? 'pointer' : 'default', font: 'inherit', fontSize: 12, color: C.textPrimary, textAlign: 'left',
+            }}
+          >
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: item.color }} />
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {item.name}
+              {item.workbook && <span style={{ color: C.textMuted }}> · {item.workbook}</span>}
+            </span>
+            {item.count > 1 && <span style={{ color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>×{item.count}</span>}
+          </button>
+        ))}
       </div>
     </div>
   );

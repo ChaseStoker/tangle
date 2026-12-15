@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { uploadFile, waitForNodes } from './helpers'
+import { openViewOptions, uploadFile, waitForNodes } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -10,7 +10,8 @@ test('E2E-16: LR direction button is active by default', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
-  // LR direction is the default — its button should exist in the toolbar
+  // LR direction is the default — its button sits in the View options menu
+  await openViewOptions(page)
   const lrButton = page.getByTestId('direction-LR')
   await expect(lrButton).toBeVisible()
 })
@@ -21,6 +22,7 @@ test('E2E-17: switching to TB direction keeps nodes visible', async ({ page }) =
   await waitForNodes(page)
 
   // Switch to Top-Bottom layout direction
+  await openViewOptions(page)
   await page.getByTestId('direction-TB').click()
 
   // Nodes should still be visible after direction change
@@ -32,6 +34,7 @@ test('E2E-18: switching back to LR from TB keeps nodes visible', async ({ page }
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
+  await openViewOptions(page)
   await page.getByTestId('direction-TB').click()
   await expect(page.getByTestId('sheet-node').first()).toBeVisible()
 
@@ -55,6 +58,7 @@ test('E2E-20: legacy grouping URL params are ignored', async ({ page }) => {
 
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
+  await openViewOptions(page)
   await page.getByTestId('direction-TB').click()
 
   await expect(page.getByTestId('sheet-node').first()).toBeVisible()
@@ -68,6 +72,7 @@ test('E2E-21: direction, fit and export are hidden in Matrix', async ({ page }) 
 
   await page.getByTestId('view-matrix').click()
 
+  await expect(page.getByTestId('reorganize')).not.toBeVisible()
   await expect(page.getByTestId('direction-LR')).not.toBeVisible()
   await expect(page.getByTestId('direction-TB')).not.toBeVisible()
   await expect(page.getByTestId('fit-toggle')).not.toBeVisible()
@@ -83,6 +88,7 @@ test('E2E-22: direction buttons reappear after leaving Matrix', async ({ page })
   await expect(page.getByTestId('direction-LR')).not.toBeVisible()
 
   await page.getByTestId('view-graph').click()
+  await openViewOptions(page)
   await expect(page.getByTestId('direction-LR')).toBeVisible()
 })
 
@@ -91,6 +97,7 @@ test('E2E-23: fit toggle button is visible and clickable', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
+  await openViewOptions(page)
   const fitBtn = page.getByTestId('fit-toggle')
   await expect(fitBtn).toBeVisible()
 

@@ -17,6 +17,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     actionTimeout: 15000,
     navigationTimeout: 30000,
+    // The workbook sidebar starts closed for users; most tests click files in it, so they start with it open.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://localhost:5173', localStorage: [{ name: 'tangle.sidebar', value: 'open' }] }],
+    },
   },
   projects: [
     {
