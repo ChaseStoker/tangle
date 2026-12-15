@@ -33,15 +33,6 @@ test('E2E-51: hover peeks, click opens the card, Close closes it', async ({ page
   await expect(page.getByTestId('stats-panel')).toBeVisible()
 })
 
-// E2E-52: Overview draws loaded workbooks as workbooks, not as external files.
-test('E2E-52: overview does not draw loaded workbooks as external', async ({ page }) => {
-  await uploadFiles(page, ['cross-sheet.xlsx', 'external-ref.xlsx'])
-  await waitForNodes(page)
-  await page.getByTestId('view-overview').click()
-  await expect(page.locator('[data-testid="sheet-node"][data-kind="workbook"]')).toHaveCount(2)
-  await expect(page.locator('[data-testid="sheet-node"][data-kind="file"]')).toHaveCount(1)
-})
-
 // E2E-53: Focus lines up what feeds a sheet and what reads from it; Back and Exit focus undo it.
 test('E2E-53: focus columns, Back and Exit focus', async ({ page }) => {
   await uploadFiles(page, ['finance-model.xlsx'])

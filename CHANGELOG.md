@@ -12,15 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Access databases.** Drop `.accdb` or `.mdb` files to see their tables, linked tables and saved queries as a graph. Each query links to what it reads (FROM and JOIN tables, other queries, subqueries, UNION parts, `DLookUp`-style functions) and action queries link to the table they change, in their own colors. Linked tables connect to the Access file, Excel sheet, CSV or ODBC source they come from, so a front end, its back end and the workbooks it links load as one graph. Click a query to read its SQL.
 - **Glass layout, with Light and Dark themes.** The canvas fills the window and the controls float over it as translucent panels:
   - The workbook sidebar slides away behind a button at the top left, and remembers whether you left it open.
-  - The header holds the title, a summary of what is shown, Graph and Overview tabs, the layout tools, a Statistics button and an always-visible search field.
+  - The header holds the title, a summary of what is shown, Graph and Matrix tabs, the layout tools, a Statistics button and an always-visible search field.
   - The right-hand pane shows the selected sheet's details, or Statistics when nothing is selected. A selected sheet that the pane would cover slides into view, and fitting the graph leaves room for the pane and the sidebar.
   - Light and Dark follow the system setting until you pick a theme.
 
 - **Workbook islands.** Each workbook's sheets sit together on one island, laid out left to right in the order data flows, with external files on dashed islands of their own:
   - Sheets are compact capsules. Hovering one peeks at its workbook and link counts; clicking opens a small card with **Focus** and **Close**, and the full details in the right-hand pane.
   - Links rest in a quiet neutral colour and light up in their kind's colour around the selection.
-  - Overview draws your loaded workbooks as workbooks, not as external files, and fitting the graph no longer zooms in past 125%.
+  - Fitting the graph no longer zooms in past 125%.
   - **Reset** in the layout menu returns to islands; the older layouts are still under the same menu.
+
+- **Matrix tab, in place of Overview.** A who-reads-whom grid: one row and one column per sheet, a filled cell where the row reads from the column, coloured by link kind and labelled with its reference count. Rows sort by workbook, by number of links or by depth; hovering traces the row and column; clicking a cell shows that link's formulas in the right-hand pane; dashed rings mark circular references. Links built from old `view=overview` addresses open the Graph tab.
 
 - **Focus columns.** Focusing a sheet moves the sheets that feed it into columns on its left and the sheets that read from it into columns on its right, one column per step, and parks unconnected sheets underneath. The focus bar picks **Neighbours**, **Two steps** or **Everything**, **Back** returns to the sheet focused before, and **Exit focus** or Escape animates the graph back. This replaces the hop slider and direction toggle.
 

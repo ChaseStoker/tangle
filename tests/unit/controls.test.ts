@@ -62,7 +62,11 @@ describe('CTRL-02: layout stays deterministic', () => {
 describe('CTRL-03: legacy grouping URL state is ignored', () => {
   it('ignores old by-type/by-table values when restoring control state', () => {
     expect(parseUrlState('?group=by-type')).toEqual({ viewMode: 'graph', dir: 'LR', fit: true })
-    expect(parseUrlState('?group=by-table&view=overview&dir=TB&fit=false')).toEqual({ viewMode: 'overview', dir: 'TB', fit: false })
+    expect(parseUrlState('?group=by-table&view=matrix&dir=TB&fit=false')).toEqual({ viewMode: 'matrix', dir: 'TB', fit: false })
+  })
+
+  it('opens the retired Overview view as Graph', () => {
+    expect(parseUrlState('?view=overview').viewMode).toBe('graph')
   })
 
   it('removes stale group params when persisting URL state', () => {

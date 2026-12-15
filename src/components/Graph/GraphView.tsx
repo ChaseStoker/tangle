@@ -23,7 +23,7 @@ import type { WorkbookFile } from '../../types';
 import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds } from '../../lib/islands';
 import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './sheetCard';
 import { focusLayout, type FocusDepth, type FocusLayout } from '../../lib/focus';
-import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutMode, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
+import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha } from './constants';
 import { edgeStrokeWidth, edgeAccentColor, kindRecord } from './edge-helpers';
@@ -35,6 +35,7 @@ import { EdgeKindFilterBar, type EdgeKindFilterState } from './EdgeKindFilterBar
 import { Legend } from './Legend';
 import { StatsPanel } from './StatsPanel';
 import { EmptyState } from './EmptyState';
+import { MatrixView } from './MatrixView';
 import { glassStyle, pressedStyle, toolbarButtonBaseStyle, toolbarRowStyle } from './toolbarStyles';
 import { parseUrlState, withUrlState } from './urlState';
 import { emphasisFor, isEdgeEmphasized } from './emphasis';
@@ -71,11 +72,6 @@ const HEADER_BOTTOM = 104;
 const FIT_MAX_ZOOM = 1.25;
 
 type Px = `${number}px`;
-
-/** Overview draws one node per workbook, so islands of one node each would only add boxes. */
-function layoutFor(algorithm: LayoutAlgorithm, mode: LayoutMode): LayoutAlgorithm {
-  return algorithm === 'islands' && mode === 'overview' ? 'structured' : algorithm;
-}
 
 /** Workbook islands drawn under the nodes, in canvas coordinates. */
 function IslandLayer({ nodes, edges, dimmed }: { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[]; dimmed: Set<string> | null }) {
@@ -146,9 +142,6 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const [fitEnabled, setFitEnabled] = useState<boolean>(initialParams.fit);
   const toggleFit = useCallback(() => setFitEnabled((f) => !f), []);
 
-  // ── Derived layout mode for buildGraph ─────────────────────────────────────
-  const layoutMode: LayoutMode = viewMode === 'overview' ? 'overview' : 'graph';
-
   const [edgeKindFilter, setEdgeKindFilter] = useState<EdgeKindFilterState>(() => kindRecord(true));
   const [showNamedRanges, setShowNamedRanges] = useState(false);
   const [showTables, setShowTables] = useState(false);
@@ -165,12 +158,20 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const [layoutAlgorithm, setLayoutAlgorithm] = useState<LayoutAlgorithm>('islands');
   const { fitView, getViewport, setViewport, getInternalNode } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
+  // The filter row wraps on a narrow window; the matrix starts below wherever it ends.
+  const [filterRowBottom, setFilterRowBottom] = useState(HEADER_BOTTOM);
+  const filterRowRef = useCallback((row: HTMLDivElement | null) => {
+    if (!row || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setFilterRowBottom(row.offsetTop + row.offsetHeight));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
 
   // What the floating chrome leaves of the canvas: fitting and panning keep nodes inside it.
   const paneOpen = statsOpen || selectedNodes.length > 0 || selectedEdge !== null;
   const canvasLeft = sidebarOpen ? SIDEBAR_EDGE : 24;
   // Islands reach past their sheets: room for the label above and a margin around.
-  const islandsShown = layoutFor(layoutAlgorithm, layoutMode) === 'islands' && focusNodeId === null;
+  const islandsShown = layoutAlgorithm === 'islands' && focusNodeId === null;
   const islandTop = islandsShown ? ISLAND_PAD.top + ARC_ROOM : 0;
   const islandSide = islandsShown ? ISLAND_PAD.x : 0;
   const viewPadding = useMemo<ViewPadding>(() => ({
@@ -189,8 +190,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
   // The graph for the current inputs, before any alternative layout.
   const base = useMemo(
-    () => buildGraph(workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection),
-    [workbooks, layoutMode, hiddenFiles, showNamedRanges, showTables, layoutDirection],
+    () => buildGraph(workbooks, 'graph', hiddenFiles, showNamedRanges, showTables, layoutDirection),
+    [workbooks, hiddenFiles, showNamedRanges, showTables, layoutDirection],
   );
 
   // Check if any loaded workbook has named ranges / Excel tables (for showing toggles)
@@ -259,6 +260,20 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     });
   }, [setEdges, setNodes]);
 
+  // Switching between Graph and Matrix starts from a clean slate: nothing selected, no focus.
+  const changeView = useCallback((mode: ViewMode) => {
+    clearSelection();
+    setFocusNodeId(null);
+    setFocusTrail([]);
+    setPathResult(null);
+    setViewMode(mode);
+  }, [clearSelection]);
+
+  const selectEdgeById = useCallback((edgeId: string) => {
+    setSelectedNodes([]);
+    setSelectedEdge(edges.find((e) => e.id === edgeId) ?? null);
+  }, [edges]);
+
   // ── Path finding handlers ────────────────────────────────────────────────────
   const handleShowPaths = useCallback(() => {
     if (selectedNodes.length !== 2) return;
@@ -287,6 +302,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     );
     setSelectedNodes([targetNode]);
     setSelectedEdge(null);
+    setViewMode('graph');
 
     // Pan to the node
     requestAnimationFrame(() => {
@@ -329,7 +345,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // New graph data replaces the canvas. Picking a layout only moves nodes (applyLayout).
   useEffect(() => {
     const { algorithm, seed } = layoutRef.current;
-    setNodes(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
+    setNodes(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
     setEdges(base.edges);
     if (fitEnabledRef.current) fitView({ padding: paddingRef.current, maxZoom: FIT_MAX_ZOOM, duration: 300 });
     // Reset selection & focus when graph data changes — intentional synchronization
@@ -339,20 +355,33 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     setFocusNodeId(null);
     setFocusTrail([]);
     setPathResult(null);
-  }, [base, layoutDirection, layoutMode, setNodes, setEdges, fitView]);
+  }, [base, layoutDirection, setNodes, setEdges, fitView]);
 
   useEffect(() => {
     const search = withUrlState(window.location.search, { viewMode, dir: layoutDirection, fit: fitEnabled });
     window.history.replaceState(null, '', `${window.location.pathname}?${search}${window.location.hash}`);
   }, [viewMode, layoutDirection, fitEnabled]);
 
-  // Highlight file: select its nodes and fit view to them
+  // Locating a file shows it on the canvas, so leave Matrix for it.
   useEffect(() => {
-    if (!highlightedFile) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (highlightedFile) setViewMode('graph');
+  }, [highlightedFile]);
+
+  // Highlight file: select its nodes and fit view to them, once per request.
+  // Selecting changes `nodes`, so without this guard the effect re-ran forever.
+  const locatedFileRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlightedFile) {
+      locatedFileRef.current = null;
+      return;
+    }
+    if (locatedFileRef.current === highlightedFile) return;
     const matchIds = nodes
       .filter((n) => n.data.workbookName === highlightedFile)
       .map((n) => n.id);
     if (matchIds.length === 0) return;
+    locatedFileRef.current = highlightedFile;
 
     // Sync selection to highlighted file — also flip RF's per-node selected
     // flag so the canvas halo matches what styledEdges sees.
@@ -371,9 +400,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     highlightTimerRef.current = setTimeout(() => {
       onHighlightClear?.();
     }, 3000);
-
-    return () => clearTimeout(highlightTimerRef.current);
   }, [highlightedFile, nodes, fitView, onHighlightClear, setNodes]);
+  useEffect(() => () => clearTimeout(highlightTimerRef.current), []);
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
@@ -382,7 +410,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      const nextView: ViewMode = viewMode === 'graph' ? 'overview' : 'graph';
+      const nextView: ViewMode = viewMode === 'graph' ? 'matrix' : 'graph';
       const nextDir: LayoutDirection = layoutDirection === 'LR' ? 'TB' : 'LR';
 
       // Ctrl+F or / opens search
@@ -394,7 +422,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
       switch (e.key) {
         case 'g': case 'G':
-          setViewMode(nextView);
+          changeView(nextView);
           break;
         case 'l': case 'L':
           setLayoutDirection(nextDir);
@@ -406,7 +434,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [viewMode, layoutDirection, fitEnabled, toggleFit]);
+  }, [viewMode, layoutDirection, fitEnabled, toggleFit, changeView]);
 
   // Search: compute matching node IDs (declared before handlers that reference it)
   const searchMatchIds = useMemo<Set<string> | null>(() => {
@@ -481,8 +509,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     setFocusTrail([]);
     layoutRef.current = { algorithm, seed };
     setLayoutAlgorithm(algorithm);
-    animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
-  }, [animateLayoutUpdate, base, layoutDirection, layoutMode]);
+    animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
+  }, [animateLayoutUpdate, base, layoutDirection]);
 
   const nextSeed = () => Date.now() + layoutRef.current.seed + 1;
   const handleResetLayout = useCallback(() => applyLayout('islands', 1), [applyLayout]);
@@ -547,9 +575,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     } else if (wasFocusedRef.current) {
       wasFocusedRef.current = false;
       const { algorithm, seed } = layoutRef.current;
-      animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, layoutFor(algorithm, layoutMode), layoutDirection, seed));
+      animateLayoutUpdate(applyLayoutAlgorithm(base.nodes, base.edges, algorithm, layoutDirection, seed));
     }
-  }, [focus, animateLayoutUpdate, base, layoutMode, layoutDirection]);
+  }, [focus, animateLayoutUpdate, base, layoutDirection]);
 
   const focusOn = useCallback((id: string) => {
     if (focusNodeId === id) return;
@@ -743,6 +771,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     <SheetCardContext.Provider value={sheetCard}>
     <div ref={canvasRef} style={{ flex: 1, position: 'relative', width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
       <ReactFlow
+        // Under the matrix the canvas is out of reach: no tabbing into hidden nodes.
+        inert={viewMode === 'matrix'}
+        aria-hidden={viewMode === 'matrix' || undefined}
         nodes={styledNodes}
         edges={styledEdges}
         nodeTypes={nodeTypes}
@@ -770,6 +801,21 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
           style={{ right: paneOpen ? PANE_WIDTH + 12 : 4, bottom: 4, transition: 'right 0.3s' }}
         />
       </ReactFlow>
+      {viewMode === 'matrix' && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: C.bg }}>
+          <MatrixView
+            nodes={base.nodes}
+            edges={styledEdges}
+            selectedEdgeId={selectedEdge?.id ?? null}
+            onSelectEdge={selectEdgeById}
+            emphasis={emphasis}
+            style={{
+              position: 'absolute', top: Math.max(HEADER_BOTTOM, filterRowBottom + 8), bottom: 16, left: canvasLeft,
+              right: paneOpen ? PANE_WIDTH + 32 : 16, transition: slide,
+            }}
+          />
+        </div>
+      )}
 
 
       {/* Header: title, tools, statistics, search */}
@@ -781,7 +827,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         {/* Graph | Overview, in the header's flow so it never covers the toolbar on a narrow window */}
         <div style={{ flex: 1 }} />
         <div style={{ pointerEvents: 'auto', flexShrink: 0 }}>
-          <ViewTabs viewMode={viewMode} onViewModeChange={setViewMode} />
+          <ViewTabs viewMode={viewMode} onViewModeChange={changeView} />
         </div>
         <div style={{ flex: 1 }} />
         <Toolbar
@@ -842,9 +888,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
 
       {/* Link kinds, and the named range and table toggles */}
       {/* Stops short of the right-hand pane and wraps, so the pane never covers a filter. */}
-      <div style={{ position: 'absolute', left: canvasLeft, right: paneOpen ? PANE_WIDTH + 16 : 8, top: 66, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, zIndex: 30, pointerEvents: 'none', transition: slide }}>
+      <div ref={filterRowRef} style={{ position: 'absolute', left: canvasLeft, right: paneOpen ? PANE_WIDTH + 16 : 8, top: 66, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, zIndex: 30, pointerEvents: 'none', transition: slide }}>
         <EdgeKindFilterBar filter={edgeKindFilter} onFilterChange={setEdgeKindFilter} showNamedRanges={showNamedRanges} showTables={showTables} counts={kindCounts} />
-        {(hasNamedRanges || hasTables) && viewMode !== 'overview' && (
+        {(hasNamedRanges || hasTables) && (
           <div role="group" aria-label="Show as nodes" style={toolbarRowStyle}>
             {hasNamedRanges && nodeToggle(showNamedRanges, C.emerald, 'Named ranges', () => setShowNamedRanges((v) => !v))}
             {hasTables && nodeToggle(showTables, C.violet, 'Tables', () => setShowTables((v) => !v))}
@@ -891,7 +937,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         )}
       </div>
 
-      <Legend showNamedRanges={showNamedRanges} showTables={showTables} left={canvasLeft} />
+      {viewMode === 'graph' && <Legend showNamedRanges={showNamedRanges} showTables={showTables} left={canvasLeft} />}
 
 
       {/* Right pane */}

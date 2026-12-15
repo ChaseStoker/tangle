@@ -76,14 +76,14 @@ Drop `.xlsx` files into Tangle and instantly see how sheets reference each other
 
 ## Using the graph
 
-### Layout modes
+### Graph and Matrix
 
-Switch between two views using the toolbar at the top of the graph canvas:
+Switch between two tabs at the top of the window:
 
-- **Graph** — every sheet is its own node. Good for exploring a single workbook or a small multi-file set.
-- **Overview** — one node per uploaded file; only cross-file edges are shown. Use this when you have many sheets and want the high-level picture first.
+- **Graph** — every sheet is a capsule, grouped on one island per workbook. The graph can run left → right or top → bottom, and the layout menu offers Islands (the default), Classic, Layered, Fruchterman-Reingold (force-directed) or Radial.
+- **Matrix** — who reads whom: one row and one column per sheet, and a filled cell where the row's formulas read from the column's sheet. Sort the rows by workbook, by number of links or by depth in the flow. Hover a cell to trace its row and column; click a filled cell to see its formulas in the right-hand pane. Dashed rings mark circular references. The link-kind filters and search apply here too.
 
-Either view can run left → right or top → bottom. **⟳ Reorganize** switches the layout style: Layered (the default), Classic, Fruchterman-Reingold (force-directed) or Radial.
+Press `G` to switch tabs.
 
 ### Edge colors
 
