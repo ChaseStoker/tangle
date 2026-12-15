@@ -81,7 +81,7 @@ Drop `.xlsx` files into Tangle and instantly see how sheets reference each other
 Switch between two tabs at the top of the window:
 
 - **Graph** — every sheet is a capsule, grouped on one island per workbook. The **View options** menu in the header switches between left → right and top → bottom, turns auto-fit on or off, exports a PNG, and offers Islands (the default), Classic, Layered, Fruchterman-Reingold (force-directed) or Radial layouts.
-- **Matrix** — who reads whom: one row and one column per sheet, and a filled cell where the row's formulas read from the column's sheet. Sort the rows by workbook, by number of links or by depth in the flow. Hover a cell to trace its row and column; click a filled cell to see its formulas in the right-hand pane. Dashed rings mark circular references. The link-kind filters and search apply here too.
+- **Matrix** — who reads whom: one row and one column per sheet, and a filled cell where the row's formulas read from the column's sheet. Sort the rows by workbook, by number of links or by depth in the flow. Hover a cell to trace its row and column; click a filled cell to see its formulas in the right-hand pane. With nothing selected, the pane adds which sheet reads the most, the heaviest link and the sheets nothing reads. Dashed rings mark circular references. The link-kind filters and search apply here too.
 
 Press `G` to switch tabs.
 
@@ -109,7 +109,8 @@ Focus lines up everything around one sheet so you can trace where its numbers co
 2. The sheets that feed it move into columns on the left, the sheets that read from it into columns on the right, one column per step. Sheets with no link either way park in a row underneath.
 3. Pick **Neighbours**, **Two steps** or **Everything** in the focus bar to follow links further.
 4. Open another sheet's card and click **Focus** to move on; **Back** returns to the sheet before.
-5. Click **Exit focus** or press Escape to put the graph back.
+5. The strip along the bottom shows the longest chain of links through the sheet; click any step to focus it.
+6. Click **Exit focus** or press Escape to put the graph back.
 
 ### Filtering edges
 

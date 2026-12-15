@@ -126,7 +126,9 @@ test('E2E-25: clicking a matrix cell shows its formulas', async ({ page }) => {
   const cell = page.getByRole('button', { name: /^Income reads Assumptions/ })
   await cell.click()
   await expect(cell).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('detail-panel')).toContainText(/formula reference/)
+  await expect(page.getByTestId('edge-title')).toHaveText('Income reads Assumptions')
+  await expect(page.getByTestId('detail-panel')).toContainText(/References?/)
+  await expect(page.getByTestId('detail-panel')).toContainText('Formulas')
 
   // Back on Graph, nothing is left selected.
   await page.getByTestId('view-graph').click()
@@ -293,4 +295,16 @@ test('E2E-39: changing layout keeps the selected node', async ({ page }) => {
 
   await expect(node).toHaveClass(/selected/)
   await expect(page.getByTestId('detail-panel')).toBeVisible()
+})
+
+// E2E-64: In Matrix, the statistics add facts about the links as a whole.
+test('E2E-64: matrix statistics show link facts', async ({ page }) => {
+  await uploadFile(page, 'finance-model.xlsx')
+  await waitForNodes(page)
+  await expect(page.getByTestId('link-facts')).toHaveCount(0)
+  await page.getByTestId('view-matrix').click()
+  const facts = page.getByTestId('link-facts')
+  await expect(facts).toContainText('Reads the most')
+  await expect(facts).toContainText('Heaviest link')
+  await expect(facts).toContainText('Read by nothing')
 })

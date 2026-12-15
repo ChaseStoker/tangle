@@ -39,7 +39,7 @@ test('E2E-11: detail panel shows workload metrics', async ({ page }) => {
 // E2E-12: Clicking an edge opens the detail panel in References mode.
 // We click the wide invisible hit path that WeightedEdge renders for hover —
 // it's the only stroke wide enough to hit reliably across browsers.
-test('E2E-12: clicking an edge opens detail panel with References header', async ({ page }) => {
+test('E2E-12: clicking an edge opens detail panel with Selected link header', async ({ page }) => {
   await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
 
@@ -50,7 +50,7 @@ test('E2E-12: clicking an edge opens detail panel with References header', async
   await page.waitForTimeout(200)
 
   await waitForDetailPanel(page, edgeGroup)
-  await expect(page.getByTestId('detail-panel-title')).toContainText('References')
+  await expect(page.getByTestId('detail-panel-title')).toContainText('Selected link')
 })
 
 test('E2E-31: multi-select panel close button dismisses reliably', async ({ page }) => {

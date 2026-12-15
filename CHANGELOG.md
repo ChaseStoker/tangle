@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - The right-hand pane reads like the prototype: Statistics shows links by kind, the busiest and most depended-on sheets (click to select them), external files, named ranges, circular references and hidden workbooks; a selected sheet shows Formulas, Feeds and Reads from, where its formulas point, and the sheets it reads from and feeds, each a link.
   - Islands put the biggest workbook first among equals and each external file just before the workbook that reads it, so its link no longer crosses other islands. Links between islands are plain curves; only sheets on one island arc over each other.
   - Layout, direction, auto-fit and PNG export share one **View options** menu. The Query reads and Query writes filters only appear when Access files are loaded, and the bottom bar is one hint plus the link kinds these files have.
+  - Focus shows the longest chain of links through the focused sheet along the bottom, from first input to last output; click a step to focus it.
+  - A selected link reads as a sentence ("Income reads Assumptions") with its reference count, kind and formulas. In Matrix, Statistics adds the sheet that reads the most, the heaviest link and the sheets nothing reads.
+  - Sheet capsules are a little wider, large formula counts are shortened (45.4k), and a cut-off name shows in full on hover.
 
 ### Fixed
 
