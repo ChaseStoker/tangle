@@ -150,6 +150,19 @@ test('E2E-36: URL state is preserved after page reload', async ({ page }) => {
   expect(urlWithState).toContain('view=matrix')
 })
 
+// E2E-58: the graph under the matrix is out of keyboard and screen-reader reach, and back in Graph.
+test('E2E-58: Matrix makes the hidden canvas inert', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+  const canvas = page.locator('.react-flow').first()
+  await expect(canvas).not.toHaveAttribute('inert')
+  await page.getByTestId('view-matrix').click()
+  await expect(canvas).toHaveAttribute('inert', '')
+  await expect(canvas).toHaveAttribute('aria-hidden', 'true')
+  await page.getByTestId('view-graph').click()
+  await expect(canvas).not.toHaveAttribute('inert')
+})
+
 // E2E-37: Selecting a node must not refit the canvas. Regression: auto-fit
 // reran on every node change, so after zooming in, a click snapped the view
 // back to fit-all (and moved nodes under the pointer mid multi-select).

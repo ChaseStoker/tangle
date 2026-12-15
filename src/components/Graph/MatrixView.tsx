@@ -3,7 +3,7 @@ import type { Edge, Node } from '@xyflow/react';
 import type { EdgeData, NodeData } from '../../lib/graph';
 import { buildMatrix, cellKey, type MatrixSort } from '../../lib/matrix';
 import { C } from './constants';
-import { edgeAccentColor } from './edge-helpers';
+import { EDGE_KINDS, edgeAccentColor } from './edge-helpers';
 import { glassStyle, pressedStyle, toolbarButtonBaseStyle, toolbarRowStyle } from './toolbarStyles';
 
 const SORTS: { sort: MatrixSort; label: string }[] = [
@@ -11,16 +11,6 @@ const SORTS: { sort: MatrixSort; label: string }[] = [
   { sort: 'links', label: 'Most links' },
   { sort: 'depth', label: 'Depth' },
 ];
-
-const KIND_NAMES: Record<EdgeData['edgeKind'], string> = {
-  internal: 'Cross-sheet',
-  'cross-file': 'Cross-file',
-  external: 'External',
-  'named-range': 'Named range',
-  table: 'Table',
-  query: 'Query reads',
-  writes: 'Query writes',
-};
 
 const ROW_HEAD = 190;
 const COL_HEAD = 112;
@@ -37,13 +27,20 @@ interface MatrixViewProps {
   style: CSSProperties;
 }
 
+/** How a cell reads: a query's write edge runs from the query (column) into the table (row). */
+function relation(kind: EdgeData['edgeKind'] | undefined, row: string, col: string): string {
+  return kind === 'writes' ? `${col} writes ${row}` : `${row} reads ${col}`;
+}
+
 /** Who reads whom: one row and one column per sheet; a filled cell means the row reads from the column. */
 export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, matchIds, style }: MatrixViewProps) {
   const [sort, setSort] = useState<MatrixSort>('workbook');
-  const [hover, setHover] = useState<{ row: number; col: number } | null>(null);
+  const [hoverAt, setHover] = useState<{ row: number; col: number } | null>(null);
   const matrix = useMemo(() => buildMatrix(nodes, edges, sort), [nodes, edges, sort]);
   const { order, cells, bands, reads, readBy } = matrix;
   const n = order.length;
+  // A hover kept from a larger matrix (a filter just removed sheets) is dropped, not looked up.
+  const hover = hoverAt && hoverAt.row < n && hoverAt.col < n ? hoverAt : null;
   const S = Math.max(18, Math.min(44, Math.floor(560 / Math.max(n, 1))));
   const inset = S > 30 ? 3 : 1.5;
   const gridW = n * S;
@@ -182,7 +179,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, matchId
               const cell = cells.get(cellKey(r.id, c.id));
               if (!cell) return null;
               const on = cell.edgeId === selectedEdgeId;
-              const label = `${r.data.label} reads ${c.data.label}, ${cell.refCount} reference${cell.refCount === 1 ? '' : 's'}`;
+              const label = `${relation(cell.kind, r.data.label, c.data.label)}, ${cell.refCount} reference${cell.refCount === 1 ? '' : 's'}`;
               return (
                 <button
                   type="button"
@@ -226,11 +223,11 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, matchId
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 600, color: C.textPrimary }}>
-              {order[hover.row].data.label} reads {order[hover.col].data.label}
+              {relation(hoverCell?.kind, order[hover.row].data.label, order[hover.col].data.label)}
             </span>
             <span style={{ fontSize: 11, color: C.textSecondary }}>
               {hoverCell
-                ? `${hoverCell.refCount} reference${hoverCell.refCount === 1 ? '' : 's'} · ${KIND_NAMES[hoverCell.kind]}${hoverCell.circular ? ' · circular' : ''}`
+                ? `${hoverCell.refCount} reference${hoverCell.refCount === 1 ? '' : 's'} · ${EDGE_KINDS[hoverCell.kind].label}${hoverCell.circular ? ' · circular' : ''}`
                 : hover.row === hover.col ? 'Same sheet' : 'No link'}
             </span>
           </div>

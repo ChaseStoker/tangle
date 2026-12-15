@@ -759,6 +759,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     <SheetCardContext.Provider value={sheetCard}>
     <div ref={canvasRef} style={{ flex: 1, position: 'relative', width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
       <ReactFlow
+        // Under the matrix the canvas is out of reach: no tabbing into hidden nodes.
+        inert={viewMode === 'matrix'}
+        aria-hidden={viewMode === 'matrix' || undefined}
         nodes={styledNodes}
         edges={styledEdges}
         nodeTypes={nodeTypes}
