@@ -163,6 +163,31 @@ test('E2E-58: Matrix makes the hidden canvas inert', async ({ page }) => {
   await expect(canvas).not.toHaveAttribute('inert')
 })
 
+// E2E-59: "Locate in graph" from Matrix switches back to Graph to show the workbook.
+test('E2E-59: Locate in graph leaves Matrix', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+  await page.getByTestId('view-matrix').click()
+  await expect(page.getByTestId('matrix-view')).toBeVisible()
+  await page.getByTitle('Locate in graph').first().click()
+  await expect(page.getByTestId('matrix-view')).toBeHidden()
+  await expect(page.getByTestId('view-graph')).toHaveAttribute('aria-selected', 'true')
+})
+
+// E2E-60: "Locate in graph" selects the workbook's sheets without freezing the page.
+// Regression: the locate effect re-ran on its own selection change until React gave up.
+test('E2E-60: Locate in graph selects the workbook', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await uploadFile(page, 'cross-sheet.xlsx')
+  await waitForNodes(page)
+  const count = await page.getByTestId('sheet-node').count()
+  await page.getByTitle('Locate in graph').first().click()
+  await expect(page.locator('.react-flow__node.selected')).toHaveCount(count)
+  await expect(page.getByTestId('sheet-node')).toHaveCount(count)
+  expect(errors).toEqual([])
+})
+
 // E2E-37: Selecting a node must not refit the canvas. Regression: auto-fit
 // reran on every node change, so after zooming in, a click snapped the view
 // back to fit-all (and moved nodes under the pointer mid multi-select).

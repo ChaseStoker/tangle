@@ -2,7 +2,7 @@
 // Covers the who-reads-whom matrix: cells, circular links, and the three row orders.
 import { describe, it, expect } from 'vitest'
 import type { SheetReference, WorkbookFile } from '../../src/types'
-import { buildGraph } from '../../src/lib/graph'
+import { buildGraph, type EdgeData, type NodeData } from '../../src/lib/graph'
 import { buildMatrix, cellKey } from '../../src/lib/matrix'
 
 function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
@@ -76,4 +76,23 @@ describe('buildMatrix', () => {
     const b = buildMatrix([...nodes].reverse(), [...edges].reverse(), 'workbook')
     expect(b.order.map((n) => n.id)).toEqual(a.order.map((n) => n.id))
   })
+
+  it('MAT-09: long chains stay fast; a loop closing the chain marks every link circular', () => {
+    const n = 6000
+    const big = Array.from({ length: n }, (_, i) => ({
+      id: `s${i}`, position: { x: 0, y: 0 },
+      data: { label: `S${i}`, workbookName: 'Big.xlsx', sheetName: `S${i}` } as NodeData,
+    }))
+    const chain = big.slice(1).map((node, i) => ({
+      id: `e${i}`, source: big[i].id, target: node.id, data: { refCount: 1, edgeKind: 'internal' } as EdgeData,
+    }))
+    const t0 = performance.now()
+    const open = buildMatrix(big, chain, 'workbook')
+    expect(performance.now() - t0).toBeLessThan(1500)
+    expect([...open.cells.values()].some((c) => c.circular)).toBe(false)
+
+    const loop = [...chain, { id: 'back', source: big[n - 1].id, target: big[0].id, data: { refCount: 1, edgeKind: 'internal' } as EdgeData }]
+    expect([...buildMatrix(big, loop, 'workbook').cells.values()].every((c) => c.circular)).toBe(true)
+  })
 })
+

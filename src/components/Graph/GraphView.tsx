@@ -362,13 +362,26 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     window.history.replaceState(null, '', `${window.location.pathname}?${search}${window.location.hash}`);
   }, [viewMode, layoutDirection, fitEnabled]);
 
-  // Highlight file: select its nodes and fit view to them
+  // Locating a file shows it on the canvas, so leave Matrix for it.
   useEffect(() => {
-    if (!highlightedFile) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (highlightedFile) setViewMode('graph');
+  }, [highlightedFile]);
+
+  // Highlight file: select its nodes and fit view to them, once per request.
+  // Selecting changes `nodes`, so without this guard the effect re-ran forever.
+  const locatedFileRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlightedFile) {
+      locatedFileRef.current = null;
+      return;
+    }
+    if (locatedFileRef.current === highlightedFile) return;
     const matchIds = nodes
       .filter((n) => n.data.workbookName === highlightedFile)
       .map((n) => n.id);
     if (matchIds.length === 0) return;
+    locatedFileRef.current = highlightedFile;
 
     // Sync selection to highlighted file — also flip RF's per-node selected
     // flag so the canvas halo matches what styledEdges sees.
@@ -387,9 +400,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     highlightTimerRef.current = setTimeout(() => {
       onHighlightClear?.();
     }, 3000);
-
-    return () => clearTimeout(highlightTimerRef.current);
   }, [highlightedFile, nodes, fitView, onHighlightClear, setNodes]);
+  useEffect(() => () => clearTimeout(highlightTimerRef.current), []);
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
