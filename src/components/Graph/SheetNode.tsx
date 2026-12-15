@@ -2,7 +2,7 @@ import { memo, useContext, useState, type CSSProperties, type MouseEvent } from 
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { NodeData } from '../../lib/graph';
 import { CAPSULE_H, CAPSULE_W } from '../../lib/islands';
-import { C, accessColor, accessLabel, nodeAccent, nodeKind } from './constants';
+import { C, accessColor, accessLabel, compactCount, nodeAccent, nodeKind } from './constants';
 import { CARD_W, SheetCardContext } from './sheetCard';
 
 
@@ -30,9 +30,9 @@ function describe(data: NodeData) {
       const formulas = data.workload?.totalFormulas ?? 0;
       return {
         title: data.sheetName,
-        badge: formulas > 0 ? String(formulas) : '',
+        badge: formulas > 0 ? compactCount(formulas) : '',
         where: data.workbookName,
-        meta: `${data.isExternal ? 'Not loaded' : formulas > 0 ? plural(formulas, 'formula') : 'No formulas'} · ${links}`,
+        meta: `${data.isExternal ? 'Not loaded' : formulas > 0 ? `${formulas.toLocaleString()} formula${formulas === 1 ? '' : 's'}` : 'No formulas'} · ${links}`,
       };
     }
   }
@@ -54,7 +54,7 @@ function SheetNodeImpl({ id, data, selected }: NodeProps<Node<NodeData>>) {
   const row = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: CAPSULE_H, padding: '0 14px', boxSizing: 'border-box' }}>
       <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: kind === 'table' || kind === 'named-range' ? 2 : '50%', flexShrink: 0, background: accent }} />
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: C.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <span title={title} style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: C.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {title}
       </span>
       {badge && <span style={{ fontSize: 12, color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>{badge}</span>}

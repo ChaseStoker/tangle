@@ -22,7 +22,7 @@ import { toPng } from 'html-to-image';
 import type { WorkbookFile } from '../../types';
 import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds } from '../../lib/islands';
 import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './sheetCard';
-import { focusLayout, type FocusDepth, type FocusLayout } from '../../lib/focus';
+import { focusLayout, longestChainThrough, type FocusDepth, type FocusLayout } from '../../lib/focus';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { C, alpha } from './constants';
@@ -33,6 +33,7 @@ import { DetailPanel } from './DetailPanel';
 import { Toolbar, ViewTabs, type ViewMode } from './Toolbar';
 import { EdgeKindFilterBar, type EdgeKindFilterState } from './EdgeKindFilterBar';
 import { Legend } from './Legend';
+import { FocusChain } from './FocusChain';
 import { StatsPanel } from './StatsPanel';
 import { EmptyState } from './EmptyState';
 import { MatrixView } from './MatrixView';
@@ -592,6 +593,12 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     setFocusNodeId(null);
     setFocusTrail([]);
   }, []);
+  // The longest chain of links through the focused sheet, for the strip at the bottom.
+  const focusChain = useMemo(() => {
+    if (!focus || !focusNodeId) return [];
+    const labels = new Map(base.nodes.map((n) => [n.id, String(n.data.label)]));
+    return longestChainThrough(base.nodes, base.edges, focusNodeId).map((id) => ({ id, label: labels.get(id) ?? id }));
+  }, [focus, focusNodeId, base]);
   const focusNeighborIds = useMemo(() => (focus ? new Set(focus.level.keys()) : null), [focus]);
 
   // Escape leaves focus, unless it is clearing a path or the search field first.
@@ -952,7 +959,16 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         )}
       </div>
 
-      {viewMode === 'graph' && <Legend counts={kindCounts} left={canvasLeft} />}
+      {viewMode === 'graph' && (focus && focusNodeId ? (
+        <FocusChain
+          steps={focusChain}
+          currentId={focusNodeId}
+          focusName={focusChain.find((s) => s.id === focusNodeId)?.label ?? focusNodeId}
+          left={canvasLeft}
+          right={paneOpen ? PANE_WIDTH + 72 : 64}
+          onJump={focusOn}
+        />
+      ) : <Legend counts={kindCounts} left={canvasLeft} />)}
 
 
       {/* Right pane */}
@@ -988,6 +1004,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
               hiddenCount={workbooks.filter((wb) => hiddenFiles?.has(wb.name)).length}
               onClose={() => setStatsOpen(false)}
               onNavigateToNode={handleNavigateToNode}
+              showLinkFacts={viewMode === 'matrix'}
             />
           )}
         </aside>

@@ -110,3 +110,10 @@ export function nodeAccent(data: NodeData) {
 export function alpha(color: string, pct: number): string {
   return `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 }
+
+/** A formula count short enough to leave the sheet name room: 980, 9.8k, 69.7k, 1.2M. */
+export function compactCount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 999_500) return `${Number((n / 1000).toFixed(n < 100_000 ? 1 : 0))}k`;
+  return `${Number((n / 1_000_000).toFixed(1))}M`;
+}

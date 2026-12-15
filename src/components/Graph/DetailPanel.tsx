@@ -4,7 +4,7 @@ import type { EdgeReference } from '../../types';
 import type { NodeData, EdgeData } from '../../lib/graph';
 import { C, accessColor, accessLabel, alpha, nodeAccent } from './constants';
 import { EDGE_KINDS } from './edge-helpers';
-import { Row, Tile } from './StatsPanel';
+import { LinkFacts, Row, Tile } from './StatsPanel';
 
 interface DetailPanelProps {
   selectedNodes: Node<NodeData>[];
@@ -116,7 +116,7 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
       {/* Header: what is selected, and Close to go back to Statistics */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 16px 4px 20px' }}>
         <span data-testid="detail-panel-title" style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary }}>
-          {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.access ? accessLabel(node.data.access) : node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named range' : node.data.isExternal ? 'Sheet in an external file' : 'Sheet') : 'References'}
+          {isMulti ? `${selectedNodes.length} selected` : node ? (node.data.access ? accessLabel(node.data.access) : node.data.isTable ? 'Table' : node.data.isNamedRange ? 'Named range' : node.data.isExternal ? 'Sheet in an external file' : 'Sheet') : 'Selected link'}
         </span>
         <button
           type="button"
@@ -463,48 +463,43 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
           </div>
         )}
 
-        {/* Edge */}
+        {/* Edge: the link in words, its size and kind, and what else each end links with */}
         {selectedEdge && selectedEdge.data && (() => {
           const srcInfo = nodeDisplayMap.get(selectedEdge.source);
           const tgtInfo = nodeDisplayMap.get(selectedEdge.target);
+          const kind = EDGE_KINDS[selectedEdge.data.edgeKind];
+          const nameOf = (id: string) => nodeDisplayMap.get(id)?.sheetName ?? id;
+          const sheetLink = (id: string) => (
+            <span
+              role="link"
+              tabIndex={0}
+              style={navLinkStyle}
+              onClick={() => onNavigateToNode?.(id)}
+              onKeyDown={(e) => { if (e.key === 'Enter') onNavigateToNode?.(id); }}
+            >
+              {nameOf(id)}
+            </span>
+          );
+          const writes = selectedEdge.data.edgeKind === 'writes';
+          const [first, second] = writes ? [selectedEdge.source, selectedEdge.target] : [selectedEdge.target, selectedEdge.source];
+          const circular = reaches(allEdges, selectedEdge.target, selectedEdge.source);
+          const count = selectedEdge.data.references.length;
           return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {/* Source → Target header with clickable names */}
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
-              background: C.surface, border: `1px solid ${C.border}`,
-              borderRadius: 10, padding: '8px 10px',
-            }}>
-              {srcInfo && (
-                <span
-                  role="link"
-                  tabIndex={0}
-                  style={{ ...navLinkStyle, fontSize: 11, fontWeight: 600 }}
-                  onClick={() => onNavigateToNode?.(selectedEdge.source)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') onNavigateToNode?.(selectedEdge.source); }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.textDecorationColor = C.accent; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.textDecorationColor = `${alpha(C.accent, 33)}`; }}
-                >
-                  {srcInfo.sheetName}
-                </span>
-              )}
-              <span style={{ fontSize: 11, color: C.textMuted }}>&#8594;</span>
-              {tgtInfo && (
-                <span
-                  role="link"
-                  tabIndex={0}
-                  style={{ ...navLinkStyle, fontSize: 11, fontWeight: 600 }}
-                  onClick={() => onNavigateToNode?.(selectedEdge.target)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') onNavigateToNode?.(selectedEdge.target); }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.textDecorationColor = C.accent; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.textDecorationColor = `${alpha(C.accent, 33)}`; }}
-                >
-                  {tgtInfo.sheetName}
-                </span>
-              )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div data-testid="edge-title" style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.01em', color: C.textPrimary, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+              {sheetLink(first)} <span style={{ color: C.textSecondary, fontWeight: 500 }}>{writes ? 'writes' : 'reads'}</span> {sheetLink(second)}
             </div>
-            <div style={{ fontSize: 11, color: C.textMuted, fontWeight: 600 }}>
-              {selectedEdge.data.references.length} formula reference{selectedEdge.data.references.length !== 1 ? 's' : ''}
+            {srcInfo && tgtInfo && (
+              <div style={{ fontSize: 11, color: C.textMuted, marginTop: -6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {srcInfo.workbookName === tgtInfo.workbookName ? srcInfo.workbookName : `${srcInfo.workbookName} → ${tgtInfo.workbookName}`}
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
+              <Tile value={count.toLocaleString()} label={count === 1 ? 'Reference' : 'References'} />
+              <Tile value={<span style={{ fontSize: 14, color: kind.color }}>{kind.label}</span>} label={circular ? 'Kind, in a loop' : 'Kind'} />
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary, margin: '4px 0 0 4px' }}>
+              Formulas
             </div>
             <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {selectedEdge.data.references.map((ref: EdgeReference, i: number) => (
@@ -537,12 +532,36 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
                 </div>
               ))}
             </div>
+            <LinkFacts nodes={allNodes} edges={allEdges} onNavigateToNode={onNavigateToNode} />
           </div>
           );
         })()}
       </div>
     </div>
   );
+}
+
+/** Whether a chain of links leads from one node to another: a link back from its target closes a loop. */
+function reaches(edges: Edge<EdgeData>[], from: string, to: string): boolean {
+  const out = new Map<string, string[]>();
+  for (const e of edges) {
+    const list = out.get(e.source);
+    if (list) list.push(e.target);
+    else out.set(e.source, [e.target]);
+  }
+  const seen = new Set([from]);
+  const queue = [from];
+  while (queue.length) {
+    const n = queue.shift()!;
+    if (n === to) return true;
+    for (const t of out.get(n) ?? []) {
+      if (!seen.has(t)) {
+        seen.add(t);
+        queue.push(t);
+      }
+    }
+  }
+  return false;
 }
 
 interface Neighbour {

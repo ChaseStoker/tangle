@@ -1,6 +1,6 @@
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeData, NodeData } from './graph';
-import { CAPSULE_H, CAPSULE_W } from './islands';
+import { CAPSULE_H, CAPSULE_W, forwardEdges } from './islands';
 
 /** How far from the focused sheet to follow links: one step, two, or all the way. */
 export type FocusDepth = 1 | 2 | 'all';
@@ -120,4 +120,63 @@ export function focusLayout(
       parkedY: parked.size > 0 ? parkedY - 26 : null,
     },
   };
+}
+
+/**
+ * The longest run of links through a sheet, from the first input that feeds
+ * into it to the last sheet that reads from it, as node ids in flow order.
+ * Links that close a cycle are left out, so the chain always ends. Ties go to
+ * the sheet whose id sorts first, so the same graph gives the same chain.
+ */
+export function longestChainThrough(nodes: Node<NodeData>[], edges: Edge<EdgeData>[], id: string): string[] {
+  const ids = nodes.map((n) => n.id).sort();
+  if (!ids.includes(id)) return [];
+  const present = new Set(ids);
+  const flow = forwardEdges(nodes, edges).filter((e) => present.has(e.source) && present.has(e.target));
+  const out = new Map<string, string[]>(ids.map((n) => [n, []]));
+  const indeg = new Map<string, number>(ids.map((n) => [n, 0]));
+  for (const e of flow) {
+    out.get(e.source)!.push(e.target);
+    indeg.set(e.target, indeg.get(e.target)! + 1);
+  }
+  for (const list of out.values()) list.sort();
+  // Kahn's order, smallest id first.
+  const order: string[] = [];
+  const ready = ids.filter((n) => indeg.get(n) === 0);
+  while (ready.length) {
+    const n = ready.shift()!;
+    order.push(n);
+    for (const t of out.get(n)!) {
+      indeg.set(t, indeg.get(t)! - 1);
+      if (indeg.get(t) === 0) {
+        ready.push(t);
+        ready.sort();
+      }
+    }
+  }
+  // Longest path into each node, and out of it.
+  const into = new Map<string, number>(ids.map((n) => [n, 0]));
+  const prev = new Map<string, string>();
+  for (const n of order) {
+    for (const t of out.get(n)!) {
+      if (into.get(n)! + 1 > into.get(t)!) {
+        into.set(t, into.get(n)! + 1);
+        prev.set(t, n);
+      }
+    }
+  }
+  const from = new Map<string, number>(ids.map((n) => [n, 0]));
+  const next = new Map<string, string>();
+  for (const n of [...order].reverse()) {
+    for (const t of out.get(n)!) {
+      if (from.get(t)! + 1 > from.get(n)!) {
+        from.set(n, from.get(t)! + 1);
+        next.set(n, t);
+      }
+    }
+  }
+  const chain = [id];
+  for (let p = prev.get(id); p !== undefined; p = prev.get(p)) chain.unshift(p);
+  for (let q = next.get(id); q !== undefined; q = next.get(q)) chain.push(q);
+  return chain;
 }

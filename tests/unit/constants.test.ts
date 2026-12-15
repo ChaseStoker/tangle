@@ -3,7 +3,7 @@
 // The exact `color-mix` syntax is load-bearing — a typo here produces strings
 // browsers silently reject, which manifests as invisible glow effects in v2.
 import { describe, it, expect } from 'vitest';
-import { alpha, C } from '../../src/components/Graph/constants';
+import { alpha, C, compactCount } from '../../src/components/Graph/constants';
 
 describe('CONST-01: alpha() — color-mix output shape', () => {
   it('emits the exact color-mix(in srgb, <color> <pct>%, transparent) form', () => {
@@ -29,5 +29,19 @@ describe('CONST-02: C tokens — every entry resolves to a CSS var', () => {
     for (const [key, value] of Object.entries(C)) {
       expect(value, `C.${key}`).toMatch(/^var\(--tg-/);
     }
+  });
+});
+
+describe('CONST-03: compactCount() — short formula counts for capsule badges', () => {
+  it('keeps small numbers whole and shortens thousands and millions', () => {
+    expect(compactCount(0)).toBe('0');
+    expect(compactCount(999)).toBe('999');
+    expect(compactCount(1000)).toBe('1k');
+    expect(compactCount(1250)).toBe('1.3k');
+    expect(compactCount(45_360)).toBe('45.4k');
+    expect(compactCount(453_600)).toBe('454k');
+    expect(compactCount(999_499)).toBe('999k');
+    expect(compactCount(999_500)).toBe('1M');
+    expect(compactCount(1_250_000)).toBe('1.3M');
   });
 });

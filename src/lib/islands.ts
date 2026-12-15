@@ -2,7 +2,7 @@ import type { Node, Edge } from '@xyflow/react';
 import type { EdgeData, LayoutDirection, NodeData } from './graph';
 
 /** The size every node is drawn at in the islands layout: a sheet capsule. */
-export const CAPSULE_W = 160;
+export const CAPSULE_W = 176;
 export const CAPSULE_H = 38;
 
 /** Room around the capsules inside an island; the top leaves space for its label. */
@@ -265,4 +265,10 @@ export function flowDepths(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Ma
   const back = backEdges(nodes, edges);
   const edgeIndex = new Map(edges.map((e, i) => [e, i]));
   return depths(nodes.map((n) => n.id), edges, back, edgeIndex);
+}
+
+/** The links left once the ones that close a cycle are dropped: what flows one way only. */
+export function forwardEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Edge<EdgeData>[] {
+  const back = backEdges(nodes, edges);
+  return edges.filter((e, i) => !back.has(i) && e.source !== e.target);
 }

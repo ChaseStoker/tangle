@@ -16,6 +16,8 @@ interface StatsPanelProps {
   onClose: () => void;
   /** Select a sheet, from the busiest or most depended on row. */
   onNavigateToNode?: (nodeId: string) => void;
+  /** Add the link facts card (the Matrix view). */
+  showLinkFacts?: boolean;
 }
 
 const tileStyle: CSSProperties = { padding: 10, borderRadius: 14, background: C.surface, minWidth: 0 };
@@ -48,7 +50,7 @@ export function Row({ label, value, first, onClick, valueColor }: { label: strin
   return <div style={style}><span style={{ flexShrink: 0 }}>{label}</span>{shown}</div>;
 }
 
-export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCount = 0, onClose, onNavigateToNode }: StatsPanelProps) {
+export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
   const stats = useMemo(() => {
     const totalWorkbooks = workbooks.length;
     const totalSheets = workbooks.reduce((sum, wb) => sum + wb.sheets.length, 0);
@@ -142,6 +144,70 @@ export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCoun
         <Row label="Named ranges" value={stats.named.length ? `${stats.named.length} (${stats.named.join(', ')})` : 'None found'} />
         <Row label="Circular references" value={cycleCount ? `${cycleCount} loop${cycleCount === 1 ? '' : 's'}` : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
         <Row label="Hidden workbooks" value={hiddenCount || 'None'} />
+      </div>
+
+      {showLinkFacts && <LinkFacts nodes={nodes} edges={edges} onNavigateToNode={onNavigateToNode} />}
+    </div>
+  );
+}
+
+/** A link in words: the target reads the source, or a query writes a table. */
+function linkPhrase(edge: Edge<EdgeData>, name: (id: string) => string): string {
+  return edge.data?.edgeKind === 'writes'
+    ? `${name(edge.source)} writes ${name(edge.target)}`
+    : `${name(edge.target)} reads ${name(edge.source)}`;
+}
+
+/**
+ * Facts about the links as a whole: the sheet that reads the most others, the
+ * link with the most references, and the sheets nothing reads.
+ */
+export function LinkFacts({ nodes, edges, onNavigateToNode }: { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[]; onNavigateToNode?: (nodeId: string) => void }) {
+  const facts = useMemo(() => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const sources = new Map<string, Set<string>>();
+    let heaviest: Edge<EdgeData> | null = null;
+    // A write runs from a query to the table it changes: it counts as a link, not as a read.
+    const reads = edges.filter((e) => e.source !== e.target && e.data?.edgeKind !== 'writes');
+    for (const e of reads) {
+      let set = sources.get(e.target);
+      if (!set) sources.set(e.target, (set = new Set()));
+      set.add(e.source);
+    }
+    for (const e of edges) {
+      if (e.source === e.target) continue;
+      if (!heaviest || (e.data?.refCount ?? 0) > (heaviest.data?.refCount ?? 0)) heaviest = e;
+    }
+    let readsMost: { id: string; count: number } | null = null;
+    for (const [id, set] of [...sources].sort(([a], [b]) => a.localeCompare(b))) {
+      if (!readsMost || set.size > readsMost.count) readsMost = { id, count: set.size };
+    }
+    const fed = new Set(reads.map((e) => e.source));
+    const unread = nodes
+      .filter((n) => !n.data.isFileNode && !n.data.isNamedRange && !n.data.isTable && !n.data.isExternal && !fed.has(n.id))
+      .map((n) => n.data.sheetName);
+    return { byId, readsMost, heaviest, unread };
+  }, [nodes, edges]);
+
+  const name = (id: string) => facts.byId.get(id)?.data.sheetName ?? id;
+  const go = (id: string | undefined) => (id && onNavigateToNode ? () => onNavigateToNode(id) : undefined);
+  const { readsMost, heaviest, unread } = facts;
+  return (
+    <div data-testid="link-facts">
+      <div style={headingStyle}>Across all links</div>
+      <div style={cardStyle}>
+        <Row
+          first
+          label="Reads the most"
+          value={readsMost ? `${name(readsMost.id)}, ${readsMost.count} sheet${readsMost.count === 1 ? '' : 's'}` : 'None'}
+          onClick={go(readsMost?.id)}
+        />
+        <Row
+          label="Heaviest link"
+          value={heaviest ? `${linkPhrase(heaviest, name)}, ${heaviest.data?.refCount ?? 0}` : 'None'}
+          onClick={go(heaviest?.target)}
+        />
+        <Row label="Read by nothing" value={unread.length === 0 ? 'None' : unread.length <= 2 ? unread.join(', ') : `${unread.slice(0, 2).join(', ')} +${unread.length - 2}`} />
       </div>
     </div>
   );

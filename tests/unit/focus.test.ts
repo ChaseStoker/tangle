@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import type { SheetReference, WorkbookFile } from '../../src/types'
 import { buildGraph } from '../../src/lib/graph'
-import { FOCUS_CARD_W, focusLayout } from '../../src/lib/focus'
+import { FOCUS_CARD_W, focusLayout, longestChainThrough } from '../../src/lib/focus'
 
 function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
   return { targetWorkbook, targetSheet, cells: ['A1'], formula: `${targetSheet}!A1`, sourceCell: 'B1' }
@@ -79,5 +79,30 @@ describe('focusLayout', () => {
     expect(a.nodes).toHaveLength(nodes.length)
     const pos = (l: typeof a) => Object.fromEntries(l.nodes.map((n) => [n.id, n.position]))
     expect(pos(b)).toEqual(pos(a))
+  })
+})
+
+describe('longestChainThrough', () => {
+  const names = (ids: string[]) => ids.map((i) => nodes.find((n) => n.id === i)!.data.sheetName)
+
+  it('FOC-06: runs from the first input to the last output through the sheet, in flow order', () => {
+    expect(names(longestChainThrough(nodes, edges, id('Inputs')))).toEqual(['Market', 'Macro', 'Inputs', 'Costs', 'Summary', 'Dashboard'])
+  })
+
+  it('FOC-07: a sheet at either end still gets the whole chain', () => {
+    expect(names(longestChainThrough(nodes, edges, id('Dashboard')))).toEqual(['Market', 'Macro', 'Inputs', 'Costs', 'Summary', 'Dashboard'])
+    expect(names(longestChainThrough(nodes, edges, id('FX')))).toEqual(['FX', 'Inputs', 'Costs', 'Summary', 'Dashboard'])
+  })
+
+  it('FOC-08: an unlinked sheet is a chain of one, and an unknown id gives none', () => {
+    expect(longestChainThrough(nodes, edges, id('Readme'))).toEqual([id('Readme')])
+    expect(longestChainThrough(nodes, edges, 'nope')).toEqual([])
+  })
+
+  it('FOC-09: a loop does not stop the walk', () => {
+    const loop = buildGraph([workbook('Loop.xlsx', { A: [ref(null, 'B')], B: [ref(null, 'A')], C: [ref(null, 'B')] })])
+    const chain = longestChainThrough(loop.nodes, loop.edges, loop.nodes.find((n) => n.data.sheetName === 'C')!.id)
+    expect(chain.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(chain).size).toBe(chain.length)
   })
 })

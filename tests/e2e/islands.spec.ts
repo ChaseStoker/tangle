@@ -80,3 +80,23 @@ test('E2E-54: Reset during focus returns to islands', async ({ page }) => {
   await expect(page.getByTestId('focus-label')).toHaveCount(0)
   await expect(page.getByTestId('island').first()).toBeVisible()
 })
+
+// E2E-63: Focus shows the longest chain through the sheet; clicking a step focuses it.
+test('E2E-63: focus chain strip', async ({ page }) => {
+  await uploadFiles(page, ['finance-model.xlsx'])
+  await waitForNodes(page)
+  await page.getByTestId('sheet-node').filter({ hasText: 'Balance' }).first().click()
+  await page.getByTestId('sheet-card').getByRole('button', { name: 'Focus' }).click()
+
+  const strip = page.getByTestId('focus-chain')
+  await expect(strip).toContainText('Longest chain through Balance')
+  await expect(strip.locator('[aria-current="step"]')).toHaveText('Balance')
+  const steps = strip.getByTestId('focus-chain-step')
+  expect(await steps.count()).toBeGreaterThanOrEqual(2)
+
+  const other = steps.filter({ hasNotText: 'Balance' }).first()
+  const name = (await other.textContent())!
+  await other.click()
+  await expect(page.getByTestId('focus-panel')).toContainText(`Focused on ${name}`)
+  await expect(strip.locator('[aria-current="step"]')).toHaveText(name)
+})
