@@ -321,7 +321,7 @@ describe('Between databases', () => {
   const wb = (name: string, sheets: ParsedSheet[]): WorkbookFile => ({ id: name, name, originalName: name, sheets, namedRanges: [], tables: [], format: 'access' });
   const object = (workbookName: string, sheetName: string, references: ParsedSheet['references'] = []): ParsedSheet => ({
     workbookName, sheetName, references, access: { kind: references.length ? 'query' : 'table' },
-    workload: { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 },
+    workload: { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0 },
   });
   const ref = (targetWorkbook: string, targetSheet: string, flow: 'reads' | 'writes') =>
     ({ targetWorkbook, targetSheet, cells: [], formula: '', sourceCell: '', flow });

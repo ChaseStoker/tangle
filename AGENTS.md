@@ -111,7 +111,7 @@ A published tag never moves. Fix a bad release with a new version.
 
 ## Known gaps and roadmap
 
-- A name defined in terms of another name (`Total = Subtotal*2`) links to the sheets its formula names directly, not through the other name.
+- An INDIRECT whose address is built when Excel calculates (`INDIRECT("'"&A1&"'!B4")`) cannot be followed; it is counted on the sheet instead. A fixed text address is followed.
 - Large workbooks parse on the main thread (#31).
 - Access: forms, reports and macros are not read (Access stores them in binary blobs); hidden `~sq_` record-source queries are skipped.
 - The desktop app has no Content Security Policy (`csp: null`); see SECURITY.md.

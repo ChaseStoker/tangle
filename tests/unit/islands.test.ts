@@ -14,7 +14,7 @@ function workbook(name: string, sheets: Record<string, SheetReference[]>): Workb
     id: name, name, originalName: name, namedRanges: [], tables: [],
     sheets: Object.entries(sheets).map(([sheetName, references]) => ({
       workbookName: name, sheetName, references,
-      workload: { totalFormulas: references.length, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 },
+      workload: { totalFormulas: references.length, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0 },
     })),
   }
 }

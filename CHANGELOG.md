@@ -39,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Links the parser missed or invented**, found in a review with ten Excel users' models:
+  - A table in another workbook (`[1]!Sales[Amount]`) links to that table's sheet, and its table node sits in the workbook that owns it.
+  - A name built on other names (`TotalLoad = OffBal*(1+ExpenseLoad)`), on another workbook's name (`Base = [1]!BaseRate`) or a LAMBDA called like a function (`RatePremium(B5,I5)`) links to every sheet it reaches.
+  - `INDIRECT("'Plant 1'!B4")` links to the address in its text. An INDIRECT whose address is built at run time is counted as "not followed" on the sheet and in Statistics.
+  - `#REF!B4` is no longer drawn as a sheet called REF. Broken references are counted on the sheet and in Statistics.
+  - "Refs within the sheet" counts plain references such as `SUM(B3:B5)`, not only `Sheet!A1` written out.
 - **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.
 - **Removing or clearing files is reliable.** A stale file list could delete saved files you hadn't removed, and an upload made while files were restoring could be overwritten.
 - **Storage problems are shown, not swallowed.** If a file can't be saved, removed or restored (for example, storage is full), the file panel says which one. One unreadable saved file no longer blocks the others.

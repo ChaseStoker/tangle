@@ -398,6 +398,12 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
                 <Row label="Refs within the sheet" value={node.data.workload.withinSheetRefs.toLocaleString()} />
                 <Row label="Refs to other sheets" value={node.data.workload.crossSheetRefs.toLocaleString()} />
                 <Row label="Refs to other files" value={node.data.workload.crossFileRefs.toLocaleString()} />
+                {node.data.workload.brokenRefs > 0 && (
+                  <Row label="Broken refs (#REF!)" value={node.data.workload.brokenRefs.toLocaleString()} valueColor={C.edgeCrossSheet} />
+                )}
+                {node.data.workload.indirectRefs > 0 && (
+                  <Row label="INDIRECT, not followed" value={node.data.workload.indirectRefs.toLocaleString()} />
+                )}
               </div>
             )}
 
@@ -407,7 +413,9 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
                 <NeighbourList
                   title={`Reads from (${neighbours.reads.length})`}
                   items={neighbours.reads}
-                  empty={node.data.isExternal ? 'Not loaded, so Tangle cannot see inside it.' : 'Nothing. This sheet is an input.'}
+                  empty={node.data.isExternal
+                    ? 'Not loaded, so Tangle cannot see inside it.'
+                    : node.data.workload?.totalFormulas ? 'No other sheet found in its formulas.' : 'Nothing. This sheet is an input.'}
                   onPick={onNavigateToNode}
                 />
                 <NeighbourList

@@ -11,6 +11,11 @@ export interface SheetReference {
   /** The sheet a sheet-scoped name belongs to (Jan for Jan!MonthNum). */
   namedRangeScopeSheet?: string;
   /**
+   * The name in targetWorkbook that this reference reaches through a local name
+   * (`Base` defined as `[1]!BaseRate`), when the link did not say where it points.
+   */
+  remoteName?: string;
+  /**
    * Set on Access query references. `reads`: the query reads the target.
    * `writes`: the query changes the target (append, update, delete, make-table, DDL),
    * so data flows from the query to the target.
@@ -57,6 +62,8 @@ export interface NamedRangeTarget {
   targetWorkbook: string | null;
   targetSheet: string;
   cells: string;
+  /** A name defined in targetWorkbook whose sheet the link did not record; targetSheet is empty. */
+  remoteName?: string;
 }
 
 export interface ExcelTable {
@@ -97,6 +104,10 @@ export interface SheetWorkload {
   withinSheetRefs: number;
   crossSheetRefs: number;
   crossFileRefs: number;
+  /** `#REF!` errors in formulas: references Excel could no longer resolve. */
+  brokenRefs: number;
+  /** INDIRECT calls whose address is built when Excel calculates, so Tangle cannot follow them. */
+  indirectRefs: number;
 }
 
 export interface EdgeReference {

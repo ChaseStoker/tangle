@@ -183,10 +183,10 @@ export function buildGraph(
         const sourceBooks: Array<WorkbookFile | undefined> = [];
         if (visibleTargets.length > 0) {
           for (const targetWorkbook of visibleTargets) {
-            const targetSheet = ref.externalName && !ref.targetSheet && ref.namedRangeName
-              ? sheetOfName(targetWorkbook, ref.namedRangeName)
-              : ref.targetSheet;
-            if (ref.externalName && !targetSheet) {
+            // A name or table defined in the target workbook, whose sheet the link did not record
+            const remoteName = ref.targetSheet ? undefined : (ref.remoteName ?? (ref.externalName ? (ref.namedRangeName ?? ref.tableName) : undefined));
+            const targetSheet = remoteName ? sheetOfName(targetWorkbook, remoteName) : ref.targetSheet;
+            if (remoteName && !targetSheet) {
               const fileId = fileNodeId(targetWorkbook.originalName);
               if (!nodesMap.has(fileId)) nodesMap.set(fileId, makeFileNode(fileId, targetWorkbook.originalName));
               dataSourceIds.push(fileId);
@@ -242,15 +242,22 @@ export function buildGraph(
             addRef(edgesMap, nrId, consumerId, 'named-range', edgeRef);
           });
         } else if (showTables && ref.tableName) {
-          // Table: when toggle is ON, create intermediate table node + two edges
-          const tableId = `[table]${wb.name}::${ref.tableName}`;
-          if (!nodesMap.has(tableId)) {
-            const cols = tableColumnsMap.get(`${wb.name}::${ref.tableName}`);
-            nodesMap.set(tableId, makeTableNode(tableId, wb.name, ref.tableName, ref.cells.join(', '), ref.targetSheet, cols));
-          }
-          // data source → table node → consumer
-          for (const dataSourceId of dataSourceIds) addRef(edgesMap, dataSourceId, tableId, 'table', edgeRef);
-          addRef(edgesMap, tableId, consumerId, 'table', edgeRef);
+          // Table: when toggle is ON, create intermediate table node + two edges.
+          // A table in another workbook ([1]!Sales[Amount]) belongs to that workbook.
+          const tableName = ref.tableName;
+          dataSourceIds.forEach((dataSourceId, i) => {
+            const ownerBook = ref.externalName ? sourceBooks[i] : wb;
+            const owner = ownerBook?.name ?? ref.targetWorkbook ?? wb.name;
+            const tableId = `[table]${owner}::${tableName}`;
+            if (!nodesMap.has(tableId)) {
+              const table = ownerBook?.tables.find((t) => t.name.toLowerCase() === tableName.toLowerCase());
+              const cols = tableColumnsMap.get(`${owner}::${table?.name ?? tableName}`);
+              nodesMap.set(tableId, makeTableNode(tableId, owner, tableName, table?.cells ?? ref.cells.join(', '), table?.targetSheet ?? ref.targetSheet, cols));
+            }
+            // data source → table node → consumer
+            addRef(edgesMap, dataSourceId, tableId, 'table', edgeRef);
+            addRef(edgesMap, tableId, consumerId, 'table', edgeRef);
+          });
         } else {
           // Standard direct edge: data SOURCE → data CONSUMER. An action query
           // is the source of the table it changes.
