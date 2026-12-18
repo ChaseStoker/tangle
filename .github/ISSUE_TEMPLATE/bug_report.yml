@@ -24,7 +24,7 @@ body:
       placeholder: |
         1. Open the app
         2. Upload 'my-file.xlsx'
-        3. Click the Overview button
+        3. Click the Matrix tab
         4. See the error
     validations:
       required: true
@@ -58,4 +58,4 @@ body:
     id: extras
     attributes:
       label: Additional context
-      description: Screenshots, console errors, or a sample file (no sensitive data please).
+      description: Screenshots, console errors, or a small sample file that shows the problem. Please use made-up numbers, not real client or company data.

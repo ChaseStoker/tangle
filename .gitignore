@@ -49,7 +49,7 @@ STATUS.md
 .playwright-mcp/
 
 # Stray local screenshots from manual smoke tests (project-root only —
-# committed assets live in screenshots/)
+# committed images live in docs/images/)
 /v2-*.png
 /playwright-report/
 bug-bash/

@@ -32,7 +32,10 @@ src/lib/              the core: plain TypeScript, no React
   workbookParts.ts    reads the .xlsx parts SheetJS CE skips: tables, external links and their names, raw shared formulas
   accessParser.ts     Access bytes → WorkbookFile: tables, linked tables and queries as "sheets", query reads and writes as references
   importFile.ts       picks the Excel or Access reader by extension
-  graph.ts            WorkbookFile[] → React Flow nodes and edges, and the layouts
+  graph.ts            WorkbookFile[] → React Flow nodes and edges, and the Classic, Layered, force and Radial layouts
+  islands.ts          the default layout: one island per workbook, sheets in flow order
+  focus.ts            focus columns around one sheet, and the longest chain through it
+  matrix.ts           the who-reads-whom grid
   pathfinder.ts       paths between two nodes; cycles in the built edges
   storage.ts          IndexedDB copies of imported files, keyed by id
 src/components/
@@ -45,6 +48,7 @@ src/components/
 src/themes/           the Light and Dark glass themes, as CSS variables
 src/types.ts          shared types
 tests/unit/           Vitest; tests/e2e/ Playwright; tests/fixtures/ workbooks; tests/golden/ recorded graphs
+docs/                 how-it-works.md (the code tour for newcomers) and the README's images
 ```
 
 Dependencies point one way: components → lib → types. `src/lib` never imports React, components or themes, and imports React Flow only for types. `tests/unit/layers.test.ts` enforces this.
@@ -59,7 +63,7 @@ How an import becomes a graph: FilePanel reads each file, `parseFileFromBuffer` 
 - **No Node polyfills in the browser.** mdb-reader's decryption needs Node crypto polyfills that crash the page, so `vite.config.ts` aliases them to `mdbCryptoStub.ts`. Password-protected databases are refused with a message.
 - **One graph.** Cycles, paths and statistics come from the edges `buildGraph` produced, so they always match the canvas.
 - **Deterministic layout.** The same input gives the same positions. Inputs are sorted before dagre, and the randomized layouts take a seed.
-- **One workflow file**, `.github/workflows/ci.yml`. Never add another.
+- **One workflow file**, `.github/workflows/ci.yml`. Never add another. (`.github/dependabot.yml` is configuration, not a workflow.)
 - **Stable installer names**, `Tangle-Setup.exe` and `Tangle-Setup.msi`. The README links to them under `releases/latest/download/`.
 - **`VITE_PAGES=true` only for the Pages build.** Never key the base path on `GITHUB_ACTIONS`. Desktop builds use the normal base path.
 - **`package.json` holds the version.** The lockfile and `src-tauri/tauri.conf.json` carry the same one; `tests/unit/version.test.ts` checks it.
@@ -103,7 +107,7 @@ How an import becomes a graph: FilePanel reads each file, `parseFileFromBuffer` 
 3. The tag runs CI. It checks the tag matches `package.json` and runs every check. It builds the Windows installers and publishes the release with `Tangle-Setup.exe`, `Tangle-Setup.msi` and `SHA256SUMS.txt`.
 4. To try the installers without publishing, run CI by hand (Actions → CI → Run workflow). The installers are uploaded as a build artifact.
 
-Release tags are protected: a published tag never moves. Fix a bad release with a new version.
+A published tag never moves. Fix a bad release with a new version.
 
 ## Known gaps and roadmap
 
