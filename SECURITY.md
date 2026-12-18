@@ -68,13 +68,12 @@ file contents are never interpolated into executable HTML or commands.
 Do not rely on the absence of a server as a complete security assessment.
 Browser extensions, other same-origin scripts, local access to a browser
 profile, operating system features and third-party dependencies can affect
-confidentiality. See issue #44 for the pending release security checks.
-Avoid importing sensitive or untrusted workbooks when these risks cannot be
+confidentiality. Avoid importing sensitive or untrusted workbooks when these risks cannot be
 accepted.
 
 ## Reporting security issues
 
-Use the repository's private vulnerability reporting option if available.
+Report privately through [GitHub's private vulnerability reporting](https://github.com/bizbrf/tangle/security/advisories/new).
 Avoid posting sensitive workbook contents or exploit details in a public
 issue. Include the affected version, a minimal synthetic reproduction and
 relevant environment information.
