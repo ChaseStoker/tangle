@@ -17,8 +17,11 @@ export function emphasisFor(
   cycle: Set<string> | null,
   focus: Set<string> | null,
   selection: Set<string> | null = null,
+  /** The cycle's own links, so other links between its sheets stay dimmed. */
+  cycleEdgeIds: Set<string> | null = null,
 ): Emphasis | null {
   if (path) return { nodeIds: path.pathNodeIds, edgeIds: path.pathEdgeIds };
+  if (!search && cycle && cycleEdgeIds) return { nodeIds: cycle, edgeIds: cycleEdgeIds };
   const nodeIds = search ?? cycle ?? focus ?? selection;
   return nodeIds ? { nodeIds } : null;
 }

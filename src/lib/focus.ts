@@ -1,6 +1,6 @@
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeData, NodeData } from './graph';
-import { CAPSULE_H, CAPSULE_W, forwardEdges } from './islands';
+import { CAPSULE_H, CAPSULE_W, forwardEdges, layoutScore } from './islands';
 
 /** How far from the focused sheet to follow links: one step, two, or all the way. */
 export type FocusDepth = 1 | 2 | 'all';
@@ -44,6 +44,56 @@ function steps(start: string, edges: Edge<EdgeData>[], downstream: boolean, limi
 }
 
 /**
+ * Orders the sheets in each focus column so links cross as little as possible:
+ * each sheet moves towards the average row of the sheets it links to in other
+ * columns (the barycenter heuristic), sweeping out from the focused sheet and
+ * back, keeping the arrangement with the fewest crossings. Columns start in id
+ * order, so the result is the same every time.
+ */
+function orderColumns(columns: Map<number, string[]>, edges: Edge<EdgeData>[], focusId: string): void {
+  const levelOf = new Map<string, number>([[focusId, 0]]);
+  for (const [l, ids] of columns) for (const id of ids) levelOf.set(id, l);
+  const links = edges.filter((e) => e.source !== e.target && levelOf.has(e.source) && levelOf.has(e.target));
+  if (links.length > 600) return;
+  const neighbours = new Map<string, string[]>();
+  for (const e of links) {
+    neighbours.set(e.source, [...(neighbours.get(e.source) ?? []), e.target]);
+    neighbours.set(e.target, [...(neighbours.get(e.target) ?? []), e.source]);
+  }
+  // Rows as whole numbers centred on the focused sheet, and the columns' x as their level.
+  const rowOf = (ids: string[]) => ids.map((_, i) => i - (ids.length - 1) / 2);
+  const layout = () => {
+    const position = new Map<string, { x: number; y: number }>([[focusId, { x: 0, y: 0 }]]);
+    for (const [l, ids] of columns) rowOf(ids).forEach((r, i) => position.set(ids[i], { x: l * CAPSULE_W * 1.4, y: r * CAPSULE_H * 1.5 }));
+    return position;
+  };
+  const levels = [...columns.keys()].sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
+  const snapshot = () => new Map([...columns].map(([l, ids]) => [l, [...ids]]));
+  let best = snapshot();
+  let bestScore = layoutScore(layout(), links);
+  for (let sweep = 0; sweep < 8 && bestScore > 0; sweep++) {
+    const pass = sweep % 2 === 0 ? levels : [...levels].reverse();
+    for (const l of pass) {
+      const ids = columns.get(l)!;
+      if (ids.length < 2) continue;
+      const position = layout();
+      const at = (id: string) => position.get(id)!.y;
+      const centre = new Map(ids.map((id) => {
+        const others = (neighbours.get(id) ?? []).filter((n) => levelOf.get(n) !== l);
+        return [id, others.length > 0 ? others.reduce((sum, n) => sum + at(n), 0) / others.length : at(id)];
+      }));
+      ids.sort((a, b) => centre.get(a)! - centre.get(b)! || at(a) - at(b) || a.localeCompare(b));
+    }
+    const score = layoutScore(layout(), links);
+    if (score < bestScore) {
+      bestScore = score;
+      best = snapshot();
+    }
+  }
+  for (const [l, ids] of best) columns.set(l, ids);
+}
+
+/**
  * Lays the graph out around one sheet: the sheets that feed it in columns to
  * its left, the sheets that read from it in columns to its right, one column
  * per step, and every other sheet parked in rows underneath.
@@ -75,6 +125,8 @@ export function focusLayout(
     const l = level.get(id)!;
     if (l !== 0) columns.set(l, [...(columns.get(l) ?? []), id]);
   }
+
+  orderColumns(columns, edges, focusId);
 
   const position = new Map<string, { x: number; y: number }>([[focusId, { x: focusX, y: focusY }]]);
   let minY = focusY;

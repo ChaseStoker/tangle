@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import type { SheetReference, WorkbookFile } from '../../src/types'
 import { applyLayoutAlgorithm, buildGraph } from '../../src/lib/graph'
-import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds, islandsLayout, packRows } from '../../src/lib/islands'
+import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, flowDepths, islandBounds, islandsLayout, layoutScore, packRows } from '../../src/lib/islands'
 
 function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
   return { targetWorkbook, targetSheet, cells: ['A1'], formula: `${targetSheet}!A1`, sourceCell: 'B1' }
@@ -120,6 +120,27 @@ describe('islandsLayout', () => {
     expect(order[0]).toBe('z-main.xlsx')
     expect(order.indexOf('Ext.xlsx')).toBe(order.indexOf('m-reader.xlsx') - 1)
     expect(at('Ext.xlsx').external).toBe(true)
+  })
+
+  it('ISL-12: a loop is cut at its weakest link, not at the sheet whose name sorts first', () => {
+    // Income reads Balance once (the interest loop); Balance reads Income ten times.
+    const heavy = Array.from({ length: 10 }, (_, i) => ({ ...ref(null, 'Income'), sourceCell: `B${i + 1}` }))
+    const { nodes, edges } = buildGraph([
+      workbook('Model.xlsx', { Balance: heavy, Income: [ref(null, 'Balance')] }),
+    ])
+    const depth = flowDepths(nodes, edges)
+    const at = (sheet: string) => depth.get(nodes.find((n) => n.data.sheetName === sheet)!.id)!
+    expect(at('Income')).toBeLessThan(at('Balance'))
+  })
+
+  it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
+    // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
+    const { nodes, edges } = buildGraph([
+      workbook('Model.xlsx', { A: [], B: [], C: [ref(null, 'B')], D: [ref(null, 'A')] }),
+    ])
+    const placed = islandsLayout(nodes, edges)
+    const position = new Map(placed.map((n) => [n.id, n.position]))
+    expect(layoutScore(position, edges)).toBe(0)
   })
 })
 

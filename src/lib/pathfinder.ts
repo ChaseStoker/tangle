@@ -5,10 +5,57 @@ export interface PathResult {
   pathEdgeIds: Set<string>;
 }
 
+/** Steps from `start` to every node it reaches, never going on from `stop`. */
+function distances(start: string, adj: Map<string, string[]>, stop: string): Map<string, number> {
+  const dist = new Map<string, number>([[start, 0]]);
+  const queue = [start];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    if (id === stop) continue;
+    for (const next of adj.get(id) ?? []) {
+      if (dist.has(next)) continue;
+      dist.set(next, dist.get(id)! + 1);
+      queue.push(next);
+    }
+  }
+  return dist;
+}
+
+/** The nodes and links on a directed path from `from` to `to` of at most `maxDepth` links. */
+function directedPaths(from: string, to: string, edges: Edge[], maxDepth: number): PathResult {
+  const out = new Map<string, string[]>();
+  const into = new Map<string, string[]>();
+  for (const e of edges) {
+    if (!out.has(e.source)) out.set(e.source, []);
+    if (!into.has(e.target)) into.set(e.target, []);
+    out.get(e.source)!.push(e.target);
+    into.get(e.target)!.push(e.source);
+  }
+  // A path never passes through its own ends again, so neither search goes on from the other end.
+  const fromStart = distances(from, out, to);
+  const toEnd = distances(to, into, from);
+  const pathNodeIds = new Set<string>();
+  const pathEdgeIds = new Set<string>();
+  if (!fromStart.has(to) || fromStart.get(to)! > maxDepth) return { pathNodeIds, pathEdgeIds };
+  for (const [id, d] of fromStart) {
+    const rest = toEnd.get(id);
+    if (rest !== undefined && d + rest <= maxDepth) pathNodeIds.add(id);
+  }
+  for (const e of edges) {
+    const d = fromStart.get(e.source);
+    const rest = toEnd.get(e.target);
+    if (d !== undefined && rest !== undefined && d + 1 + rest <= maxDepth && e.source !== e.target && e.target !== from && e.source !== to) pathEdgeIds.add(e.id);
+  }
+  return { pathNodeIds, pathEdgeIds };
+}
+
 /**
- * Find all simple paths between two nodes in the graph, up to maxDepth hops.
- * Uses BFS to enumerate paths. Edges are treated as undirected (traversable
- * in either direction) to find all connecting paths.
+ * The sheets and links on the way between two nodes, following the direction
+ * data flows: from `startId` to `endId`, or, when no such path exists, from
+ * `endId` back to `startId`. A node or link is included when some path of at
+ * most `maxDepth` links passes through it. Linear in nodes plus links, so it
+ * stays instant on dense models (the old undirected enumeration of every
+ * simple path could take seconds).
  *
  * Returns the set of node IDs and edge IDs that lie on at least one path.
  */
@@ -16,52 +63,11 @@ export function findAllPaths(
   startId: string,
   endId: string,
   edges: Edge[],
-  maxDepth: number = 5,
+  maxDepth: number = Infinity,
 ): PathResult {
-  const pathNodeIds = new Set<string>();
-  const pathEdgeIds = new Set<string>();
-
-  // Build adjacency list: node -> [{ neighbor, edgeId }]
-  const adj = new Map<string, { neighbor: string; edgeId: string }[]>();
-  for (const edge of edges) {
-    if (!adj.has(edge.source)) adj.set(edge.source, []);
-    if (!adj.has(edge.target)) adj.set(edge.target, []);
-    adj.get(edge.source)!.push({ neighbor: edge.target, edgeId: edge.id });
-    adj.get(edge.target)!.push({ neighbor: edge.source, edgeId: edge.id });
-  }
-
-  // BFS over paths (each queue entry is a full path of node IDs + edge IDs used)
-  const queue: { nodes: string[]; edgeIds: string[] }[] = [
-    { nodes: [startId], edgeIds: [] },
-  ];
-
-  while (queue.length > 0) {
-    const { nodes: path, edgeIds: pathEdges } = queue.shift()!;
-    const current = path[path.length - 1];
-
-    if (current === endId) {
-      for (const nid of path) pathNodeIds.add(nid);
-      for (const eid of pathEdges) pathEdgeIds.add(eid);
-      continue;
-    }
-
-    // Stop exploring if we've reached max depth
-    if (path.length > maxDepth) continue;
-
-    const neighbors = adj.get(current);
-    if (!neighbors) continue;
-
-    for (const { neighbor, edgeId } of neighbors) {
-      // Avoid cycles within the same path
-      if (path.includes(neighbor)) continue;
-      queue.push({
-        nodes: [...path, neighbor],
-        edgeIds: [...pathEdges, edgeId],
-      });
-    }
-  }
-
-  return { pathNodeIds, pathEdgeIds };
+  const forward = directedPaths(startId, endId, edges, maxDepth);
+  if (forward.pathNodeIds.size > 0) return forward;
+  return directedPaths(endId, startId, edges, maxDepth);
 }
 
 /**
@@ -164,4 +170,13 @@ export function detectCycles(edges: Pick<Edge, 'source' | 'target'>[]): string[]
   }
 
   return cycles;
+}
+
+/**
+ * The links that make up a cycle from `detectCycles`, as `source|target` keys:
+ * each sheet to the next, and the last back to the first. Other links between
+ * the same sheets are not part of the loop.
+ */
+export function cycleLinkKeys(cycle: string[]): Set<string> {
+  return new Set(cycle.map((id, i) => `${id}|${cycle[(i + 1) % cycle.length]}`));
 }

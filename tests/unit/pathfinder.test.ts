@@ -81,27 +81,58 @@ describe('findAllPaths', () => {
     expect(result.pathEdgeIds.size).toBe(0);
   });
 
-  it('avoids cycles in path traversal', () => {
-    // Triangle: A-B, B-C, C-A, plus B-D
+  it('follows links through a loop without hanging', () => {
     const edges = [
       makeEdge('e1', 'A', 'B'),
       makeEdge('e2', 'B', 'C'),
       makeEdge('e3', 'C', 'A'),
       makeEdge('e4', 'B', 'D'),
     ];
-    const result = findAllPaths('A', 'D', edges, 5);
-    // Should find A->B->D and A<-C<-B (reversed via undirected), A->C->B->D
-    expect(result.pathNodeIds.has('A')).toBe(true);
-    expect(result.pathNodeIds.has('D')).toBe(true);
-    expect(result.pathEdgeIds.has('e4')).toBe(true); // B->D must be in paths
+    const result = findAllPaths('A', 'D', edges);
+    expect(result.pathNodeIds).toEqual(new Set(['A', 'B', 'D']));
+    expect(result.pathEdgeIds).toEqual(new Set(['e1', 'e4']));
   });
 
-  it('traverses edges in both directions (undirected)', () => {
-    // Edge goes B->A in the data, but we search A to B
+  it('finds the path the other way when the second sheet feeds the first', () => {
+    // Edge goes B->A in the data; selecting A then B still shows how B feeds A.
     const edges = [makeEdge('e1', 'B', 'A')];
-    const result = findAllPaths('A', 'B', edges, 5);
+    const result = findAllPaths('A', 'B', edges);
     expect(result.pathNodeIds).toEqual(new Set(['A', 'B']));
     expect(result.pathEdgeIds).toEqual(new Set(['e1']));
+  });
+
+  it('PATH-01: ignores sheets that only share an input (no undirected detours)', () => {
+    // A and C both read from S, and both feed T. A -> B is the only real path.
+    const edges = [
+      makeEdge('e1', 'S', 'A'),
+      makeEdge('e2', 'S', 'C'),
+      makeEdge('e3', 'A', 'B'),
+      makeEdge('e4', 'C', 'T'),
+      makeEdge('e5', 'A', 'T'),
+    ];
+    const result = findAllPaths('A', 'B', edges);
+    expect(result.pathNodeIds).toEqual(new Set(['A', 'B']));
+    expect(result.pathEdgeIds).toEqual(new Set(['e3']));
+  });
+
+  it('PATH-02: two sheets that only share an input have no path', () => {
+    const edges = [makeEdge('e1', 'S', 'A'), makeEdge('e2', 'S', 'B')];
+    expect(findAllPaths('A', 'B', edges).pathNodeIds.size).toBe(0);
+  });
+
+  it('PATH-03: stays fast on a dense model (36 linked months, three hubs)', () => {
+    // The shape of tests/fixtures/models/large, where the old search took over 10 s per query.
+    const edges: Edge[] = [];
+    for (let m = 1; m <= 36; m++) {
+      for (const hub of ['Assumptions', 'Loan Tape']) edges.push(makeEdge(`${hub}-${m}`, hub, `M${m}`));
+      edges.push(makeEdge(`sum-${m}`, `M${m}`, 'Summary'));
+      if (m > 1) edges.push(makeEdge(`chain-${m}`, `M${m - 1}`, `M${m}`));
+    }
+    const t = performance.now();
+    const result = findAllPaths('Assumptions', 'Summary', edges);
+    expect(performance.now() - t).toBeLessThan(50);
+    expect(result.pathNodeIds.size).toBe(38);
+    expect(result.pathNodeIds.has('Loan Tape')).toBe(false);
   });
 
   it('handles disconnected nodes gracefully', () => {
