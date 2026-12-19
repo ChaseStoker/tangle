@@ -6,6 +6,7 @@ import { buildGraph } from '../../src/lib/graph';
 import { detectCycles } from '../../src/lib/pathfinder';
 import { parseWorkbookFromBuffer } from '../../src/lib/parser';
 import { Book, toXlsx } from '../fixtures/models/xlsx-writer';
+import type { WorkbookFile } from '../../src/types';
 
 function parse(b: Book) {
   return parseWorkbookFromBuffer(new Uint8Array(toXlsx(b).bytes).buffer, b.file, b.file);
@@ -204,5 +205,17 @@ describe('more edge cases found in review', () => {
     const start = performance.now();
     expect(findCircularReferences(books).circular).toEqual([]);
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe('large cross-file reads', () => {
+  it('handles a whole-column read over 140,000 cells that read another file', () => {
+    const n = 140_000;
+    const book = (name: string, cellCheck: NonNullable<WorkbookFile['cellCheck']>): WorkbookFile =>
+      ({ id: name, name, originalName: name, sheets: [], namedRanges: [], tables: [], cellCheck });
+    const reads = Array.from({ length: n }, (_, i) => ({ sheet: 'S', cell: `A${i + 1}`, workbook: 'C.xlsx', targetSheet: 'S', range: 'A1' }));
+    const b = book('B.xlsx', { circular: [], externalReads: reads, externalReach: new Map(reads.map((r, i) => [`s\u0000${r.cell}`, [i]])), complete: true });
+    const a = book('A.xlsx', { circular: [], externalReads: [{ sheet: 'S', cell: 'A1', workbook: 'B.xlsx', targetSheet: 'S', range: 'A:A' }], externalReach: new Map(), complete: true });
+    expect(() => findCircularReferences([a, b])).not.toThrow();
   });
 });

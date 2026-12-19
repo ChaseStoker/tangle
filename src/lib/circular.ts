@@ -100,7 +100,7 @@ export function findCircularReferences(workbooks: readonly WorkbookFile[]): Circ
         });
         if (stopped) break;
       }
-      adjacency[a].push(...linked);
+      for (const n of linked) adjacency[a].push(n);
       if (stopped) break;
     }
   });
@@ -181,7 +181,7 @@ export function loopPathIds(
     const id = queue.pop()!;
     if (reached.has(id) || inLoop.has(id) || !between.has(id)) continue;
     reached.add(id);
-    queue.push(...(outOf.get(id) ?? []));
+    for (const next of outOf.get(id) ?? []) queue.push(next);
   }
   const path = new Set<string>();
   const back = [...sheetIds];
