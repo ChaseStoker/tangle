@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { Edge, Node } from '@xyflow/react';
 import type { EdgeData, NodeData } from '../../lib/graph';
 import { buildMatrix, cellKey, type MatrixSort } from '../../lib/matrix';
-import { C } from './constants';
+import { C, displayName } from './constants';
 import { EDGE_KINDS, edgeAccentColor } from './edge-helpers';
 import { isEdgeEmphasized, type Emphasis } from './emphasis';
 import { glassStyle, pressedStyle, toolbarButtonBaseStyle, toolbarRowStyle } from './toolbarStyles';
@@ -68,7 +68,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasi
       if (i === undefined || j === undefined) continue;
       const on = cell.edgeId === selectedEdgeId;
       const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, { id: cell.edgeId, source: cell.source, target: cell.reader });
-      const label = `${relation(cell.kind, order[i].data.label, order[j].data.label)}, ${cell.refCount} reference${cell.refCount === 1 ? '' : 's'}`;
+      const label = `${relation(cell.kind, displayName(order[i].data), displayName(order[j].data))}, ${cell.refCount} reference${cell.refCount === 1 ? '' : 's'}`;
       out.push(
         <button
           type="button"
@@ -166,7 +166,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasi
                 overflow: 'hidden', textOverflow: 'ellipsis', opacity: faded(c.id) ? 0.35 : 1, pointerEvents: 'none',
               }}
             >
-              {c.data.label}
+              {displayName(c.data)}
             </div>
           );
         })}
@@ -186,7 +186,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasi
                 }}
               >
                 <span style={{ maxWidth: '100%', fontSize: S >= 30 ? 13 : 11, fontWeight: on ? 700 : 600, color: on ? C.textPrimary : C.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {r.data.label}
+                  {displayName(r.data)}
                 </span>
                 {S >= 40 && (
                   <span style={{ maxWidth: '100%', fontSize: 11, color: C.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.data.workbookName}</span>
@@ -232,7 +232,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasi
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 600, color: C.textPrimary }}>
-              {relation(hoverCell?.kind, order[hover.row].data.label, order[hover.col].data.label)}
+              {relation(hoverCell?.kind, displayName(order[hover.row].data), displayName(order[hover.col].data))}
             </span>
             <span style={{ fontSize: 11, color: C.textSecondary }}>
               {hoverCell

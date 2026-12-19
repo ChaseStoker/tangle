@@ -4,7 +4,7 @@ import { GraphView } from './components/Graph/GraphView';
 import { TangleLogo } from './components/ui/TangleLogo';
 import { saveFile, loadAllFiles, removeFile, clearAllFiles, type StoredFile } from './lib/storage';
 import { parseFileFromBuffer } from './lib/importFile';
-import { resolveImportedWorkbooks } from './components/FilePanel/importUtils';
+import { resolveImportedWorkbooks, type ImportPlan } from './components/FilePanel/importUtils';
 import { C } from './components/Graph/constants';
 import type { WorkbookFile } from './types';
 
@@ -89,9 +89,18 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
 
-  const handleAddWorkbooks = useCallback((added: { workbook: WorkbookFile; data: ArrayBuffer }[]) => {
-    setWorkbooks((prev) => [...prev, ...resolveImportedWorkbooks(prev, added.map((a) => a.workbook)).workbooks]);
-    for (const { workbook, data } of added) {
+  const handleAddWorkbooks = useCallback((plan: ImportPlan) => {
+    const replaced = new Map(plan.replace.map(({ old, next }) => [old.id, next.workbook]));
+    setWorkbooks((prev) => {
+      // A new version takes the old one's place and name, so hidden state and links carry over
+      const kept = prev.map((wb) => {
+        const next = replaced.get(wb.id);
+        return next ? { ...next, name: wb.name } : wb;
+      });
+      return [...kept, ...resolveImportedWorkbooks(kept, plan.add.map((a) => a.workbook)).workbooks];
+    });
+    for (const { old } of plan.replace) removeFile(old.id).catch(() => {});
+    for (const { workbook, data } of [...plan.add, ...plan.replace.map((r) => r.next)]) {
       saveFile(workbook.id, workbook.originalName, data).catch(() =>
         setStorageError(`Could not save ${workbook.originalName} for next time. It stays open for now.`));
     }

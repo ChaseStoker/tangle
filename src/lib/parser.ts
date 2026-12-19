@@ -308,6 +308,32 @@ export function maskStringLiterals(formula: string): string {
   return formula.replace(/"(?:[^"]|"")*"/g, (match) => '"' + ' '.repeat(match.length - 2) + '"');
 }
 
+/**
+ * The formula as Excel shows it, with each link index named:
+ * `[3]Sheet!A1` → `[Prior.xlsx]Sheet!A1`, quoted as Excel quotes it when
+ * the file name has spaces: `'[Prior Year.xlsx]Sheet'!A1`.
+ */
+export function displayFormula(formula: string, linkMap: ReadonlyMap<string, string>): string {
+  if (linkMap.size === 0 || !formula.includes('[')) return formula;
+  const masked = maskStringLiterals(formula);
+  // [n] opening a reference: not inside a structured reference (Sales[[#This Row],[1]])
+  const re = /(?<![\w\][,#@])\[(\d+)\](?=[^\],)\s])([^\s!'"(),;+\-*/^&=<>[\]]*!)?/g;
+  let out = '';
+  let last = 0;
+  for (const m of masked.matchAll(re)) {
+    const file = linkMap.get(m[1]);
+    if (!file) continue;
+    const quoted = formula[m.index - 1] === "'";
+    const sheetPart = m[2] && m[2] !== '!' ? m[2].slice(0, -1) : null;
+    const needsQuotes = !quoted && sheetPart !== null && /[^\p{L}\p{N}_.]/u.test(file + sheetPart);
+    const name = quoted || needsQuotes ? file.replace(/'/g, "''") : file;
+    out += formula.slice(last, m.index);
+    out += needsQuotes ? `'[${name}]${sheetPart!.replace(/'/g, "''")}'!` : `[${name}]${m[2] ?? ''}`;
+    last = m.index + m[0].length;
+  }
+  return out + formula.slice(last);
+}
+
 // ── Reference extraction ────────────────────────────────────────────────────
 
 /** The workbook in a `[Book.xlsx]` qualifier ending right at `index`, if any. */
@@ -374,7 +400,7 @@ export function extractReferences(
     if (cellAddr.startsWith('!') || !cell || typeof cell !== 'object') continue;
     const formula: string | undefined = (cell as XLSX.CellObject).f;
     if (!formula) continue;
-    const formulaText = formula;
+    const formulaText = displayFormula(formula, linkMap);
     // Mask string literals so regex passes don't produce false-positive refs
     // from ref-like patterns inside "..." segments. Keep original for display.
     // The text address of an INDIRECT is a reference, so it is read too.

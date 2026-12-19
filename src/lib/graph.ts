@@ -3,6 +3,7 @@ import type { Node, Edge } from '@xyflow/react';
 import type { AccessObject, WorkbookFile, EdgeReference, SheetReference, SheetWorkload, NamedRange } from '../types';
 import { EXCEL_EXT_RE } from './parser';
 import { islandsLayout } from './islands';
+import { distinguishingNames } from './names';
 
 /** Strip any known Excel extension from a filename */
 export function stripExcelExt(name: string): string {
@@ -30,6 +31,11 @@ export type NodeData = {
   workload: SheetWorkload | null;
   /** Set when the node is a table, linked table or query of a loaded Access database. */
   access?: AccessObject;
+  /**
+   * Set when nodes in other workbooks share this node's name: the part of
+   * its workbook's name that tells it apart (`DE01` for `TB_DE01_Q3.xlsx`).
+   */
+  nameHint?: string;
   [key: string]: unknown;
 };
 
@@ -278,12 +284,34 @@ export function buildGraph(
     }
   }
 
-  // Fix isExternal
+  // A sheet is external when no loaded workbook has it. A name, table or
+  // whole-file node is external when its workbook isn't loaded.
+  const visibleNames = new Set(visibleWorkbooks.map((wb) => wb.name));
   for (const [id, node] of nodesMap.entries()) {
-    node.data.isExternal = !uploadedSheetIds.has(id);
+    const { data } = node;
+    data.isExternal = data.isNamedRange || data.isTable || data.isFileNode
+      ? !visibleNames.has(data.workbookName) && getMatchedWorkbooks(visibleWorkbookAliases, data.workbookName).length === 0
+      : !uploadedSheetIds.has(id);
   }
 
+  addNameHints(nodesMap.values());
   return finalize(nodesMap, edgesMap, layoutDirection);
+}
+
+/** Gives each sheet, name or table whose name another workbook also uses its `nameHint`. */
+function addNameHints(nodes: Iterable<Node<NodeData>>) {
+  const byName = new Map<string, Node<NodeData>[]>();
+  for (const n of nodes) {
+    if (n.data.isFileNode) continue;
+    const key = `${n.data.isNamedRange ? 'n' : n.data.isTable ? 't' : 's'}:${n.data.label.toLowerCase()}`;
+    byName.set(key, [...(byName.get(key) ?? []), n]);
+  }
+  // One hint per workbook across all such names, so a file reads the same everywhere
+  const shared = [...byName.values()].filter((group) => new Set(group.map((n) => n.data.workbookName)).size > 1);
+  const hints = distinguishingNames(shared.flatMap((group) => group.map((n) => n.data.workbookName)));
+  for (const group of shared) {
+    for (const n of group) n.data.nameHint = hints.get(n.data.workbookName);
+  }
 }
 
 // ── Layout strategies ─────────────────────────────────────────────────────────

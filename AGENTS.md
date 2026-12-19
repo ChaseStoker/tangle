@@ -31,7 +31,8 @@ src/lib/              the core: plain TypeScript, no React
   parser.ts           workbook bytes → WorkbookFile (sheets, references, named ranges, tables)
   workbookParts.ts    reads the .xlsx parts SheetJS CE skips: tables, external links and their names, raw shared formulas
   accessParser.ts     Access bytes → WorkbookFile: tables, linked tables and queries as "sheets", query reads and writes as references
-  importFile.ts       picks the Excel or Access reader by extension
+  importFile.ts       picks the Excel or Access reader by extension; refuses lock files and bytes that aren't a workbook
+  names.ts            short names that tell apart sheets of the same name in different workbooks
   graph.ts            WorkbookFile[] → React Flow nodes and edges, and the Classic, Layered, force and Radial layouts
   islands.ts          the default layout: one island per workbook, sheets in flow order
   focus.ts            focus columns around one sheet, and the longest chain through it
@@ -60,7 +61,7 @@ How an import becomes a graph: FilePanel reads each file, `parseFileFromBuffer` 
 ## Decisions that constrain future work
 
 - **Local data only.** Workbook bytes, formulas and filenames never go to a remote service. The bytes are saved in IndexedDB (`tangle-files`) so files come back after a reload. Removing a file or **Clear all** deletes them. Never describe them as kept in memory only. SECURITY.md has the details.
-- **Identity.** `WorkbookFile.id` (a UUID) keys storage. `name` is unique among loaded files (a second copy is `File (2).xlsx`); it keys node IDs (`<name>::<sheet>`) and hidden files. `originalName` is the name as uploaded, and formula references are matched against it: case-insensitively, after Unicode NFC normalization, with or without the extension.
+- **Identity.** `WorkbookFile.id` (a UUID) keys storage. `name` is unique among loaded files (two different files of one name added together are `File.xlsx` and `File (2).xlsx`; adding a loaded file again changes nothing, and a changed version of it replaces it, by `contentHash`); it keys node IDs (`<name>::<sheet>`) and hidden files. `originalName` is the name as uploaded, and formula references are matched against it: case-insensitively, after Unicode NFC normalization, with or without the extension.
 - **Access is a workbook.** An Access database becomes a `WorkbookFile` with `format: 'access'`: each table, linked table and query is a sheet with `access` set. A query's references carry `flow`: `reads` (table → query, edge kind `query`) or `writes` (query → table, edge kind `writes`). Linked tables reference the file they link to, so Access and Excel files join up like linked workbooks. Access stores no SQL; `accessParser.ts` rebuilds it from `MSysQueries`.
 - **No Node polyfills in the browser.** mdb-reader's decryption needs Node crypto polyfills that crash the page, so `vite.config.ts` aliases them to `mdbCryptoStub.ts`. Password-protected databases are refused with a message.
 - **One graph.** Sheet loops, paths and statistics come from the edges `buildGraph` produced, so they always match the canvas. Circular references are the exception: they come from the cells (`WorkbookFile.cellCheck`), because sheets that read each other on different cells are not circular. A workbook with more than `MAX_CELL_LINKS` links between formula cells is not checked cell by cell.

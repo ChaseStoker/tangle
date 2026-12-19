@@ -101,6 +101,8 @@ export interface WorkbookFile {
   format?: 'access';
   /** Cell-level dependencies, for telling real circular references from sheets that read each other. Absent for Access. */
   cellCheck?: CellCheck;
+  /** A fingerprint of the file's bytes, so adding the same file again changes nothing. */
+  contentHash?: string;
 }
 
 /** A cell of a workbook: `{ sheet: 'Debt', cell: 'E12' }`. */
