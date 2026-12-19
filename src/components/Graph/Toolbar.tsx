@@ -261,6 +261,7 @@ export function Toolbar({
   onResetLayout,
   onRandomizeLayout,
   onExportPng,
+  onExportCsv,
   loops = [],
   circularUnchecked = 0,
   onSelectCycle,
@@ -276,6 +277,7 @@ export function Toolbar({
   onResetLayout?: () => void;
   onRandomizeLayout?: () => void;
   onExportPng?: () => void;
+  onExportCsv?: () => void;
   /** Circular references, then sheet loops. */
   loops?: LoopEntry[];
   /** Workbooks too big to check for circular references cell by cell. */
@@ -398,6 +400,19 @@ export function Toolbar({
                       style={menuItemStyle}
                     >
                       Export as PNG
+                      <Icon d={ICONS.export} size={14} />
+                    </button>
+                  )}
+                  {onExportCsv && (
+                    <button
+                      type="button"
+                      data-testid="export-csv"
+                      aria-label="Export links as CSV"
+                      onClick={() => { onExportCsv(); setMenuOpen(false); }}
+                      title="Download the links shown, one row per formula, as a CSV file"
+                      style={menuItemStyle}
+                    >
+                      Export links as CSV
                       <Icon d={ICONS.export} size={14} />
                     </button>
                   )}
