@@ -42,6 +42,14 @@ const EXTERNAL_TABLE_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([\p{L}_\\][\p{L}\p{N
 const LOCAL_CELL_RE = /(?<![\p{L}\p{N}_.!'\]$:#])(?:\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3})(?![\p{L}\p{N}_.(![:])/gu;
 const LAMBDA_RE = /^(?:_xlfn\.)?LAMBDA\(/i;
 
+/** `Data!a1` → `Data!A1`: Excel reads a text address in any case; sheet and workbook names keep theirs. */
+function upperCaseCell(address: string): string {
+  const bang = address.lastIndexOf('!');
+  const cell = bang === -1 ? address : address.slice(bang + 1);
+  if (!/^\$?[a-z]{1,3}\$?\d+(:\$?[a-z]{1,3}\$?\d+)?$/i.test(cell)) return address;
+  return address.slice(0, bang + 1) + cell.toUpperCase();
+}
+
 /**
  * The text addresses in INDIRECT("...") calls, appended to a formula so the
  * reference passes read them, and the number of INDIRECT calls whose address
@@ -55,7 +63,7 @@ function indirectAddresses(formula: string): { text: string; dynamic: number } {
   let m: RegExpExecArray | null;
   while ((m = call.exec(formula)) !== null) {
     if (m[1] === undefined) dynamic++;
-    else text += ` ${m[1].replace(/""/g, '"')}`;
+    else text += ` ${upperCaseCell(m[1].replace(/""/g, '"'))}`;
   }
   return { text, dynamic };
 }
@@ -193,7 +201,7 @@ function resolveFormulaNames(
   linkMap: Map<string, string>,
   externalLinks: ReadonlyMap<string, ExternalLink>,
 ) {
-  const formulaNames = ranges.filter((nr) => nr.formula && !nr.ref.includes('#REF!'));
+  const formulaNames = ranges.filter((nr) => nr.formula);
   if (formulaNames.length === 0) return;
   // Definitions are read in one pass per scope, as the cells of a scratch sheet
   const byScope = new Map<string, NamedRange[]>();
@@ -203,7 +211,6 @@ function resolveFormulaNames(
   }
   for (let round = 0; round < 20; round++) {
     let changed = false;
-    let usesNames = false;
     for (const [scope, names] of byScope) {
       const definitions: Record<string, unknown> = {};
       names.forEach((nr, i) => { definitions[`A${i + 1}`] = { t: 'n', v: 0, f: nr.ref }; });
@@ -214,7 +221,6 @@ function resolveFormulaNames(
       const found = new Map<number, NamedRangeTarget[]>();
       for (const r of references) {
         if (r.tableName) continue;
-        if (r.namedRangeName && !r.externalName) usesNames = true;
         const i = Number(r.sourceCell.slice(1)) - 1;
         const remoteName = r.remoteName ?? (r.externalName && !r.targetSheet ? r.namedRangeName : undefined);
         const target: NamedRangeTarget = {
@@ -236,7 +242,7 @@ function resolveFormulaNames(
         nr.cells = targets[0]?.cells ?? nr.ref;
       });
     }
-    if (!changed || !usesNames) return;
+    if (!changed) return;
   }
 }
 
@@ -366,7 +372,8 @@ export function extractReferences(
     const escaped = [...spellings.values()].map((name) =>
       name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
     );
-    namedRangeRe = new RegExp(`\\b(${escaped.join('|')})\\b(?!!)`, 'gi');
+    // A LAMBDA parameter or LET variable is saved as _xlpm.Name and is not the workbook name
+    namedRangeRe = new RegExp(`(?<!_xlpm\\.)\\b(${escaped.join('|')})\\b(?!!)`, 'gi');
   }
 
   // Build a regex for Excel table names: TableName[ means structured reference like TableName[Column]

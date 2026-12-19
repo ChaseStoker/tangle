@@ -136,3 +136,48 @@ describe('references within the sheet', () => {
     expect(sheetOf(parse(b), 'S').workload.withinSheetRefs).toBe(1);
   });
 });
+
+describe('edge cases found in review', () => {
+  it('follows a name built on a name whose target is a range', () => {
+    const b = new Book('Chain.xlsx');
+    b.sheet('Data').set('A1', 1);
+    b.sheet('Out').set('A1', '=Total');
+    b.name('Subtotal', 'SUM(Data!$A$1:$A$10)');
+    b.name('Total', 'Subtotal*2');
+    expect(sheetOf(parse(b), 'Out').references.map((r) => r.targetSheet)).toEqual(['Data']);
+  });
+
+  it('links another workbook’s table whatever its casing', () => {
+    const dim = new Book('Dim.xlsx');
+    dim.sheet('Stores').table({ name: 'Stores', topLeft: 'A1', columns: ['Id'], rows: [[1]] });
+    const report = new Book('Report.xlsx');
+    report.sheet('Summary').set('A1', '=COUNTA([Dim.xlsx]!stores[Id])');
+    const { nodes } = buildGraph([dim, report].map(parse), 'graph', new Set(), false, true, 'LR');
+    expect(nodes.map((n) => n.id).filter((id) => id.startsWith('[table]'))).toEqual(['[table]Dim.xlsx::Stores']);
+  });
+
+  it('does not read a LAMBDA parameter as a workbook name', () => {
+    const b = new Book('Lambda.xlsx');
+    b.sheet('Inputs').set('A1', 0.05);
+    b.sheet('Calc').set('A1', '=Fn(2)');
+    b.name('Rate', 'Inputs!$A$1');
+    b.name('Fn', '_xlfn.LAMBDA(_xlpm.Rate,_xlpm.Rate*2)');
+    expect(sheetOf(parse(b), 'Calc').references.map((r) => r.targetSheet)).toEqual([]);
+  });
+
+  it('keeps the valid targets of a name that also holds #REF!', () => {
+    const b = new Book('Fallback.xlsx');
+    b.sheet('Data').set('A1', 1);
+    b.sheet('Out').set('A1', '=Fallback');
+    b.name('Fallback', 'IFERROR(#REF!,Data!$A$1)');
+    expect(sheetOf(parse(b), 'Out').references.map((r) => r.targetSheet)).toEqual(['Data']);
+  });
+
+  it('reads a lower-case INDIRECT address', () => {
+    const b = new Book('Lower.xlsx');
+    b.sheet('Data').set('A1', 1);
+    b.sheet('View').set('A1', '=INDIRECT("Data!a1")');
+    const refs = sheetOf(parse(b), 'View').references;
+    expect(refs.map((r) => `${r.targetSheet}!${r.cells.join(',')}`)).toEqual(['Data!A1']);
+  });
+});

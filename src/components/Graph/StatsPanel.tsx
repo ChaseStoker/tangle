@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import type { NodeData, EdgeData, EdgeKind } from '../../lib/graph';
 import type { ParsedSheet, WorkbookFile } from '../../types';
+import { maskStringLiterals } from '../../lib/parser';
 import { C } from './constants';
 import { EDGE_KINDS, EDGE_KIND_ORDER, kindRecord } from './edge-helpers';
 
@@ -91,7 +92,7 @@ export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, sheetLoopC
       return null;
     };
     const allSheets = workbooks.flatMap((wb) => wb.sheets);
-    const brokenNames = workbooks.reduce((sum, wb) => sum + wb.namedRanges.filter((r) => r.ref.includes('#REF!')).length, 0);
+    const brokenNames = workbooks.reduce((sum, wb) => sum + wb.namedRanges.filter((r) => maskStringLiterals(r.ref).includes('#REF!')).length, 0);
     const broken = {
       count: allSheets.reduce((sum, s) => sum + s.workload.brokenRefs, 0) + brokenNames,
       first: firstSheet((s) => s.workload.brokenRefs > 0),

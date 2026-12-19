@@ -254,11 +254,13 @@ export function buildGraph(
           dataSourceIds.forEach((dataSourceId, i) => {
             const ownerBook = ref.externalName ? sourceBooks[i] : wb;
             const owner = ownerBook?.name ?? ref.targetWorkbook ?? wb.name;
-            const tableId = `[table]${owner}::${tableName}`;
+            // The table as declared, so every spelling of its name is one node
+            const table = ownerBook?.tables.find((t) => t.name.toLowerCase() === tableName.toLowerCase());
+            const name = table?.name ?? tableName;
+            const tableId = `[table]${owner}::${name}`;
             if (!nodesMap.has(tableId)) {
-              const table = ownerBook?.tables.find((t) => t.name.toLowerCase() === tableName.toLowerCase());
-              const cols = tableColumnsMap.get(`${owner}::${table?.name ?? tableName}`);
-              nodesMap.set(tableId, makeTableNode(tableId, owner, tableName, table?.cells ?? ref.cells.join(', '), table?.targetSheet ?? ref.targetSheet, cols));
+              const cols = tableColumnsMap.get(`${owner}::${name}`);
+              nodesMap.set(tableId, makeTableNode(tableId, owner, name, table?.cells ?? ref.cells.join(', '), table?.targetSheet ?? ref.targetSheet, cols));
             }
             // data source → table node → consumer
             addRef(edgesMap, dataSourceId, tableId, 'table', edgeRef);
