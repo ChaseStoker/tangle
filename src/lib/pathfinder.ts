@@ -107,22 +107,42 @@ function withoutDetours(from: string, to: string, nodeIds: Set<string>, edgeIds:
   const links = edges.filter((e) => edgeIds.has(e.id));
   const comp = stronglyConnected(links);
   const members = new Map<number, string[]>();
-  for (const [id, c] of comp) members.set(c, [...(members.get(c) ?? []), id]);
+  for (const [id, c] of comp) {
+    const list = members.get(c);
+    if (list) list.push(id);
+    else members.set(c, [id]);
+  }
   const dropNodes = new Set<string>();
   const dropEdges = new Set<string>();
+  // One pass over the links: each group's own links, and where the way comes in and goes out.
+  const insideOf = new Map<number, Edge[]>();
+  const enters = new Set<string>([from]);
+  const leaves = new Set<string>([to]);
+  for (const e of links) {
+    const a = comp.get(e.source)!, b = comp.get(e.target)!;
+    if (a === b) {
+      const list = insideOf.get(a);
+      if (list) list.push(e);
+      else insideOf.set(a, [e]);
+    } else {
+      leaves.add(e.source);
+      enters.add(e.target);
+    }
+  }
+  const add = (map: Map<string, string[]>, k: string, v: string) => {
+    const list = map.get(k);
+    if (list) list.push(v);
+    else map.set(k, [v]);
+  };
   for (const [c, group] of members) {
     if (group.length < 2 || group.length > DETOUR_LIMIT) continue;
-    const inside = links.filter((e) => comp.get(e.source) === c && comp.get(e.target) === c);
+    const inside = insideOf.get(c) ?? [];
     const prev = new Map<string, string[]>();
     const next = new Map<string, string[]>();
-    const add = (map: Map<string, string[]>, k: string, v: string) => map.set(k, [...(map.get(k) ?? []), v]);
     for (const e of inside) { add(prev, e.target, e.source); add(next, e.source, e.target); }
-    // Where the way comes into the group and where it leaves it.
     for (const id of group) {
-      const enters = id === from || links.some((e) => e.target === id && comp.get(e.source) !== c);
-      const leaves = id === to || links.some((e) => e.source === id && comp.get(e.target) !== c);
-      if (enters) { add(prev, id, ENTER); add(next, ENTER, id); }
-      if (leaves) { add(next, id, LEAVE); add(prev, LEAVE, id); }
+      if (enters.has(id)) { add(prev, id, ENTER); add(next, ENTER, id); }
+      if (leaves.has(id)) { add(next, id, LEAVE); add(prev, LEAVE, id); }
     }
     const inward = dominators(ENTER, breadthFirst(ENTER, next), prev);
     const outward = dominators(LEAVE, breadthFirst(LEAVE, prev), next);
