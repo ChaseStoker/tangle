@@ -61,7 +61,7 @@ function dominators(root: string, nodes: Set<string>, prev: Map<string, string[]
     changed = false;
     for (const id of nodes) {
       if (id === root) continue;
-      let meet: Set<string> | null = null;
+      let meet = null as Set<string> | null;
       for (const p of prev.get(id) ?? []) {
         const dp = dom.get(p)!;
         meet = meet === null ? new Set(dp) : new Set([...meet].filter((x) => dp.has(x)));
