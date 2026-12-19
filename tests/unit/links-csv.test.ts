@@ -51,3 +51,13 @@ describe('linksToCsv field safety', () => {
     expect(linksToCsv(nodes, edges, (k) => k).trimEnd().split('\r\n')[1].endsWith(",B1,'-In!A1")).toBe(true);
   });
 });
+
+describe('linksToCsv with a workbook that is not loaded', () => {
+  it('leaves the sheet empty rather than naming the file as a sheet', () => {
+    const a = new Book('A.xlsx');
+    a.sheet('S').set('A1', '=[Rates.xlsx]Inputs!B2');
+    const { nodes, edges } = buildGraph([parse(a)], 'graph', new Set(), false, false, 'LR');
+    const row = linksToCsv(nodes, edges, (k) => k).trimEnd().split('\r\n')[1].split(',');
+    expect(row.slice(1, 3)).toEqual(['Rates.xlsx', '']);
+  });
+});

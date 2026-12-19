@@ -760,10 +760,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     });
   }, [nodes, emphasis, focusNeighborIds, selectionNeighborIds]);
 
-  // ── Export links as CSV: the links the filters show, one row per formula ──
+  // ── Export links as CSV: the links on the canvas, one row per formula ──
   const handleExportCsv = useCallback(() => {
-    const shown = edges.filter((edge) => edgeKindFilter[(edge.data as EdgeData | undefined)?.edgeKind ?? 'internal']);
-    const csv = linksToCsv(nodes, shown as Edge<EdgeData>[], (kind) => EDGE_KINDS[kind].label);
+    const csv = linksToCsv(nodes, styledEdges as Edge<EdgeData>[], (kind) => EDGE_KINDS[kind].label);
     // A byte order mark so Excel reads the file as UTF-8
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -773,7 +772,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }, [nodes, edges, edgeKindFilter]);
+  }, [nodes, styledEdges]);
 
   // Skip the no-op selection events React Flow fires during hover passes —
   // saves a styledEdges/styledNodes recompute on every hovered edge.

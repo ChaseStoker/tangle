@@ -16,6 +16,8 @@ function place(node: Node<NodeData> | undefined, fallback: string): [string, str
   const d = node.data;
   if (d.isNamedRange) return [d.workbookName, d.namedRangeName ?? d.label];
   if (d.isTable) return [d.workbookName, d.tableName ?? d.label];
+  // A workbook that is not loaded is one node; its label is the file, not a sheet
+  if (d.isFileNode) return [d.workbookName, ''];
   return [d.workbookName, d.sheetName];
 }
 
