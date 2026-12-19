@@ -43,7 +43,8 @@ const CFB = [0xd0, 0xcf, 0x11, 0xe0];
 function checkExcelBytes(bytes: Uint8Array, fileName: string): void {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.xls')) {
-    const text = new TextDecoder().decode(bytes.subarray(0, 64)).replace(/^\uFEFF/, '').trimStart();
+    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+    const text = new TextDecoder(encoding).decode(bytes.subarray(0, 128)).replace(/^\uFEFF/, '').trimStart();
     if (startsWith(bytes, CFB) || bytes[0] === 0x09 || text.startsWith('<')) return;
   } else if (startsWith(bytes, ZIP)) {
     return;

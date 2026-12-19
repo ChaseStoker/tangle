@@ -75,6 +75,16 @@ describe('file import helpers', () => {
     expect(plan.unchanged).toEqual(['TB.xlsx'])
   })
 
+  it('keeps both versions when an upload holds the loaded file and a new one, in either order', () => {
+    for (const order of [['new', 'old'], ['old', 'new']]) {
+      const old = makeWorkbook('TB.xlsx', 'TB.xlsx', 'old')
+      const plan = planImport([old], order.map((h) => file('TB.xlsx', h)))
+      expect(plan.replace).toEqual([])
+      expect(plan.unchanged).toEqual(['TB.xlsx'])
+      expect(plan.add.map((f) => f.workbook.contentHash)).toEqual(['new'])
+    }
+  })
+
   it('re-adding a whole folder adds only the new files', () => {
     const existing = [makeWorkbook('A.xlsx', 'A.xlsx', 'a'), makeWorkbook('B.xlsx', 'B.xlsx', 'b')]
     const plan = planImport(existing, [file('A.xlsx', 'a'), file('B.xlsx', 'b'), file('C.xlsx', 'c')])

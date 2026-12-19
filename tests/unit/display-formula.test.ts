@@ -20,5 +20,8 @@ describe('formulas shown with file names', () => {
     expect(displayFormula('="[1]Sheet1!A1"&Sales[[#This Row],[1]]', links)).toBe('="[1]Sheet1!A1"&Sales[[#This Row],[1]]')
     expect(displayFormula('=[9]Sheet1!A1', links)).toBe('=[9]Sheet1!A1')
     expect(displayFormula('=Table1[1]', links)).toBe('=Table1[1]')
+    // Inside a table, [1] alone is a column
+    expect(displayFormula('=[1]+Other!A1', links)).toBe('=[1]+Other!A1')
+    expect(displayFormula('=SUM([1]:[12])', links)).toBe('=SUM([1]:[12])')
   })
 })

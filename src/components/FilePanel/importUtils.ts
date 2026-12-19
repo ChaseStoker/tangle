@@ -61,24 +61,36 @@ export function planImport(existing: WorkbookFile[], incoming: ImportedFile[]): 
     const key = normalizeImportedName(wb.originalName)
     loaded.set(key, [...(loaded.get(key) ?? []), wb])
   }
-  const inBatch = new Map<string, ImportedFile[]>()
-  const same = (a: WorkbookFile, b: WorkbookFile) => a.contentHash !== undefined && a.contentHash === b.contentHash
-
+  const groups = new Map<string, ImportedFile[]>()
   for (const file of incoming) {
     const key = normalizeImportedName(file.workbook.originalName)
-    const batch = inBatch.get(key) ?? []
+    groups.set(key, [...(groups.get(key) ?? []), file])
+  }
+  const same = (a: WorkbookFile, b: WorkbookFile) => a.contentHash !== undefined && a.contentHash === b.contentHash
+
+  for (const [key, files] of groups) {
     const matches = loaded.get(key) ?? []
-    inBatch.set(key, [...batch, file])
-    if ([...matches, ...batch.map((f) => f.workbook)].some((wb) => same(wb, file.workbook))) {
-      plan.unchanged.push(file.workbook.originalName)
-    } else if (batch.length > 0) {
-      plan.add.push(file)
-      plan.copies.push(file.workbook.originalName)
-    } else if (matches.length > 0) {
-      plan.replace.push({ old: matches[0], next: file })
-    } else {
-      plan.add.push(file)
+    // Each distinct version once; a version already loaded stays as it is
+    const versions: ImportedFile[] = []
+    for (const file of files) {
+      if ([...matches, ...versions.map((v) => v.workbook)].some((wb) => same(wb, file.workbook))) {
+        plan.unchanged.push(file.workbook.originalName)
+      } else {
+        versions.push(file)
+      }
     }
+    const loadedKept = matches.length > 0 && versions.length < files.length
+      && files.some((f) => matches.some((wb) => same(wb, f.workbook)))
+    versions.forEach((file, i) => {
+      if (i === 0 && matches.length > 0 && !loadedKept) {
+        plan.replace.push({ old: matches[0], next: file })
+      } else if (i === 0 && matches.length === 0) {
+        plan.add.push(file)
+      } else {
+        plan.add.push(file)
+        plan.copies.push(file.workbook.originalName)
+      }
+    })
   }
   return plan
 }

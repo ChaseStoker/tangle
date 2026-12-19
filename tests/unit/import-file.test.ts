@@ -23,6 +23,10 @@ describe('importing files', () => {
   it('reads .xls saved as HTML, as Excel does', () => {
     const html = new TextEncoder().encode('<html><body><table><tr><td>1</td><td>2</td></tr></table></body></html>')
     expect(parseFileFromBuffer(bytes(html), 'Report.xls', 'id').sheets.length).toBe(1)
+    const text = '\uFEFF<html><body><table><tr><td>1</td></tr></table></body></html>'
+    const utf16 = new Uint8Array(text.length * 2)
+    for (let i = 0; i < text.length; i++) { utf16[i * 2] = text.charCodeAt(i) & 0xff; utf16[i * 2 + 1] = text.charCodeAt(i) >> 8 }
+    expect(() => parseFileFromBuffer(bytes(utf16), 'Report16.xls', 'id')).not.toThrow()
   })
 
   it('fingerprints the bytes, so the same file matches and a changed one does not', () => {
