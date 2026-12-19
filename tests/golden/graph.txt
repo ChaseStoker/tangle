@@ -1,5 +1,5 @@
 ## acme graph LR namedRanges+tables=false hidden=[]
-digest 4edcdbf2e6bddc43
+digest e117acc974a16ef5
 node Assumptions.xlsx::Global @60,863.5 in=0 out=12
 node Assumptions.xlsx::Rates @380,426.75 in=1 out=3
 node Assumptions.xlsx::Scenarios @700,161.5 in=2 out=0
@@ -168,7 +168,7 @@ edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
 edge [file]1 -> Valuation.xlsx::Comparables external refs=1
 
 ## acme graph TB namedRanges+tables=false hidden=[]
-digest 7c08b1e4f689bf31
+digest 8517ee983ea8a06e
 node Assumptions.xlsx::Global @363,60 in=0 out=12
 node Assumptions.xlsx::Rates @484,224 in=1 out=3
 node Assumptions.xlsx::Scenarios @0,388 in=2 out=0
@@ -337,7 +337,7 @@ edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
 edge [file]1 -> Valuation.xlsx::Comparables external refs=1
 
 ## acme graph LR namedRanges+tables=true hidden=[]
-digest 62e0b3591b271d7e
+digest 951afd772cd95a06
 node Assumptions.xlsx::Global @60,1282.5 in=0 out=22
 node Assumptions.xlsx::Rates @700,1395.5 in=3 out=3
 node Assumptions.xlsx::Scenarios @1020,886.5 in=9 out=0
@@ -541,7 +541,7 @@ edge Financials.xlsx::P&L -> Valuation.xlsx::Comparables cross-file refs=2
 edge [file]1 -> Valuation.xlsx::Comparables external refs=1
 
 ## acme graph TB namedRanges+tables=true hidden=[]
-digest e8fd1d6f2754565f
+digest 774e978d945db418
 node Assumptions.xlsx::Global @1089,60 in=0 out=22
 node Assumptions.xlsx::Rates @1936,388 in=3 out=3
 node Assumptions.xlsx::Scenarios @726,552 in=9 out=0

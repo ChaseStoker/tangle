@@ -151,3 +151,58 @@ describe('loopPathIds', () => {
     expect(edges.filter((e) => ids.includes(e.source) && ids.includes(e.target))).toHaveLength(4);
   });
 });
+
+describe('more edge cases found in review', () => {
+  it('reads a table column named without its table, inside the table', () => {
+    const b = new Book('Inside.xlsx');
+    b.sheet('S').table({ name: 'T', topLeft: 'A1', columns: ['X'], rows: [[1]] }).set('A2', '=SUM([X])');
+    expect(loops(b)).toEqual(['S!A2']);
+  });
+
+  it('does not treat ROW(A1) or COLUMN(A1) as reading the cell', () => {
+    const b = new Book('Row.xlsx');
+    b.sheet('S').set('A1', '=ROW(A1)').set('B1', '=COLUMN(B1)+ROWS(B1:B9)');
+    expect(loops(b)).toEqual([]);
+  });
+
+  it('follows every target of another workbook’s name', () => {
+    const a = new Book('A.xlsx');
+    a.sheet('S').set('A1', '=SUM([B.xlsx]!Both)');
+    const b = new Book('B.xlsx');
+    b.sheet('First').set('A1', 1);
+    b.sheet('Second').set('A1', '=[A.xlsx]S!A1');
+    b.name('Both', 'First!$A$1,Second!$A$1');
+    expect(loops(a, b)).toHaveLength(1);
+  });
+
+  it('links an array formula’s output cells to the formula', () => {
+    const b = new Book('Array.xlsx');
+    b.sheet('S').set('B1', 1).set('B2', '=A2');
+    const wb = parse(b);
+    // An array formula over A1:A2, as SheetJS reads one: the formula and its range on the first cell
+    const deps = [
+      { sheet: 'S', cell: 'A1', reads: [{ sheet: 'S', range: 'B1:B2' }], external: [], output: 'A1:A2' },
+      { sheet: 'S', cell: 'B2', reads: [{ sheet: 'S', range: 'A2' }], external: [] },
+    ];
+    return import('../../src/lib/cellGraph').then(({ analyzeCells }) => {
+      expect(analyzeCells(deps).circular).toHaveLength(1);
+      expect(wb.cellCheck).toBeDefined();
+    });
+  });
+
+  it('indexes reads between workbooks instead of scanning every cell', () => {
+    const n = 4000;
+    const a = new Book('A.xlsx');
+    const b = new Book('B.xlsx');
+    const sa = a.sheet('S');
+    const sb = b.sheet('S');
+    for (let i = 1; i <= n; i++) {
+      sa.set(`A${i}`, `=[B.xlsx]S!C${i}`).set(`C${i}`, i);
+      sb.set(`A${i}`, `=[A.xlsx]S!C${i}`).set(`C${i}`, i);
+    }
+    const books = [parse(a), parse(b)];
+    const start = performance.now();
+    expect(findCircularReferences(books).circular).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+});

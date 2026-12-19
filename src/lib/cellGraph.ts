@@ -17,6 +17,8 @@ export interface FormulaDeps {
   reads: Array<{ sheet: string; range: string }>;
   /** Ranges in other workbooks. */
   external: Array<Omit<ExternalRead, 'sheet' | 'cell'>>;
+  /** The range an array formula fills, when more than its own cell. */
+  output?: string;
 }
 
 /** Links between formula cells this workbook may hold before the check gives up. */
@@ -93,15 +95,19 @@ export function cellKey(sheet: string, cell: string): string {
 export class CellIndex {
   private bySheet = new Map<string, Map<number, Array<{ row: number; id: number }>>>();
 
-  add(sheet: string, cell: string, id: number) {
-    const box = rangeBox(cell);
-    if (!box) return;
+  /** Adds `id` at every cell of `range` (one cell, or an array formula's output, up to 10,000 cells). */
+  add(sheet: string, range: string, id: number): void {
+    const box = rangeBox(range);
+    if (!box || !Number.isFinite(box.r2) || !Number.isFinite(box.c2)) return;
+    if ((box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1) > 10_000) return this.add(sheet, `${colLetters(box.c1)}${box.r1}`, id);
     const key = sheet.toLowerCase();
     let cols = this.bySheet.get(key);
     if (!cols) this.bySheet.set(key, (cols = new Map()));
-    let rows = cols.get(box.c1);
-    if (!rows) cols.set(box.c1, (rows = []));
-    rows.push({ row: box.r1, id });
+    for (let c = box.c1; c <= box.c2; c++) {
+      let rows = cols.get(c);
+      if (!rows) cols.set(c, (rows = []));
+      for (let r = box.r1; r <= box.r2; r++) rows.push({ row: r, id });
+    }
   }
 
   sort() {
@@ -193,7 +199,7 @@ export function analyzeCells(formulas: FormulaDeps[]): CellCheck {
     const key = cellKey(f.sheet, f.cell);
     if (ids.has(key)) return;
     ids.set(key, i);
-    index.add(f.sheet, f.cell, i);
+    index.add(f.sheet, f.output ?? f.cell, i);
   });
   index.sort();
 

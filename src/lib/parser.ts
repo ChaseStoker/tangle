@@ -72,6 +72,16 @@ function indirectAddresses(formula: string): { text: string; dynamic: number } {
   return { text, dynamic };
 }
 
+/**
+ * ROW(A1), COLUMN(Data!B2), ROWS(A1:A9) and COLUMNS(...) use where a range is,
+ * not what it holds, so their lone reference is blanked: it neither links the
+ * sheets nor makes a cell depend on itself.
+ */
+function maskAddressOnly(formula: string): string {
+  if (!/\b(?:ROWS?|COLUMNS?)\(/i.test(formula)) return formula;
+  return formula.replace(/(\b(?:ROWS?|COLUMNS?)\()([^(),"]+)(?=\))/gi, (_, fn: string, arg: string) => fn + ' '.repeat(arg.length));
+}
+
 /** Whether `index` falls inside [...], such as a structured reference's column list. */
 function insideBrackets(formula: string, index: number): boolean {
   let depth = 0;
@@ -365,7 +375,7 @@ export function extractReferences(
     // from ref-like patterns inside "..." segments. Keep original for display.
     // The text address of an INDIRECT is a reference, so it is read too.
     const indirect = indirectAddresses(formula);
-    const maskedFormula = maskStringLiterals(formula) + indirect.text;
+    const maskedFormula = maskAddressOnly(maskStringLiterals(formula)) + indirect.text;
     workload.indirectRefs += indirect.dynamic;
     workload.brokenRefs += maskedFormula.split('#REF!').length - 1;
     // For the local name and table passes, external names ([1]!Total), tables
@@ -582,21 +592,26 @@ export function extractReferences(
       ownReads.push(match[0]);
     }
 
-    // Fourth pass: detect [@ColumnName] relative row references — always within-sheet
-    // These are used inside table formulas to reference the current row's column value.
-    {
-      const relRe = /\[@([^\]]+)\]/g;
-      let rel: RegExpExecArray | null;
-      while ((rel = relRe.exec(maskedFormula)) !== null) {
-        workload.withinSheetRefs++;
-        // [@Rate] alone, in a table's own formula: that row of the table holding the cell
-        if (!deps || /[\p{L}\p{N}_.\]]$/u.test(maskedFormula.slice(0, rel.index))) continue;
-        const home = [...tableMap.values()].find((t) => {
-          const b = rangeBox(t.ref);
-          const c = rangeBox(cellAddr);
-          return t.targetSheet.toLowerCase() === selfSheet && b && c && c.c1 >= b.c1 && c.c1 <= b.c2 && c.r1 >= b.r1 && c.r1 <= b.r2;
-        });
-        if (home) for (const range of structuredRanges(home, rel[0].slice(1, -1), cellAddr)) tableReads.push({ sheet: sheetName, range });
+    // Fourth pass: [@Rate], [Rate] and [[#This Row],[Rate]] with no table
+    // name, in a formula inside a table, read that table
+    if (maskedFormula.includes('[')) {
+      let home: ExcelTable | null | undefined;
+      for (let i = 0; i < maskedFormula.length; i++) {
+        if (maskedFormula[i] !== '[') continue;
+        const spec = bracketAt(maskedFormula, i);
+        const end = i + spec.length + 2;
+        if (!spec || /[\p{L}\p{N}_.\]'!]$/u.test(maskedFormula.slice(0, i)) || /^[\p{L}\p{N}_.'!]/u.test(maskedFormula.slice(end))) { i = Math.max(i, end - 1); continue; }
+        i = end - 1;
+        if (spec.startsWith('@')) workload.withinSheetRefs++;
+        if (!deps) continue;
+        if (home === undefined) {
+          home = [...tableMap.values()].find((t) => {
+            const b = rangeBox(t.ref);
+            const c = rangeBox(cellAddr);
+            return t.targetSheet.toLowerCase() === selfSheet && b && c && c.c1 >= b.c1 && c.c1 <= b.c2 && c.r1 >= b.r1 && c.r1 <= b.r2;
+          }) ?? null;
+        }
+        if (home) for (const range of structuredRanges(home, spec, cellAddr)) tableReads.push({ sheet: sheetName, range });
       }
     }
 
@@ -643,7 +658,13 @@ export function extractReferences(
       }
       refs.push(ref);
     }
-    if (deps) deps.push(formulaDeps(sheetName, cellAddr, ownReads, tableReads, externalTableReads, byTarget.values(), (book) => book.toLowerCase().replace(EXCEL_EXT_RE, '') === selfWb));
+    if (deps) {
+      const item = formulaDeps(sheetName, cellAddr, ownReads, tableReads, externalTableReads, byTarget.values(), (book) => book.toLowerCase().replace(EXCEL_EXT_RE, '') === selfWb);
+      // An array formula fills a range; its other cells hold no formula of their own
+      const output = (cell as XLSX.CellObject).F;
+      if (output && output !== cellAddr) item.output = output;
+      deps.push(item);
+    }
   }
 
   return { references: refs, workload };

@@ -4,8 +4,8 @@
  * each other on different cells are not circular; pathfinder's `detectCycles`
  * finds those sheet loops.
  */
-import type { CellRef, WorkbookFile } from '../types';
-import { cellKey, loopThrough, rangeBox, stronglyConnected, structuredRanges } from './cellGraph';
+import type { CellRef, ExternalRead, WorkbookFile } from '../types';
+import { CellIndex, MAX_CELL_LINKS, cellKey, loopThrough, stronglyConnected, structuredRanges } from './cellGraph';
 import { namedRangeOf, workbooksNamed } from './graph';
 
 export interface CircularCell extends CellRef {
@@ -25,10 +25,20 @@ export interface CircularResult {
   unchecked: string[];
 }
 
-function inside(cell: string, range: string): boolean {
-  const c = rangeBox(cell);
-  const r = rangeBox(range);
-  return !!c && !!r && c.c1 >= r.c1 && c.c1 <= r.c2 && c.r1 >= r.r1 && c.r1 <= r.r2;
+/** The sheets and ranges an external read covers in the loaded workbook: a range, every target of a name, or a table's selected cells. */
+function remoteRanges(target: WorkbookFile, x: ExternalRead): Array<{ sheet: string; range: string }> {
+  if (!x.remoteName) return x.targetSheet ? [{ sheet: x.targetSheet, range: x.range }] : [];
+  const lower = x.remoteName.toLowerCase();
+  const table = target.tables.find((t) => t.name.toLowerCase() === lower);
+  if (table && x.spec !== undefined) return structuredRanges(table, x.spec, x.cell).map((range) => ({ sheet: table.targetSheet, range }));
+  const nr = target.namedRanges.find((n) => n.scope === 'workbook' && n.name.toLowerCase() === lower);
+  if (nr) {
+    const targets = nr.targets ?? [{ targetWorkbook: nr.targetWorkbook, targetSheet: nr.targetSheet, cells: nr.cells }];
+    return targets.filter((t) => !t.targetWorkbook && t.targetSheet)
+      .flatMap((t) => t.cells.split(/,\s*/).map((range) => ({ sheet: t.targetSheet, range })));
+  }
+  const named = namedRangeOf(target, x.remoteName);
+  return named ? named.cells.split(/,\s*/).map((range) => ({ sheet: named.targetSheet, range })) : [];
 }
 
 export function findCircularReferences(workbooks: readonly WorkbookFile[]): CircularResult {
@@ -52,28 +62,53 @@ export function findCircularReferences(workbooks: readonly WorkbookFile[]): Circ
   }));
   if (nodes.length === 0) return { circular, unchecked };
 
+  // Each workbook's cells that depend on another workbook, indexed by
+  // position, so a read finds the cells in its range without a scan
+  const reachIndex = new Map<WorkbookFile, { index: CellIndex; lists: number[][] }>();
+  const indexOf = (target: WorkbookFile) => {
+    let entry = reachIndex.get(target);
+    if (!entry) {
+      const index = new CellIndex();
+      const lists: number[][] = [];
+      for (const [key, reads] of target.cellCheck!.externalReach) {
+        const [sheet, cell] = key.split('\u0000');
+        index.add(sheet, cell, lists.push(reads) - 1);
+      }
+      index.sort();
+      reachIndex.set(target, (entry = { index, lists }));
+    }
+    return entry;
+  };
+
   const adjacency: number[][] = nodes.map(() => []);
+  let work = 0;
+  let stopped = false;
   nodes.forEach(({ wb, read }, a) => {
+    if (stopped) return;
     const x = wb.cellCheck!.externalReads[read];
     for (const target of workbooksNamed(workbooks, x.workbook)) {
       const check = target.cellCheck;
       if (!check || target === wb) continue;
       const t = workbooks.indexOf(target);
-      const table = x.spec !== undefined && x.remoteName ? target.tables.find((t) => t.name.toLowerCase() === x.remoteName!.toLowerCase()) : undefined;
-      const named = table ? { targetSheet: table.targetSheet, cells: structuredRanges(table, x.spec!, x.cell).join(',') }
-        : x.remoteName ? namedRangeOf(target, x.remoteName) : null;
-      const sheet = (named?.targetSheet ?? x.targetSheet).toLowerCase();
-      const ranges = named ? named.cells.split(/,\s*/) : [x.range];
-      if (!sheet) continue;
+      const { index, lists } = indexOf(target);
       const linked = new Set<number>();
-      for (const [key, reads] of check.externalReach) {
-        const [keySheet, cell] = key.split('\u0000');
-        if (keySheet !== sheet || !ranges.some((range) => inside(cell, range))) continue;
-        for (const r of reads) linked.add(nodeOf.get(`${t}:${r}`)!);
+      for (const { sheet, range } of remoteRanges(target, x)) {
+        index.each(sheet, range, (id) => {
+          for (const r of lists[id]) linked.add(nodeOf.get(`${t}:${r}`)!);
+          work += lists[id].length;
+          if (work > MAX_CELL_LINKS) { stopped = true; return false; }
+        });
+        if (stopped) break;
       }
       adjacency[a].push(...linked);
+      if (stopped) break;
     }
   });
+  if (stopped) {
+    // Too many links between the files to follow: say so rather than report none
+    for (const wb of workbooks) if (wb.cellCheck?.externalReads.length && !unchecked.includes(wb.name)) unchecked.push(wb.name);
+    return { circular, unchecked };
+  }
 
   for (const component of stronglyConnected(adjacency)) {
     const loops = component.length > 1 || adjacency[component[0]].includes(component[0]);

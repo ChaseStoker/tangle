@@ -220,7 +220,7 @@ file Term-Pricing.xlsx sheets=6 names=13 tables=0
     -> !Cash Flows x30
     -> !Inputs via Term x30
     -> !Inputs via ValInterest x30
-  sheet Profit Test formulas=184 within=186 cross=181 file=0
+  sheet Profit Test formulas=184 within=184 cross=181 file=0
     -> !Cash Flows x61
     -> !Inputs via EarnedRate x30
     -> !Inputs via HurdleRate x1
@@ -287,7 +287,7 @@ file DCF-Valuation.xlsx sheets=4 names=2 tables=1
     -> Drivers.xlsx!Financing x2
     -> Drivers.xlsx!Macro x1
   sheet Comps formulas=10 within=18 cross=0 file=0
-  sheet DCF formulas=49 within=31 cross=8 file=32
+  sheet DCF formulas=49 within=26 cross=8 file=32
     -> !Comps x1
     -> !WACC via TGR x1
     -> !WACC via WACC_Rate x6
