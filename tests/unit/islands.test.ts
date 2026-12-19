@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import type { SheetReference, WorkbookFile } from '../../src/types'
 import { applyLayoutAlgorithm, buildGraph } from '../../src/lib/graph'
-import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds, islandsLayout } from '../../src/lib/islands'
+import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds, islandsLayout, packRows } from '../../src/lib/islands'
 
 function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
   return { targetWorkbook, targetSheet, cells: ['A1'], formula: `${targetSheet}!A1`, sourceCell: 'B1' }
@@ -120,5 +120,24 @@ describe('islandsLayout', () => {
     expect(order[0]).toBe('z-main.xlsx')
     expect(order.indexOf('Ext.xlsx')).toBe(order.indexOf('m-reader.xlsx') - 1)
     expect(at('Ext.xlsx').external).toBe(true)
+  })
+})
+
+describe('packRows', () => {
+  it('ISL-10: islands go side by side when one tall stack would be drawn smaller', () => {
+    const boxes = [{ width: 400, height: 200 }, { width: 700, height: 150 }, { width: 400, height: 120 }, { width: 900, height: 300 }]
+    const packed = packRows(boxes, 1.45)
+    // Stacking all four would be 900 wide and over 800 tall; rows that share width come out nearer the canvas's shape.
+    expect(new Set(packed.rowOf).size).toBeLessThan(boxes.length)
+    expect(packed.width / packed.height).toBeGreaterThan(1)
+    // Order is kept: rows only ever move forward.
+    expect(packed.rowOf).toEqual([...packed.rowOf].sort((a, b) => a - b))
+  })
+
+  it('ISL-11: a long run of small islands wraps instead of making one thin strip', () => {
+    const boxes = Array.from({ length: 8 }, () => ({ width: 300, height: 120 }))
+    const packed = packRows(boxes, 1.45)
+    expect(new Set(packed.rowOf).size).toBeGreaterThan(1)
+    expect(packed.width / packed.height).toBeLessThan(4)
   })
 })
