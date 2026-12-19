@@ -25,8 +25,12 @@ export interface CircularResult {
   unchecked: string[];
 }
 
-/** The sheets and ranges an external read covers in the loaded workbook: a range, every target of a name, or a table's selected cells. */
-function remoteRanges(target: WorkbookFile, x: ExternalRead): Array<{ sheet: string; range: string }> {
+/**
+ * The sheets and ranges an external read covers: a range, every target of a
+ * name, or a table's selected cells. A name can point into a third workbook;
+ * those ranges carry that workbook's name as written in the link.
+ */
+function remoteRanges(target: WorkbookFile, x: ExternalRead): Array<{ workbook?: string; sheet: string; range: string }> {
   if (!x.remoteName) return x.targetSheet ? [{ sheet: x.targetSheet, range: x.range }] : [];
   const lower = x.remoteName.toLowerCase();
   const table = target.tables.find((t) => t.name.toLowerCase() === lower);
@@ -34,8 +38,8 @@ function remoteRanges(target: WorkbookFile, x: ExternalRead): Array<{ sheet: str
   const nr = target.namedRanges.find((n) => n.scope === 'workbook' && n.name.toLowerCase() === lower);
   if (nr) {
     const targets = nr.targets ?? [{ targetWorkbook: nr.targetWorkbook, targetSheet: nr.targetSheet, cells: nr.cells }];
-    return targets.filter((t) => !t.targetWorkbook && t.targetSheet)
-      .flatMap((t) => t.cells.split(/,\s*/).map((range) => ({ sheet: t.targetSheet, range })));
+    return targets.filter((t) => t.targetSheet)
+      .flatMap((t) => t.cells.split(/,\s*/).map((range) => ({ workbook: t.targetWorkbook ?? undefined, sheet: t.targetSheet, range })));
   }
   const named = namedRangeOf(target, x.remoteName);
   return named ? named.cells.split(/,\s*/).map((range) => ({ sheet: named.targetSheet, range })) : [];
@@ -87,17 +91,21 @@ export function findCircularReferences(workbooks: readonly WorkbookFile[]): Circ
     if (stopped) return;
     const x = wb.cellCheck!.externalReads[read];
     for (const target of workbooksNamed(workbooks, x.workbook)) {
-      const check = target.cellCheck;
-      if (!check || target === wb) continue;
-      const t = workbooks.indexOf(target);
-      const { index, lists } = indexOf(target);
+      if (!target.cellCheck || target === wb) continue;
       const linked = new Set<number>();
-      for (const { sheet, range } of remoteRanges(target, x)) {
-        index.each(sheet, range, (id) => {
-          for (const r of lists[id]) linked.add(nodeOf.get(`${t}:${r}`)!);
-          work += lists[id].length;
-          if (work > MAX_CELL_LINKS) { stopped = true; return false; }
-        });
+      for (const { workbook, sheet, range } of remoteRanges(target, x)) {
+        // A name in the target that points into another workbook is read there
+        for (const holder of workbook ? workbooksNamed(workbooks, workbook) : [target]) {
+          if (!holder.cellCheck) continue;
+          const t = workbooks.indexOf(holder);
+          const { index, lists } = indexOf(holder);
+          index.each(sheet, range, (id) => {
+            for (const r of lists[id]) linked.add(nodeOf.get(`${t}:${r}`)!);
+            work += lists[id].length;
+            if (work > MAX_CELL_LINKS) { stopped = true; return false; }
+          });
+          if (stopped) break;
+        }
         if (stopped) break;
       }
       for (const n of linked) adjacency[a].push(n);
