@@ -5,10 +5,171 @@ export interface PathResult {
   pathEdgeIds: Set<string>;
 }
 
+/** Steps from `start` to every node it reaches, never going on from `stop`. */
+function distances(start: string, adj: Map<string, string[]>, stop: string): Map<string, number> {
+  const dist = new Map<string, number>([[start, 0]]);
+  const queue = [start];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    if (id === stop) continue;
+    for (const next of adj.get(id) ?? []) {
+      if (dist.has(next)) continue;
+      dist.set(next, dist.get(id)! + 1);
+      queue.push(next);
+    }
+  }
+  return dist;
+}
+
+/** The nodes and links on a directed path from `from` to `to` of at most `maxDepth` links. */
+function directedPaths(from: string, to: string, edges: Edge[], maxDepth: number): PathResult {
+  const out = new Map<string, string[]>();
+  const into = new Map<string, string[]>();
+  for (const e of edges) {
+    if (!out.has(e.source)) out.set(e.source, []);
+    if (!into.has(e.target)) into.set(e.target, []);
+    out.get(e.source)!.push(e.target);
+    into.get(e.target)!.push(e.source);
+  }
+  // A path never passes through its own ends again, so neither search goes on from the other end.
+  const fromStart = distances(from, out, to);
+  const toEnd = distances(to, into, from);
+  const pathNodeIds = new Set<string>();
+  const pathEdgeIds = new Set<string>();
+  if (!fromStart.has(to) || fromStart.get(to)! > maxDepth) return { pathNodeIds, pathEdgeIds };
+  for (const [id, d] of fromStart) {
+    const rest = toEnd.get(id);
+    if (rest !== undefined && d + rest <= maxDepth) pathNodeIds.add(id);
+  }
+  for (const e of edges) {
+    const d = fromStart.get(e.source);
+    const rest = toEnd.get(e.target);
+    if (d !== undefined && rest !== undefined && d + 1 + rest <= maxDepth && e.source !== e.target && e.target !== from && e.source !== to) pathEdgeIds.add(e.id);
+  }
+  return withoutDetours(from, to, pathNodeIds, pathEdgeIds, edges);
+}
+
 /**
- * Find all simple paths between two nodes in the graph, up to maxDepth hops.
- * Uses BFS to enumerate paths. Edges are treated as undirected (traversable
- * in either direction) to find all connecting paths.
+ * For each node, the nodes every path from `root` to it passes through (itself
+ * included), following `prev` backwards. Iterative data-flow, visiting nodes
+ * in breadth-first order from the root so it settles in a few rounds.
+ */
+function dominators(root: string, order: string[], prev: Map<string, string[]>): Map<string, Set<string>> {
+  const all = new Set(order);
+  const dom = new Map<string, Set<string>>(order.map((id) => [id, id === root ? new Set([root]) : all]));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of order) {
+      if (id === root) continue;
+      let meet = null as Set<string> | null;
+      for (const p of prev.get(id) ?? []) {
+        const dp = dom.get(p);
+        if (!dp) continue;
+        meet = meet === null ? new Set(dp) : new Set([...meet].filter((x) => dp.has(x)));
+      }
+      const next = new Set(meet ?? []);
+      next.add(id);
+      if (next.size !== dom.get(id)!.size) {
+        dom.set(id, next);
+        changed = true;
+      }
+    }
+  }
+  return dom;
+}
+
+function breadthFirst(root: string, next: Map<string, string[]>): string[] {
+  const seen = new Set([root]);
+  const order = [root];
+  for (let i = 0; i < order.length; i++) {
+    for (const n of next.get(order[i]) ?? []) {
+      if (!seen.has(n)) { seen.add(n); order.push(n); }
+    }
+  }
+  return order;
+}
+
+/** Loops bigger than this are left whole: the check below is quadratic in their size. */
+const DETOUR_LIMIT = 300;
+const ENTER = '\u0000enter';
+const LEAVE = '\u0000leave';
+
+/**
+ * Drops loops hanging off the way between the two sheets. A simple path passes
+ * through each loop (strongly connected group) once, from a sheet where it
+ * comes in to a sheet where it goes out, so only sheets inside loops need a
+ * check: a sheet is dropped when every way in to it and every way on from it
+ * share a sheet (say X in A -> X <-> Y, X -> B, where going through Y visits X
+ * twice). Links between groups are kept when both their ends are.
+ */
+function withoutDetours(from: string, to: string, nodeIds: Set<string>, edgeIds: Set<string>, edges: Edge[]): PathResult {
+  const links = edges.filter((e) => edgeIds.has(e.id));
+  const comp = stronglyConnected(links);
+  const members = new Map<number, string[]>();
+  for (const [id, c] of comp) {
+    const list = members.get(c);
+    if (list) list.push(id);
+    else members.set(c, [id]);
+  }
+  const dropNodes = new Set<string>();
+  const dropEdges = new Set<string>();
+  // One pass over the links: each group's own links, and where the way comes in and goes out.
+  const insideOf = new Map<number, Edge[]>();
+  const enters = new Set<string>([from]);
+  const leaves = new Set<string>([to]);
+  for (const e of links) {
+    const a = comp.get(e.source)!, b = comp.get(e.target)!;
+    if (a === b) {
+      const list = insideOf.get(a);
+      if (list) list.push(e);
+      else insideOf.set(a, [e]);
+    } else {
+      leaves.add(e.source);
+      enters.add(e.target);
+    }
+  }
+  const add = (map: Map<string, string[]>, k: string, v: string) => {
+    const list = map.get(k);
+    if (list) list.push(v);
+    else map.set(k, [v]);
+  };
+  for (const [c, group] of members) {
+    if (group.length < 2 || group.length > DETOUR_LIMIT) continue;
+    const inside = insideOf.get(c) ?? [];
+    const prev = new Map<string, string[]>();
+    const next = new Map<string, string[]>();
+    for (const e of inside) { add(prev, e.target, e.source); add(next, e.source, e.target); }
+    for (const id of group) {
+      if (enters.has(id)) { add(prev, id, ENTER); add(next, ENTER, id); }
+      if (leaves.has(id)) { add(next, id, LEAVE); add(prev, LEAVE, id); }
+    }
+    const inward = dominators(ENTER, breadthFirst(ENTER, next), prev);
+    const outward = dominators(LEAVE, breadthFirst(LEAVE, prev), next);
+    const empty = new Set<string>();
+    for (const id of group) {
+      const a = inward.get(id) ?? empty, b = outward.get(id) ?? empty;
+      if ([...a].some((x) => x !== id && b.has(x))) dropNodes.add(id);
+    }
+    for (const e of inside) {
+      const a = inward.get(e.source) ?? empty, b = outward.get(e.target) ?? empty;
+      if ([...a].some((x) => b.has(x))) dropEdges.add(e.id);
+    }
+  }
+  const pathNodeIds = new Set([...nodeIds].filter((id) => !dropNodes.has(id)));
+  const pathEdgeIds = new Set(links
+    .filter((e) => !dropEdges.has(e.id) && pathNodeIds.has(e.source) && pathNodeIds.has(e.target))
+    .map((e) => e.id));
+  return { pathNodeIds, pathEdgeIds };
+}
+
+/**
+ * The sheets and links on the way between two nodes, following the direction
+ * data flows: from `startId` to `endId`, or, when no such path exists, from
+ * `endId` back to `startId`. A node or link is included when some path of at
+ * most `maxDepth` links passes through it. Linear in nodes plus links, so it
+ * stays instant on dense models (the old undirected enumeration of every
+ * simple path could take seconds).
  *
  * Returns the set of node IDs and edge IDs that lie on at least one path.
  */
@@ -16,52 +177,11 @@ export function findAllPaths(
   startId: string,
   endId: string,
   edges: Edge[],
-  maxDepth: number = 5,
+  maxDepth: number = Infinity,
 ): PathResult {
-  const pathNodeIds = new Set<string>();
-  const pathEdgeIds = new Set<string>();
-
-  // Build adjacency list: node -> [{ neighbor, edgeId }]
-  const adj = new Map<string, { neighbor: string; edgeId: string }[]>();
-  for (const edge of edges) {
-    if (!adj.has(edge.source)) adj.set(edge.source, []);
-    if (!adj.has(edge.target)) adj.set(edge.target, []);
-    adj.get(edge.source)!.push({ neighbor: edge.target, edgeId: edge.id });
-    adj.get(edge.target)!.push({ neighbor: edge.source, edgeId: edge.id });
-  }
-
-  // BFS over paths (each queue entry is a full path of node IDs + edge IDs used)
-  const queue: { nodes: string[]; edgeIds: string[] }[] = [
-    { nodes: [startId], edgeIds: [] },
-  ];
-
-  while (queue.length > 0) {
-    const { nodes: path, edgeIds: pathEdges } = queue.shift()!;
-    const current = path[path.length - 1];
-
-    if (current === endId) {
-      for (const nid of path) pathNodeIds.add(nid);
-      for (const eid of pathEdges) pathEdgeIds.add(eid);
-      continue;
-    }
-
-    // Stop exploring if we've reached max depth
-    if (path.length > maxDepth) continue;
-
-    const neighbors = adj.get(current);
-    if (!neighbors) continue;
-
-    for (const { neighbor, edgeId } of neighbors) {
-      // Avoid cycles within the same path
-      if (path.includes(neighbor)) continue;
-      queue.push({
-        nodes: [...path, neighbor],
-        edgeIds: [...pathEdges, edgeId],
-      });
-    }
-  }
-
-  return { pathNodeIds, pathEdgeIds };
+  const forward = directedPaths(startId, endId, edges, maxDepth);
+  if (forward.pathNodeIds.size > 0) return forward;
+  return directedPaths(endId, startId, edges, maxDepth);
 }
 
 /**
@@ -164,4 +284,74 @@ export function detectCycles(edges: Pick<Edge, 'source' | 'target'>[]): string[]
   }
 
   return cycles;
+}
+
+/**
+ * The links that make up a cycle from `detectCycles`, as `source|target` keys:
+ * each sheet to the next, and the last back to the first. Other links between
+ * the same sheets are not part of the loop.
+ */
+export function cycleLinkKeys(cycle: string[]): Set<string> {
+  return new Set(cycle.map((id, i) => `${id}|${cycle[(i + 1) % cycle.length]}`));
+}
+
+/**
+ * Strongly connected components (iterative Tarjan, O(nodes + links)). A link
+ * A -> B is part of a circular reference exactly when B can reach back to A,
+ * which is when both ends share a component.
+ */
+export function stronglyConnected(edges: Pick<Edge, 'source' | 'target'>[]): Map<string, number> {
+  const out = new Map<string, string[]>();
+  for (const e of edges) {
+    const list = out.get(e.source);
+    if (list) list.push(e.target);
+    else out.set(e.source, [e.target]);
+  }
+  const ids = new Set<string>();
+  for (const e of edges) { ids.add(e.source); ids.add(e.target); }
+
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const onStack = new Set<string>();
+  const stack: string[] = [];
+  const comp = new Map<string, number>();
+  let counter = 0;
+  let compCount = 0;
+
+  for (const root of ids) {
+    if (index.has(root)) continue;
+    const work: { id: string; next: number }[] = [{ id: root, next: 0 }];
+    index.set(root, counter); low.set(root, counter); counter++;
+    stack.push(root); onStack.add(root);
+    while (work.length) {
+      const top = work[work.length - 1];
+      const targets = out.get(top.id) ?? [];
+      if (top.next < targets.length) {
+        const t = targets[top.next++];
+        if (!index.has(t)) {
+          index.set(t, counter); low.set(t, counter); counter++;
+          stack.push(t); onStack.add(t);
+          work.push({ id: t, next: 0 });
+        } else if (onStack.has(t)) {
+          low.set(top.id, Math.min(low.get(top.id)!, index.get(t)!));
+        }
+        continue;
+      }
+      work.pop();
+      if (work.length) {
+        const parent = work[work.length - 1].id;
+        low.set(parent, Math.min(low.get(parent)!, low.get(top.id)!));
+      }
+      if (low.get(top.id) === index.get(top.id)) {
+        let id: string;
+        do {
+          id = stack.pop()!;
+          onStack.delete(id);
+          comp.set(id, compCount);
+        } while (id !== top.id);
+        compCount++;
+      }
+    }
+  }
+  return comp;
 }

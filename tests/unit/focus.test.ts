@@ -106,3 +106,17 @@ describe('longestChainThrough', () => {
     expect(new Set(chain).size).toBe(chain.length)
   })
 })
+
+describe('focus column order', () => {
+  it('FOC-10: orders each column so links to the next column do not cross', () => {
+    // Hub feeds A and B; A feeds Y and B feeds X. In id order A, B sit above X, Y, which would cross.
+    const g = buildGraph([
+      workbook('M.xlsx', { Hub: [], A: [ref(null, 'Hub')], B: [ref(null, 'Hub')], X: [ref(null, 'B')], Y: [ref(null, 'A')] }),
+    ])
+    const at = (sheet: string) => g.nodes.find((n) => n.data.sheetName === sheet)!.id
+    const out = focusLayout(g.nodes, g.edges, at('Hub'), 'all')
+    const y = (sheet: string) => out.nodes.find((n) => n.id === at(sheet))!.position.y
+    expect(Math.sign(y('A') - y('B'))).toBe(Math.sign(y('Y') - y('X')))
+  })
+})
+

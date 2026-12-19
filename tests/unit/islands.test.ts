@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import type { SheetReference, WorkbookFile } from '../../src/types'
 import { applyLayoutAlgorithm, buildGraph } from '../../src/lib/graph'
-import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds, islandsLayout, packRows } from '../../src/lib/islands'
+import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, flowDepths, forwardEdges, islandBounds, islandsLayout, layoutScore, packRows } from '../../src/lib/islands'
 
 function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
   return { targetWorkbook, targetSheet, cells: ['A1'], formula: `${targetSheet}!A1`, sourceCell: 'B1' }
@@ -120,6 +120,107 @@ describe('islandsLayout', () => {
     expect(order[0]).toBe('z-main.xlsx')
     expect(order.indexOf('Ext.xlsx')).toBe(order.indexOf('m-reader.xlsx') - 1)
     expect(at('Ext.xlsx').external).toBe(true)
+  })
+
+  it('ISL-12: a loop is cut at its weakest link, not at the sheet whose name sorts first', () => {
+    // Income reads Balance once (the interest loop); Balance reads Income ten times.
+    const heavy = Array.from({ length: 10 }, (_, i) => ({ ...ref(null, 'Income'), sourceCell: `B${i + 1}` }))
+    const { nodes, edges } = buildGraph([
+      workbook('Model.xlsx', { Balance: heavy, Income: [ref(null, 'Balance')] }),
+    ])
+    const depth = flowDepths(nodes, edges)
+    const at = (sheet: string) => depth.get(nodes.find((n) => n.data.sheetName === sheet)!.id)!
+    expect(at('Income')).toBeLessThan(at('Balance'))
+  })
+
+  it('ISL-14: a one-way link between two loops is never treated as closing a loop', () => {
+    const e = (source: string, target: string, refCount = 1) =>
+      ({ id: `${source}->${target}`, source, target, data: { refCount } }) as unknown as Parameters<typeof forwardEdges>[1][number]
+    const nodes = ['A', 'B', 'C', 'D'].map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const edges = [e('A', 'B'), e('B', 'A'), e('B', 'C'), e('D', 'C'), e('C', 'D', 10)]
+    expect(forwardEdges(nodes, edges).map((x) => x.id)).toContain('B->C')
+  })
+
+  it('ISL-15: a sheet that reads itself does not stop the chain after it', () => {
+    const e = (source: string, target: string) =>
+      ({ id: `${source}->${target}`, source, target, data: { refCount: 1 } }) as unknown as Parameters<typeof forwardEdges>[1][number]
+    const nodes = ['Z', 'Y', 'A'].map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: id } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const depth = flowDepths(nodes, [e('Z', 'Z'), e('Z', 'Y'), e('Y', 'A')])
+    expect([depth.get('Z'), depth.get('Y'), depth.get('A')]).toEqual([0, 1, 2])
+  })
+
+  it('ISL-16: a long chain with no loops lays out quickly', () => {
+    const ids = Array.from({ length: 10000 }, (_, i) => `n${String((i * 7919) % 10000).padStart(5, '0')}`)
+    const nodes = ids.map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const edges = ids.slice(1).map((id, i) => ({ id: `e${i}`, source: ids[i], target: id, data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
+    const t = performance.now()
+    const depth = flowDepths(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(500)
+    expect(depth.get(ids[9999])).toBe(9999)
+  })
+
+  it('ISL-17: many small loops in a chain lay out quickly', () => {
+    // 5000 two-sheet loops a <-> b, each b feeding the next a: 10,000 links inside loops.
+    const ids: string[] = []
+    for (let i = 0; i < 5000; i++) ids.push(`a${String(i).padStart(4, '0')}`, `b${String(i).padStart(4, '0')}`)
+    const nodes = ids.map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const raw: [string, string][] = []
+    for (let i = 0; i < 5000; i++) {
+      raw.push([ids[2 * i], ids[2 * i + 1]], [ids[2 * i + 1], ids[2 * i]])
+      if (i < 4999) raw.push([ids[2 * i + 1], ids[2 * i + 2]])
+    }
+    const edges = raw.map(([source, target], i) => ({ id: `e${i}`, source, target, data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
+    const t = performance.now()
+    const depth = flowDepths(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(500)
+    // Each loop is cut once, so every loop adds two columns.
+    expect(depth.get(ids[9999])).toBe(9999)
+  })
+
+  it('ISL-18: many sheets feeding one summary sheet lay out quickly', () => {
+    const nodes = Array.from({ length: 20001 }, (_, i) => ({ id: `n${i}`, position: { x: 0, y: 0 }, data: { workbookName: 'W', sheetName: `S${i}` } })) as unknown as Parameters<typeof islandsLayout>[0]
+    const edges = Array.from({ length: 20000 }, (_, i) => ({ id: `e${i}`, source: `n${i + 1}`, target: 'n0', data: { refCount: 1 } })) as unknown as Parameters<typeof islandsLayout>[1]
+    const t = performance.now()
+    const placed = islandsLayout(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(3000)
+    expect(placed).toHaveLength(20001)
+  })
+
+  it('ISL-19: one big loop of shuffled sheets lays out quickly', () => {
+    const ids = Array.from({ length: 20000 }, (_, i) => `n${String((i * 7919) % 20000).padStart(5, '0')}`)
+    const nodes = ids.map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const edges = ids.map((id, i) => ({ id: `e${i}`, source: id, target: ids[(i + 1) % ids.length], data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
+    const t = performance.now()
+    const depth = flowDepths(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(3000)
+    // Cut once, the ring becomes one chain 20,000 sheets deep.
+    expect(Math.max(...depth.values())).toBe(19999)
+  })
+
+  it('ISL-20: hundreds of workbooks lay out quickly', () => {
+    const raw: { id: string; wb: string }[] = []
+    const links: [string, string][] = []
+    for (let w = 0; w < 600; w++) {
+      const n = 5 + (w % 3)
+      for (let i = 0; i < n; i++) raw.push({ id: `w${w}s${i}`, wb: `W${w}` })
+      for (let i = 1; i < n - 1; i++) links.push([`w${w}s${i}`, `w${w}s${i + 1}`])
+    }
+    const nodes = raw.map(({ id, wb }) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: wb, sheetName: id } })) as unknown as Parameters<typeof islandsLayout>[0]
+    const edges = links.map(([source, target], i) => ({ id: `e${i}`, source, target, data: { refCount: 1 } })) as unknown as Parameters<typeof islandsLayout>[1]
+    const t = performance.now()
+    const placed = islandsLayout(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(3000)
+    expect(placed).toHaveLength(raw.length)
+  })
+
+  it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
+    // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
+    const { nodes, edges } = buildGraph([
+      workbook('Model.xlsx', { A: [], B: [], C: [ref(null, 'B')], D: [ref(null, 'A')] }),
+    ])
+    const placed = islandsLayout(nodes, edges)
+    const position = new Map(placed.map((n) => [n.id, n.position]))
+    expect(layoutScore(position, edges)).toBe(0)
   })
 })
 

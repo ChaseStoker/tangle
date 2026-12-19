@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { emphasisFor, isEdgeEmphasized } from '../../src/components/Graph/emphasis'
+import { cycleLinkKeys } from '../../src/lib/pathfinder'
 
 const edge = (source: string, target: string) => ({ id: `${source}->${target}`, source, target })
 
@@ -37,5 +38,18 @@ describe('emphasisFor: nodes and edges share one highlight', () => {
     const e = emphasisFor({ pathNodeIds: new Set(['a', 'b', 'c']), pathEdgeIds: new Set(['a->b', 'b->c']) }, null, null, null)!
     expect(isEdgeEmphasized(e, edge('a', 'b'))).toBe(true)
     expect(isEdgeEmphasized(e, edge('a', 'c'))).toBe(false)
+  })
+})
+
+describe('cycle emphasis', () => {
+  it('CYC-06: keeps only the loop\'s own links bright, not other links between its sheets', () => {
+    const cycle = new Set(['A', 'B', 'C'])
+    const e = emphasisFor(null, null, cycle, null, null, new Set(['ab', 'bc', 'ca']))!
+    expect(isEdgeEmphasized(e, { id: 'ab', source: 'A', target: 'B' })).toBe(true)
+    expect(isEdgeEmphasized(e, { id: 'ac', source: 'A', target: 'C' })).toBe(false)
+  })
+
+  it('CYC-07: cycleLinkKeys closes the loop from the last sheet to the first', () => {
+    expect(cycleLinkKeys(['A', 'B', 'C'])).toEqual(new Set(['A|B', 'B|C', 'C|A']))
   })
 })

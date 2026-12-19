@@ -24,7 +24,7 @@ import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, islandBounds } from '../../
 import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './sheetCard';
 import { focusLayout, longestChainThrough, type FocusDepth, type FocusLayout } from '../../lib/focus';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
-import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
+import { cycleLinkKeys, detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { findCircularReferences, groupCircular, loopPathIds } from '../../lib/circular';
 import { C, alpha } from './constants';
 import { edgeStrokeWidth, edgeAccentColor, kindRecord } from './edge-helpers';
@@ -248,6 +248,20 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     if (selectedCycleIndex === null || !cycles[selectedCycleIndex]) return null;
     return new Set(cycles[selectedCycleIndex]);
   }, [selectedCycleIndex, cycles]);
+  // Only the loop's own links light up, not every link between two of its sheets.
+  const cycleLinks = useMemo<Set<string> | null>(() => {
+    if (selectedCycleIndex === null || !cycles[selectedCycleIndex]) return null;
+    const loop = cycles[selectedCycleIndex];
+    // A sheet loop is an ordered ring: only its own links. A cell-level circular
+    // reference lists its sheets and the sheets between them, unordered: every link among them.
+    if (selectedCycleIndex >= circularGroups.length) return cycleLinkKeys(loop);
+    const ids = new Set(loop);
+    return new Set(base.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => `${e.source}|${e.target}`));
+  }, [selectedCycleIndex, cycles, circularGroups, base]);
+  const cycleEdgeIds = useMemo<Set<string> | null>(
+    () => (cycleLinks ? new Set(base.edges.filter((e) => cycleLinks.has(`${e.source}|${e.target}`)).map((e) => e.id)) : null),
+    [cycleLinks, base],
+  );
 
   const handleSelectCycle = useCallback((index: number | null) => {
     setSelectedCycleIndex(index);
@@ -309,7 +323,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // ── Path finding handlers ────────────────────────────────────────────────────
   const handleShowPaths = useCallback(() => {
     if (selectedNodes.length !== 2) return;
-    const result = findAllPaths(selectedNodes[0].id, selectedNodes[1].id, edges, 5);
+    const result = findAllPaths(selectedNodes[0].id, selectedNodes[1].id, edges);
     setPathResult(result.pathNodeIds.size > 0 ? result : null);
   }, [selectedNodes, edges]);
 
@@ -661,8 +675,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const onNodeMouseLeave = useCallback(() => setHoveredNodeId(null), []);
 
   const emphasis = useMemo(
-    () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds),
-    [pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds],
+    () => emphasisFor(pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds, cycleEdgeIds),
+    [pathResult, searchMatchIds, cycleHighlightIds, focusNeighborIds, selectionNeighborIds, cycleEdgeIds],
   );
   const softEmphasis = emphasis !== null && (emphasis.nodeIds === focusNeighborIds || emphasis.nodeIds === selectionNeighborIds);
 
@@ -677,7 +691,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       // Focus hides links to parked sheets, unless a path, cycle or search being shown needs them.
       if (focus && (focus.parked.has(edge.source) || focus.parked.has(edge.target))) {
         const onPath = pathResult?.pathEdgeIds.has(edge.id) ?? false;
-        const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
+        const inCycle = cycleLinks !== null && cycleLinks.has(`${edge.source}|${edge.target}`);
         const searched = searchMatchIds !== null && searchMatchIds.has(edge.source) && searchMatchIds.has(edge.target);
         if (!onPath && !inCycle && !searched) return false;
       }
@@ -693,7 +707,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
       const refCount = edgeData?.refCount ?? 1;
       const kind = edgeData?.edgeKind ?? 'internal';
       const dimmed = emphasis !== null && !isEdgeEmphasized(emphasis, edge);
-      const inCycle = cycleHighlightIds !== null && cycleHighlightIds.has(edge.source) && cycleHighlightIds.has(edge.target);
+      const inCycle = cycleLinks !== null && cycleLinks.has(`${edge.source}|${edge.target}`);
       const inPath = pathResult !== null && pathResult.pathEdgeIds.has(edge.id);
       // Links a path, cycle, search or focus picks out keep their full weight too.
       const emphasized = emphasis !== null && !dimmed;
@@ -726,7 +740,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
         },
       };
     });
-  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, softEmphasis, cycleHighlightIds, pathResult, focus, searchMatchIds, hoveredNodeId]);
+  }, [edges, selectedNodeIds, selectedEdge, edgeKindFilter, emphasis, softEmphasis, cycleLinks, pathResult, focus, searchMatchIds, hoveredNodeId]);
 
   // Dim nodes outside the active emphasis
   const styledNodes = useMemo((): Node<NodeData>[] => {
