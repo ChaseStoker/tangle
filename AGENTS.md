@@ -39,6 +39,7 @@ src/lib/              the core: plain TypeScript, no React
   pathfinder.ts       paths between two nodes; sheet loops in the built edges
   cellGraph.ts        cell-level dependencies of one workbook, built while parsing
   circular.ts         circular references (a cell that depends on itself), across loaded workbooks
+  linksCsv.ts         the links on the graph as a CSV file, one row per formula
   storage.ts          IndexedDB copies of imported files, keyed by id
 src/components/
   FilePanel/          upload, file list, hide, locate, remove; importUtils.ts names copies

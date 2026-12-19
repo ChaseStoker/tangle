@@ -65,7 +65,7 @@ A thicker line, or a number on it, means more formulas use that link. The filter
 - **Statistics** (the right-hand pane when nothing is selected): busiest sheets, external files, named ranges and circular references.
 - **Trace paths** between two sheets, and step through circular references with the warning button. A circular reference is a cell that depends on itself, which Excel warns about. Sheets that only read each other on different cells are listed separately as sheet loops.
 - **Hide** a workbook to declutter, or **locate** it on the canvas, from the sidebar.
-- **Layouts**: Islands (the default), plus Classic, Layered, force-directed and Radial under **View options**. Export the graph as a PNG there too.
+- **Layouts**: Islands (the default), plus Classic, Layered, force-directed and Radial under **View options**. Export the graph as a PNG there too, or the links it shows as a CSV file with one row per formula.
 - **Light and Dark** themes follow your system. Switch with the moon button or `Ctrl+\`.
 
 | Key | Does |
