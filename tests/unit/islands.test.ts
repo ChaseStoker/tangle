@@ -159,6 +159,24 @@ describe('islandsLayout', () => {
     expect(depth.get(ids[9999])).toBe(9999)
   })
 
+  it('ISL-17: many small loops in a chain lay out quickly', () => {
+    // 5000 two-sheet loops a <-> b, each b feeding the next a: 10,000 links inside loops.
+    const ids: string[] = []
+    for (let i = 0; i < 5000; i++) ids.push(`a${String(i).padStart(4, '0')}`, `b${String(i).padStart(4, '0')}`)
+    const nodes = ids.map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const raw: [string, string][] = []
+    for (let i = 0; i < 5000; i++) {
+      raw.push([ids[2 * i], ids[2 * i + 1]], [ids[2 * i + 1], ids[2 * i]])
+      if (i < 4999) raw.push([ids[2 * i + 1], ids[2 * i + 2]])
+    }
+    const edges = raw.map(([source, target], i) => ({ id: `e${i}`, source, target, data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
+    const t = performance.now()
+    const depth = flowDepths(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(500)
+    // Each loop is cut once, so every loop adds two columns.
+    expect(depth.get(ids[9999])).toBe(9999)
+  })
+
   it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
     // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
     const { nodes, edges } = buildGraph([

@@ -51,13 +51,24 @@ function backEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Set<number
   const inside = edges.filter((e) => e.source !== e.target && known.has(e.source) && known.has(e.target));
   const comp = stronglyConnected(inside);
   const groups = new Map<number, string[]>();
-  for (const [id, c] of comp) groups.set(c, [...(groups.get(c) ?? []), id]);
+  for (const [id, c] of comp) {
+    const group = groups.get(c);
+    if (group) group.push(id);
+    else groups.set(c, [id]);
+  }
+  // Each group's own links, gathered in one pass so many small loops stay linear.
+  const insideOf = new Map<number, Edge<EdgeData>[]>();
+  for (const e of inside) {
+    const c = comp.get(e.source);
+    if (c === undefined || c !== comp.get(e.target)) continue;
+    const list = insideOf.get(c);
+    if (list) list.push(e);
+    else insideOf.set(c, [e]);
+  }
   const rank = new Map<string, number>();
-  for (const group of groups.values()) {
+  for (const [c, group] of groups) {
     if (group.length < 2) continue;
-    const c = comp.get(group[0]);
-    loopOrder(group.sort(), inside.filter((e) => comp.get(e.source) === c && comp.get(e.target) === c))
-      .forEach((id, i) => rank.set(id, i));
+    loopOrder(group.sort(), insideOf.get(c) ?? []).forEach((id, i) => rank.set(id, i));
   }
   edges.forEach((e, i) => {
     const a = rank.get(e.source), b = rank.get(e.target);
