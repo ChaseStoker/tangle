@@ -119,7 +119,11 @@ export class CellIndex {
     const cols = this.bySheet.get(sheet.toLowerCase());
     const box = rangeBox(range);
     if (!cols || !box) return;
-    for (const [col, rows] of cols) {
+    // A narrow range looks up its own columns; a wide one walks the columns present
+    const columns: Iterable<[number, Array<{ row: number; id: number }>]> = box.c2 - box.c1 < cols.size
+      ? (function* () { for (let c = box.c1; c <= box.c2; c++) { const rows = cols.get(c); if (rows) yield [c, rows] as [number, Array<{ row: number; id: number }>]; } })()
+      : cols;
+    for (const [col, rows] of columns) {
       if (col < box.c1 || col > box.c2) continue;
       let lo = 0, hi = rows.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (rows[mid].row < box.r1) lo = mid + 1; else hi = mid; }

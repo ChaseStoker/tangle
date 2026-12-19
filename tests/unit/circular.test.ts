@@ -219,3 +219,14 @@ describe('large cross-file reads', () => {
     expect(() => findCircularReferences([a, b])).not.toThrow();
   });
 });
+
+describe('wide sheets', () => {
+  it('looks up a one-cell read without walking every column', async () => {
+    const { analyzeCells } = await import('../../src/lib/cellGraph');
+    const { colLetters } = { colLetters: (n: number) => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; } };
+    const deps = Array.from({ length: 16_000 }, (_, i) => ({ sheet: 'S', cell: `${colLetters(i + 1)}1`, reads: [{ sheet: 'S', range: `${colLetters(i + 1)}2` }], external: [] }));
+    const start = performance.now();
+    expect(analyzeCells(deps).complete).toBe(true);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

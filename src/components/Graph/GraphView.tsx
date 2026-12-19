@@ -221,7 +221,9 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   }, [base, circularResult]);
   // A sheet loop that a circular reference already runs through is listed once, as that
   const sheetLoops = useMemo(() => {
-    const key = (ids: string[]) => [...ids].sort().join('\u0000');
+    // Compared by sheets only: with Names on, the drawn loop also runs through name nodes
+    const between = new Set(base.nodes.filter((n) => n.data.isNamedRange || n.data.isTable).map((n) => n.id));
+    const key = (ids: string[]) => ids.filter((id) => !between.has(id)).sort().join('\u0000');
     const covered = new Set(circularGroups.map((g) => key(g.nodeIds)));
     return detectCycles(base.edges).filter((loop) => !covered.has(key(loop)));
   }, [base, circularGroups]);
