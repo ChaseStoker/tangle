@@ -238,3 +238,20 @@ describe('oversized array formulas', () => {
     expect(check.complete).toBe(false);
   });
 });
+
+describe('names that point into a third workbook', () => {
+  it('follows another workbook’s name to the workbook it points at', () => {
+    const plan = new Book('Plan.xlsx');
+    plan.sheet('P').set('B2', '=[Hub.xlsx]!Rate*2');
+    const hub = new Book('Hub.xlsx');
+    hub.sheet('H').set('A1', 1);
+    hub.name('Rate', '[Rates.xlsx]R!$C$3');
+    const rates = new Book('Rates.xlsx');
+    rates.sheet('R').set('C3', '=[Plan.xlsx]P!B2/2');
+    expect(loops(plan, hub, rates)).toEqual(['P!B2 > [Rates.xlsx]R!C3']);
+
+    const flat = new Book('Rates.xlsx');
+    flat.sheet('R').set('C3', 0.05).set('C4', '=[Plan.xlsx]P!B2/2');
+    expect(loops(plan, hub, flat)).toEqual([]);
+  });
+});
