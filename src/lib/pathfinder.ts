@@ -46,6 +46,61 @@ function directedPaths(from: string, to: string, edges: Edge[], maxDepth: number
     const rest = toEnd.get(e.target);
     if (d !== undefined && rest !== undefined && d + 1 + rest <= maxDepth && e.source !== e.target && e.target !== from && e.source !== to) pathEdgeIds.add(e.id);
   }
+  return withoutDetours(from, to, pathNodeIds, pathEdgeIds, edges);
+}
+
+/**
+ * For each node, the nodes every path from `root` to it passes through (itself
+ * included), following `next` (iterative data-flow over a small node set).
+ */
+function dominators(root: string, nodes: Set<string>, prev: Map<string, string[]>): Map<string, Set<string>> {
+  const dom = new Map<string, Set<string>>();
+  for (const id of nodes) dom.set(id, id === root ? new Set([root]) : new Set(nodes));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of nodes) {
+      if (id === root) continue;
+      let meet: Set<string> | null = null;
+      for (const p of prev.get(id) ?? []) {
+        const dp = dom.get(p)!;
+        meet = meet === null ? new Set(dp) : new Set([...meet].filter((x) => dp.has(x)));
+      }
+      const next = new Set(meet ?? []);
+      next.add(id);
+      if (next.size !== dom.get(id)!.size) {
+        dom.set(id, next);
+        changed = true;
+      }
+    }
+  }
+  return dom;
+}
+
+/**
+ * Drops loops hanging off the way between the two sheets. A sheet is only on a
+ * path if it can be reached and left without going through the same sheet
+ * twice: when every way in and every way out share a sheet (say X in
+ * A -> X <-> Y, X -> B), the detour X -> Y -> X is not part of the connection.
+ * Only needed when the sheets between the two contain a loop.
+ */
+function withoutDetours(from: string, to: string, nodeIds: Set<string>, edgeIds: Set<string>, edges: Edge[]): PathResult {
+  const links = edges.filter((e) => edgeIds.has(e.id));
+  const prev = new Map<string, string[]>();
+  const next = new Map<string, string[]>();
+  for (const e of links) {
+    prev.set(e.target, [...(prev.get(e.target) ?? []), e.source]);
+    next.set(e.source, [...(next.get(e.source) ?? []), e.target]);
+  }
+  if (detectCycles(links).length === 0) return { pathNodeIds: nodeIds, pathEdgeIds: edgeIds };
+  const inward = dominators(from, nodeIds, prev);
+  const outward = dominators(to, nodeIds, next);
+  const shared = (a: Set<string>, b: Set<string>) => [...a].some((x) => b.has(x));
+  const pathNodeIds = new Set([...nodeIds].filter((id) =>
+    id === from || id === to || ![...inward.get(id)!].some((x) => x !== id && outward.get(id)!.has(x))));
+  const pathEdgeIds = new Set(links
+    .filter((e) => pathNodeIds.has(e.source) && pathNodeIds.has(e.target) && !shared(inward.get(e.source)!, outward.get(e.target)!))
+    .map((e) => e.id));
   return { pathNodeIds, pathEdgeIds };
 }
 

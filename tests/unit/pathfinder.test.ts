@@ -120,6 +120,32 @@ describe('findAllPaths', () => {
     expect(findAllPaths('A', 'B', edges).pathNodeIds.size).toBe(0);
   });
 
+  it('PATH-04: leaves out a loop hanging off a sheet on the way', () => {
+    // A -> X -> B, with X <-> Y: reaching B through Y would visit X twice.
+    const edges = [
+      makeEdge('ax', 'A', 'X'),
+      makeEdge('xy', 'X', 'Y'),
+      makeEdge('yx', 'Y', 'X'),
+      makeEdge('xb', 'X', 'B'),
+    ];
+    const result = findAllPaths('A', 'B', edges);
+    expect(result.pathNodeIds).toEqual(new Set(['A', 'X', 'B']));
+    expect(result.pathEdgeIds).toEqual(new Set(['ax', 'xb']));
+  });
+
+  it('PATH-05: keeps both sides of a loop that the way runs through', () => {
+    // A -> X -> Y -> B and Y -> X: X and Y are both on the simple path A, X, Y, B.
+    const edges = [
+      makeEdge('ax', 'A', 'X'),
+      makeEdge('xy', 'X', 'Y'),
+      makeEdge('yx', 'Y', 'X'),
+      makeEdge('yb', 'Y', 'B'),
+    ];
+    const result = findAllPaths('A', 'B', edges);
+    expect(result.pathNodeIds).toEqual(new Set(['A', 'X', 'Y', 'B']));
+    expect(result.pathEdgeIds).toEqual(new Set(['ax', 'xy', 'yb']));
+  });
+
   it('PATH-03: stays fast on a dense model (36 linked months, three hubs)', () => {
     // The shape of tests/fixtures/models/large, where the old search took over 10 s per query.
     const edges: Edge[] = [];
