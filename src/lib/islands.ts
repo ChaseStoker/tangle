@@ -42,17 +42,39 @@ export interface Island {
  * always gives the same cut, whatever order its edges come in.
  */
 function backEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Set<number> {
-  const ids = nodes.map((n) => n.id).sort();
-  const known = new Set(ids);
-  // Summed weight of the links from one sheet to another, so duplicate links count once each way.
+  const known = new Set(nodes.map((n) => n.id));
+  const back = new Set<number>();
+  // A link from a sheet to itself always closes a loop.
+  edges.forEach((e, i) => { if (e.source === e.target) back.add(i); });
+  // Only a link inside a loop (both ends in one strongly connected group) can close it,
+  // so the ordering runs per group and a one-way link between groups always stays.
+  const inside = edges.filter((e) => e.source !== e.target && known.has(e.source) && known.has(e.target));
+  const comp = stronglyConnected(inside);
+  const groups = new Map<number, string[]>();
+  for (const [id, c] of comp) groups.set(c, [...(groups.get(c) ?? []), id]);
+  const rank = new Map<string, number>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const c = comp.get(group[0]);
+    loopOrder(group.sort(), inside.filter((e) => comp.get(e.source) === c && comp.get(e.target) === c))
+      .forEach((id, i) => rank.set(id, i));
+  }
+  edges.forEach((e, i) => {
+    const a = rank.get(e.source), b = rank.get(e.target);
+    if (a !== undefined && b !== undefined && comp.get(e.source) === comp.get(e.target) && a > b) back.add(i);
+  });
+  return back;
+}
+
+/** The Eades-Lin-Smyth order of the sheets in one loop, weighted by reference count. */
+function loopOrder(ids: string[], edges: Edge<EdgeData>[]): string[] {
   const outW = new Map<string, Map<string, number>>(ids.map((id) => [id, new Map()]));
   const inW = new Map<string, Map<string, number>>(ids.map((id) => [id, new Map()]));
-  edges.forEach((e) => {
-    if (e.source === e.target || !known.has(e.source) || !known.has(e.target)) return;
+  for (const e of edges) {
     const w = e.data?.refCount ?? 1;
     outW.get(e.source)!.set(e.target, (outW.get(e.source)!.get(e.target) ?? 0) + w);
     inW.get(e.target)!.set(e.source, (inW.get(e.target)!.get(e.source) ?? 0) + w);
-  });
+  }
   const outSum = new Map(ids.map((id) => [id, [...outW.get(id)!.values()].reduce((a, b) => a + b, 0)]));
   const inSum = new Map(ids.map((id) => [id, [...inW.get(id)!.values()].reduce((a, b) => a + b, 0)]));
   const alive = new Set(ids);
@@ -81,16 +103,7 @@ function backEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Set<number
     }
     if (best !== null) { head.push(best); remove(best); }
   }
-  const rank = new Map([...head, ...tail.reverse()].map((id, i) => [id, i]));
-  // Only a link inside a loop (both ends in one strongly connected group) can close it;
-  // a one-way link between two loops always stays.
-  const comp = stronglyConnected(edges.filter((e) => known.has(e.source) && known.has(e.target)));
-  const back = new Set<number>();
-  edges.forEach((e, i) => {
-    const a = rank.get(e.source), b = rank.get(e.target);
-    if (a !== undefined && b !== undefined && e.source !== e.target && a > b && comp.get(e.source) === comp.get(e.target)) back.add(i);
-  });
-  return back;
+  return [...head, ...tail.reverse()];
 }
 
 /** Longest path from a source to each node, over `edges` without the back edges. */

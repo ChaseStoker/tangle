@@ -141,6 +141,24 @@ describe('islandsLayout', () => {
     expect(forwardEdges(nodes, edges).map((x) => x.id)).toContain('B->C')
   })
 
+  it('ISL-15: a sheet that reads itself does not stop the chain after it', () => {
+    const e = (source: string, target: string) =>
+      ({ id: `${source}->${target}`, source, target, data: { refCount: 1 } }) as unknown as Parameters<typeof forwardEdges>[1][number]
+    const nodes = ['Z', 'Y', 'A'].map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: id } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const depth = flowDepths(nodes, [e('Z', 'Z'), e('Z', 'Y'), e('Y', 'A')])
+    expect([depth.get('Z'), depth.get('Y'), depth.get('A')]).toEqual([0, 1, 2])
+  })
+
+  it('ISL-16: a long chain with no loops lays out quickly', () => {
+    const ids = Array.from({ length: 10000 }, (_, i) => `n${String((i * 7919) % 10000).padStart(5, '0')}`)
+    const nodes = ids.map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const edges = ids.slice(1).map((id, i) => ({ id: `e${i}`, source: ids[i], target: id, data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
+    const t = performance.now()
+    const depth = flowDepths(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(500)
+    expect(depth.get(ids[9999])).toBe(9999)
+  })
+
   it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
     // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
     const { nodes, edges } = buildGraph([
