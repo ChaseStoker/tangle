@@ -197,6 +197,22 @@ describe('islandsLayout', () => {
     expect(Math.max(...depth.values())).toBe(19999)
   })
 
+  it('ISL-20: hundreds of workbooks lay out quickly', () => {
+    const raw: { id: string; wb: string }[] = []
+    const links: [string, string][] = []
+    for (let w = 0; w < 600; w++) {
+      const n = 5 + (w % 3)
+      for (let i = 0; i < n; i++) raw.push({ id: `w${w}s${i}`, wb: `W${w}` })
+      for (let i = 1; i < n - 1; i++) links.push([`w${w}s${i}`, `w${w}s${i + 1}`])
+    }
+    const nodes = raw.map(({ id, wb }) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: wb, sheetName: id } })) as unknown as Parameters<typeof islandsLayout>[0]
+    const edges = links.map(([source, target], i) => ({ id: `e${i}`, source, target, data: { refCount: 1 } })) as unknown as Parameters<typeof islandsLayout>[1]
+    const t = performance.now()
+    const placed = islandsLayout(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(3000)
+    expect(placed).toHaveLength(raw.length)
+  })
+
   it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
     // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
     const { nodes, edges } = buildGraph([

@@ -348,6 +348,7 @@ function reduceCrossings<I extends { ids: string[]; bands: string[][][] }>(
   if (columns.length === 0) return best;
   for (let sweep = 0; sweep < SWEEPS; sweep++) {
     const pass = sweep % 2 === 0 ? columns : [...columns].reverse();
+    let moved = false;
     for (const column of pass) {
       const inColumn = new Set(column);
       const at = (id: string) => position.get(id)![cross];
@@ -358,9 +359,13 @@ function reduceCrossings<I extends { ids: string[]; bands: string[][][] }>(
       }));
       const sorted = [...column].sort((a, b) => centre.get(a)! - centre.get(b)! || at(a) - at(b) || a.localeCompare(b));
       // Move the sheets in place, so later columns in this sweep see the new order.
+      if (sorted.every((id, i) => id === column[i])) continue;
+      moved = true;
       sorted.forEach((id, i) => { position.get(id)![cross] = slots[i]; });
       column.splice(0, column.length, ...sorted);
     }
+    // A sweep that moved nothing settles it: later sweeps would repeat it exactly.
+    if (!moved) break;
     position = place(order);
     if (scored) {
       const score = layoutScore(position, links);
@@ -458,10 +463,18 @@ export function islandsLayout(
     };
   };
 
+  // Reordering sheets inside columns rarely changes an island's size, so the
+  // row packing (a search over every row width) is reused for the same sizes.
+  const packed = new Map<string, number[]>();
   /** Packs islands, in this order, into rows. */
   const place = (order: Island[]) => {
     const laid = order.map((island) => ({ island, ...localLayout(island) }));
-    const { rowOf } = packRows(laid, aspect);
+    const sizes = laid.map((box) => `${box.width}x${box.height}`).join(',');
+    let rowOf = packed.get(sizes);
+    if (!rowOf) {
+      rowOf = packRows(laid, aspect).rowOf;
+      packed.set(sizes, rowOf);
+    }
     const position = new Map<string, { x: number; y: number }>();
     let x = 0;
     let y = 0;
