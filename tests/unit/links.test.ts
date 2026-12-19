@@ -192,3 +192,19 @@ describe('INDIRECT in R1C1 style', () => {
     expect(view.references.map((r) => `${r.sourceCell} ${r.targetSheet}!${r.cells.join(',')}`)).toEqual(['A2 Data!A1']);
   });
 });
+
+describe('more review edge cases', () => {
+  it('keeps an INDIRECT address apart from a reference before it', () => {
+    const b = new Book('Ind.xlsx');
+    b.sheet('Data').set('A1', 1);
+    b.sheet('View').set('B1', 2).set('A1', '=INDIRECT("Data!A1")+B1');
+    expect(sheetOf(parse(b), 'View').references.map((r) => r.targetSheet)).toEqual(['Data']);
+  });
+
+  it('keeps the reads of a computed ROWS argument', () => {
+    const b = new Book('Rows.xlsx');
+    b.sheet('Data').set('A1', 1);
+    b.sheet('S').set('A1', '=ROWS(Data!A1+1)').set('A2', '=ROWS(Data!A1:A9)');
+    expect(sheetOf(parse(b), 'S').references.map((r) => `${r.sourceCell} ${r.targetSheet}`)).toEqual(['A1 Data']);
+  });
+});

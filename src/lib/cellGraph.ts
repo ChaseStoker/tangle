@@ -94,12 +94,17 @@ export function cellKey(sheet: string, cell: string): string {
 /** The formula cells of each sheet, by column, with sorted rows, for finding those inside a range. */
 export class CellIndex {
   private bySheet = new Map<string, Map<number, Array<{ row: number; id: number }>>>();
+  /** An array formula's output was too big to place cell by cell, so reads of it may be missed. */
+  truncated = false;
 
   /** Adds `id` at every cell of `range` (one cell, or an array formula's output, up to 10,000 cells). */
   add(sheet: string, range: string, id: number): void {
     const box = rangeBox(range);
     if (!box || !Number.isFinite(box.r2) || !Number.isFinite(box.c2)) return;
-    if ((box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1) > 10_000) return this.add(sheet, `${colLetters(box.c1)}${box.r1}`, id);
+    if ((box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1) > 10_000) {
+      this.truncated = true;
+      return this.add(sheet, `${colLetters(box.c1)}${box.r1}`, id);
+    }
     const key = sheet.toLowerCase();
     let cols = this.bySheet.get(key);
     if (!cols) this.bySheet.set(key, (cols = new Map()));
@@ -265,6 +270,6 @@ export function analyzeCells(formulas: FormulaDeps[]): CellCheck {
       if (list.length > 0) externalReach.set(cellKey(f.sheet, f.cell), list);
     });
   }
-  complete = reachComplete;
+  complete = reachComplete && !index.truncated;
   return { circular, externalReads, externalReach, complete };
 }

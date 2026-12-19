@@ -67,7 +67,7 @@ function indirectAddresses(formula: string): { text: string; dynamic: number } {
     // INDIRECT("R1C1",FALSE) is in R1C1 style, which these passes do not read
     const mode = m[1] === undefined ? null : /^\s*,([^,)]*)\)/.exec(formula.slice(call.lastIndex));
     if (m[1] === undefined || (mode && !/^\s*(TRUE|1)\s*$/i.test(mode[1]))) dynamic++;
-    else text += ` ${upperCaseCell(m[1].replace(/""/g, '"'))}`;
+    else text += `,${upperCaseCell(m[1].replace(/""/g, '"'))}`; // a comma, so B1 before it cannot join the sheet name
   }
   return { text, dynamic };
 }
@@ -77,9 +77,13 @@ function indirectAddresses(formula: string): { text: string; dynamic: number } {
  * not what it holds, so their lone reference is blanked: it neither links the
  * sheets nor makes a cell depend on itself.
  */
+// A bare reference: A1, $A$1:$B$9, A:A, 2:2, optionally Sheet! or 'My Sheet'! first
+const ADDRESS_ONLY_RE = /^\s*(?:(?:'(?:[^']|'')*'|[\p{L}\p{N}_.[\]]+)!)?(?:\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3}|\$?\d+:\$?\d+)\s*$/iu;
+
 function maskAddressOnly(formula: string): string {
   if (!/\b(?:ROWS?|COLUMNS?)\(/i.test(formula)) return formula;
-  return formula.replace(/(\b(?:ROWS?|COLUMNS?)\()([^(),"]+)(?=\))/gi, (_, fn: string, arg: string) => fn + ' '.repeat(arg.length));
+  return formula.replace(/(\b(?:ROWS?|COLUMNS?)\()([^(),"]+)(?=\))/gi, (whole, fn: string, arg: string) =>
+    ADDRESS_ONLY_RE.test(arg) ? fn + ' '.repeat(arg.length) : whole);
 }
 
 /** Whether `index` falls inside [...], such as a structured reference's column list. */

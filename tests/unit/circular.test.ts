@@ -230,3 +230,11 @@ describe('wide sheets', () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
+
+describe('oversized array formulas', () => {
+  it('marks the check incomplete when an output is too big to place', async () => {
+    const { analyzeCells } = await import('../../src/lib/cellGraph');
+    const check = analyzeCells([{ sheet: 'S', cell: 'A1', reads: [{ sheet: 'S', range: 'B1:B10001' }], external: [], output: 'A1:A10001' }]);
+    expect(check.complete).toBe(false);
+  });
+});
