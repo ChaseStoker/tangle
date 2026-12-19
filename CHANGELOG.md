@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Show Paths follows the direction data flows and answers at once.** It used to walk every path in both directions, which froze the app for over 10 seconds on a 40-sheet model and lit up sheets that only share an input. It now shows the sheets on the way from one selected sheet to the other (or back), in linear time.
+- **Loops are cut where an analyst would cut them.** When sheets read each other, the graph, the Matrix's depth order and the focus chain now treat the link with the fewest references as the one that closes the loop, instead of whichever sheet's name sorts first. In a three-statement model, Income Statement now comes before Balance Sheet.
+- **Fewer crossing links.** Sheets inside each island column, and inside each focus column, are ordered to keep their links from crossing (27% fewer crossings in the three-statement model, 49% fewer in a focus on Chain Ladder). Islands also try an order where each workbook follows the workbooks it reads, and use it when it is clearly tidier (actuarial model: 38% fewer crossings).
+- **A selected circular reference lights only its own links,** not every link between two of its sheets.
 - **Files restore after reload in development builds too.** Under React StrictMode the restore was always skipped.
 - **Removing or clearing files is reliable.** A stale file list could delete saved files you hadn't removed, and an upload made while files were restoring could be overwritten.
 - **Storage problems are shown, not swallowed.** If a file can't be saved, removed or restored (for example, storage is full), the file panel says which one. One unreadable saved file no longer blocks the others.
