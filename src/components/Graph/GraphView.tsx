@@ -13,8 +13,6 @@ import {
   type Edge,
   type OnSelectionChangeParams,
   ViewportPortal,
-  getNodesBounds,
-  getViewportForBounds,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { toPng } from 'html-to-image';
@@ -26,7 +24,7 @@ import { focusLayout, longestChainThrough, type FocusDepth, type FocusLayout } f
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { cycleLinkKeys, detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
 import { findCircularReferences, groupCircular, loopPathIds } from '../../lib/circular';
-import { C, alpha } from './constants';
+import { C, alpha, displayName } from './constants';
 import { edgeStrokeWidth, edgeAccentColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
@@ -78,6 +76,35 @@ const BUSY_REST_WIDTH = 1.3;
 const BUSY_REST_OPACITY = 0.7;
 
 type Px = `${number}px`;
+
+const EXPORT_PADDING = 40;
+const MAX_EXPORT_SIDE = 16000;
+const MAX_EXPORT_PIXELS = 120_000_000;
+
+/**
+ * What Export PNG draws, in canvas coordinates: every node, island and label
+ * on the canvas, measured on screen so island titles wider than their island
+ * and focus headings are kept.
+ */
+function exportArea(viewport: HTMLElement, zoom: number): { x: number; y: number; width: number; height: number } | null {
+  const origin = viewport.getBoundingClientRect();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const el of viewport.querySelectorAll<HTMLElement>('.react-flow__node, .react-flow__viewport-portal *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
+    x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+  }
+  if (x0 === Infinity) return null;
+  // The viewport's own box sits at canvas (0, 0) under its transform
+  const toCanvas = (px: number, o: number) => (px - o) / zoom;
+  return {
+    x: toCanvas(x0, origin.left) - EXPORT_PADDING,
+    y: toCanvas(y0, origin.top) - EXPORT_PADDING,
+    width: (x1 - x0) / zoom + EXPORT_PADDING * 2,
+    height: (y1 - y0) / zoom + EXPORT_PADDING * 2,
+  };
+}
 
 /** Workbook islands drawn under the nodes, in canvas coordinates. */
 function IslandLayer({ nodes, edges, dimmed }: { nodes: Node<NodeData>[]; edges: Edge<EdgeData>[]; dimmed: Set<string> | null }) {
@@ -229,7 +256,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   }, [base, circularGroups]);
   const cycles = useMemo(() => [...circularGroups.map((g) => g.pathIds), ...sheetLoops], [circularGroups, sheetLoops]);
   const loopEntries = useMemo<LoopEntry[]>(() => {
-    const labelById = new Map(base.nodes.map((n) => [n.id, n.data.label]));
+    const labelById = new Map(base.nodes.map((n) => [n.id, displayName(n.data)]));
     return [
       ...circularGroups.map((g) => ({ kind: 'circular' as const, label: g.label, more: g.more })),
       ...sheetLoops.map((loop) => ({ kind: 'sheets' as const, label: [...loop, loop[0]].map((id) => labelById.get(id) ?? id).join(' → ') })),
@@ -573,22 +600,22 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const handleExportPng = useCallback(() => {
     const viewport = document.querySelector('.react-flow__viewport') as HTMLElement | null;
     if (!viewport || nodes.length === 0) return;
-
-    const nodesBounds = getNodesBounds(nodes);
-    const IMAGE_SCALE = 2; // 2x resolution
-    const PADDING = 50;
-    const imageWidth = nodesBounds.width + PADDING * 2;
-    const imageHeight = nodesBounds.height + PADDING * 2;
-    const transform = getViewportForBounds(nodesBounds, imageWidth, imageHeight, 0.5, 2, PADDING);
+    const area = exportArea(viewport, getViewport().zoom);
+    if (!area) return;
+    // Twice the screen resolution, unless that would pass what a canvas can hold
+    const pixelRatio = Math.min(2, MAX_EXPORT_SIDE / Math.max(area.width, area.height), Math.sqrt(MAX_EXPORT_PIXELS / (area.width * area.height)));
+    // The theme's colour, not var(--tg-bg): a canvas can't read CSS variables and would paint black
+    const background = getComputedStyle(viewport).getPropertyValue('--tg-bg').trim() || '#ffffff';
 
     toPng(viewport, {
-      backgroundColor: C.bg,
-      width: imageWidth * IMAGE_SCALE,
-      height: imageHeight * IMAGE_SCALE,
+      backgroundColor: background,
+      width: area.width,
+      height: area.height,
+      pixelRatio,
       style: {
-        width: `${imageWidth}px`,
-        height: `${imageHeight}px`,
-        transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.zoom})`,
+        width: `${area.width}px`,
+        height: `${area.height}px`,
+        transform: `translate(${-area.x}px, ${-area.y}px) scale(1)`,
       },
     }).then((dataUrl) => {
       const a = document.createElement('a');
@@ -601,7 +628,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
     }).catch((err) => {
       console.error('Failed to export PNG:', err);
     });
-  }, [nodes]);
+  }, [nodes, getViewport]);
 
   // Clean up any pending reorganize timer on unmount
   useEffect(() => {
@@ -641,7 +668,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // The longest chain of links through the focused sheet, for the strip at the bottom.
   const focusChain = useMemo(() => {
     if (!focus || !focusNodeId) return [];
-    const labels = new Map(base.nodes.map((n) => [n.id, String(n.data.label)]));
+    const labels = new Map(base.nodes.map((n) => [n.id, displayName(n.data)]));
     return longestChainThrough(base.nodes, base.edges, focusNodeId).map((id) => ({ id, label: labels.get(id) ?? id }));
   }, [focus, focusNodeId, base]);
   const focusNeighborIds = useMemo(() => (focus ? new Set(focus.level.keys()) : null), [focus]);
@@ -996,7 +1023,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
               ‹ Back
             </button>
             <span style={{ color: C.textSecondary, margin: '0 8px 0 4px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Focused on <strong style={{ color: C.textPrimary }}>{base.nodes.find((n) => n.id === focusNodeId)?.data.label ?? focusNodeId}</strong>
+              Focused on <strong style={{ color: C.textPrimary }}>{(() => { const n = base.nodes.find((x) => x.id === focusNodeId); return n ? displayName(n.data) : focusNodeId; })()}</strong>
             </span>
             {([[1, 'Neighbours'], [2, 'Two steps'], ['all', 'Everything']] as const).map(([d, label]) => (
               <button

@@ -54,8 +54,11 @@ function SheetNodeImpl({ id, data, selected }: NodeProps<Node<NodeData>>) {
   const row = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: CAPSULE_H, padding: '0 14px', boxSizing: 'border-box' }}>
       <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: kind === 'table' || kind === 'named-range' ? 2 : '50%', flexShrink: 0, background: accent }} />
-      <span title={title} style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: C.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {title}
+      <span title={data.nameHint ? `${title} · ${data.workbookName}` : title} style={{ flex: 1, minWidth: 0, display: 'flex', gap: 5, alignItems: 'baseline', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13, fontWeight: 600, color: C.textPrimary }}>{title}</span>
+        {data.nameHint && (
+          <span data-testid="name-hint" style={{ minWidth: 24, flexShrink: 3, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11, fontWeight: 500, color: C.textMuted }}>{data.nameHint}</span>
+        )}
       </span>
       {badge && <span style={{ fontSize: 12, color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>{badge}</span>}
     </div>
@@ -105,7 +108,7 @@ function SheetNodeImpl({ id, data, selected }: NodeProps<Node<NodeData>>) {
         >
           {row}
           <div style={{ padding: '0 14px 12px 29px', marginTop: -4, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, color: C.textSecondary }}>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{where}</span>
+            <span style={{ overflowWrap: 'anywhere' }}>{where}</span>
             {data.access && (
               <span data-testid="access-chip" style={{ fontWeight: 600, color: accessColor(data.access) }}>{accessLabel(data.access)}</span>
             )}

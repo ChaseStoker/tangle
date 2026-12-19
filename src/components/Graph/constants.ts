@@ -58,6 +58,11 @@ export const C = {
 export type NodeKind = 'sheet' | 'table' | 'named-range' | 'workbook' | 'file';
 
 /** What a node is drawn as. The canvas, detail panel and minimap all use this. */
+/** The node's name, with the part of its workbook's name that tells it apart when other workbooks use the same name. */
+export function displayName(data: NodeData): string {
+  return data.nameHint ? `${data.label} · ${data.nameHint}` : data.label;
+}
+
 export function nodeKind(data: NodeData): NodeKind {
   if (data.isTable) return 'table';
   if (data.isNamedRange) return 'named-range';

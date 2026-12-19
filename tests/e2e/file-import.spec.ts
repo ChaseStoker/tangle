@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { uploadFile, uploadFiles, waitForNodes } from './helpers'
+import { readFileSync } from 'node:fs'
+import { fixturePath, uploadFile, waitForNodes } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -25,37 +26,51 @@ test('E2E-28: unicode filename fixture renders graph nodes', async ({ page }) =>
   await expect(page.getByTestId('sheet-node').first()).toBeVisible()
 })
 
-// E2E-29: Uploading the same file twice adds two entries (collision)
-test('E2E-29: uploading the same file twice adds two sidebar entries', async ({ page }) => {
-  await uploadFiles(page, ['cross-sheet.xlsx', 'cross-sheet.xlsx'])
+// E2E-29: Adding a file that is already loaded changes nothing and says so
+test('E2E-29: adding the same file again keeps one copy', async ({ page }) => {
+  await uploadFile(page, 'cross-sheet.xlsx')
   await waitForNodes(page)
+  await uploadFile(page, 'cross-sheet.xlsx')
 
-  // Both entries should appear (the app appends without deduplication)
-  const items = page.getByTestId('file-list-item').filter({ hasText: 'cross-sheet.xlsx' })
-  await expect(items).toHaveCount(2)
-
-  // In the graph the second copy's island is told apart by a number, not a hash
-  await expect(page.getByTestId('island').filter({ hasText: 'cross-sheet (2)' })).toBeVisible()
+  await expect(page.getByTestId('upload-notice')).toContainText('cross-sheet.xlsx is already loaded')
+  await expect(page.getByTestId('file-list-item').filter({ hasText: 'cross-sheet.xlsx' })).toHaveCount(1)
+  await expect(page.getByTestId('island').filter({ hasText: 'cross-sheet (2)' })).toHaveCount(0)
 })
 
-// E2E-30: Removing one duplicate still leaves the other in the sidebar
-test('E2E-30: removing one duplicate leaves the other intact', async ({ page }) => {
-  await uploadFiles(page, ['cross-sheet.xlsx', 'cross-sheet.xlsx'])
+// E2E-30: Two different files of one name in one upload both stay, numbered; a changed
+// version added later replaces the loaded one
+test('E2E-30: same-named files of one upload are numbered, a later version replaces', async ({ page }) => {
+  const input = page.locator('input[type="file"]')
+  const a = readFileSync(fixturePath('cross-sheet.xlsx'))
+  const b = readFileSync(fixturePath('circular.xlsx'))
+  await input.setInputFiles([
+    { name: 'TB.xlsx', mimeType: 'application/octet-stream', buffer: a },
+    { name: 'TB.xlsx', mimeType: 'application/octet-stream', buffer: b },
+  ])
   await waitForNodes(page)
+  await expect(page.getByTestId('file-list-item').filter({ hasText: 'TB.xlsx' })).toHaveCount(2)
+  await expect(page.getByTestId('island').filter({ hasText: 'TB (2)' })).toBeVisible()
 
-  // Hover the first file row to reveal the close button
-  const firstRow = page.getByTestId('file-list-item').filter({ hasText: 'cross-sheet.xlsx' }).first()
-  await firstRow.hover()
+  await input.setInputFiles([{ name: 'Other.xlsx', mimeType: 'application/octet-stream', buffer: a }])
+  await input.setInputFiles([{ name: 'Other.xlsx', mimeType: 'application/octet-stream', buffer: b }])
+  await expect(page.getByTestId('upload-notice')).toContainText('Replaced Other.xlsx')
+  await expect(page.getByTestId('file-list-item').filter({ hasText: 'Other.xlsx' })).toHaveCount(1)
+})
 
-  // Click the close (×) button — it is the last button in the action group
-  // The close button has no testid; target it as the last button in the row
-  const closeBtn = firstRow.locator('button').last()
-  await closeBtn.click()
-
-  // One entry should remain
-  await expect(
-    page.getByTestId('file-list-item').filter({ hasText: 'cross-sheet.xlsx' })
-  ).toHaveCount(1)
+// E2E-30b: Lock files and other files are skipped with a notice; a damaged workbook is refused
+test('E2E-30b: lock, unsupported and damaged files are reported, not loaded', async ({ page }) => {
+  const input = page.locator('input[type="file"]')
+  await input.setInputFiles([
+    { name: '~$Budget.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('\u0005chase                                               ') },
+    { name: 'comps.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') },
+    { name: 'Damaged.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip at all') },
+    { name: 'cross-sheet.xlsx', mimeType: 'application/octet-stream', buffer: readFileSync(fixturePath('cross-sheet.xlsx')) },
+  ])
+  await waitForNodes(page)
+  await expect(page.getByTestId('upload-notice')).toContainText('Skipped ~$Budget.xlsx')
+  await expect(page.getByTestId('upload-notice')).toContainText('Skipped comps.csv')
+  await expect(page.getByTestId('upload-error')).toContainText("Damaged.xlsx isn't a valid Excel file")
+  await expect(page.getByTestId('file-list-item')).toHaveCount(1)
 })
 
 // E2E-31: Structured-ref fixture uploads without error

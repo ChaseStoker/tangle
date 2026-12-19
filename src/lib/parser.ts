@@ -308,6 +308,41 @@ export function maskStringLiterals(formula: string): string {
   return formula.replace(/"(?:[^"]|"")*"/g, (match) => '"' + ' '.repeat(match.length - 2) + '"');
 }
 
+/**
+ * The formula as Excel shows it, with each link index named:
+ * `[3]Sheet!A1` → `[Prior.xlsx]Sheet!A1`, quoted as Excel quotes it when
+ * the file name has spaces: `'[Prior Year.xlsx]Sheet'!A1`.
+ */
+export function displayFormula(formula: string, linkMap: ReadonlyMap<string, string>): string {
+  if (linkMap.size === 0 || !formula.includes('[')) return formula;
+  const masked = maskStringLiterals(formula);
+  // [n] opening a reference to another workbook: followed by its sheet and !, or by ! and a name
+  const re = /(?<![\w\][,#@])\[(\d+)\]/g;
+  const UNQUOTED_SHEET = /^[^\s!'"(),;+\-*/^&=<>[\]]*!/;
+  const QUOTED_SHEET = /^(?:[^']|'')*'!/;
+  let out = '';
+  let last = 0;
+  for (const m of masked.matchAll(re)) {
+    const file = linkMap.get(m[1]);
+    if (!file) continue;
+    const rest = masked.slice(m.index + m[0].length);
+    const quoted = formula[m.index - 1] === "'";
+    const sheet = (quoted ? QUOTED_SHEET : UNQUOTED_SHEET).exec(rest)?.[0];
+    if (sheet === undefined) continue;
+    out += formula.slice(last, m.index);
+    if (quoted) {
+      out += `[${file.replace(/'/g, "''")}]`;
+      last = m.index + m[0].length;
+    } else {
+      const sheetName = sheet.slice(0, -1);
+      const needsQuotes = sheetName !== '' && /[^\p{L}\p{N}_.]/u.test(file + sheetName);
+      out += needsQuotes ? `'[${file.replace(/'/g, "''")}]${sheetName.replace(/'/g, "''")}'!` : `[${file}]${sheet}`;
+      last = m.index + m[0].length + sheet.length;
+    }
+  }
+  return out + formula.slice(last);
+}
+
 // ── Reference extraction ────────────────────────────────────────────────────
 
 /** The workbook in a `[Book.xlsx]` qualifier ending right at `index`, if any. */
@@ -374,7 +409,7 @@ export function extractReferences(
     if (cellAddr.startsWith('!') || !cell || typeof cell !== 'object') continue;
     const formula: string | undefined = (cell as XLSX.CellObject).f;
     if (!formula) continue;
-    const formulaText = formula;
+    const formulaText = displayFormula(formula, linkMap);
     // Mask string literals so regex passes don't produce false-positive refs
     // from ref-like patterns inside "..." segments. Keep original for display.
     // The text address of an INDIRECT is a reference, so it is read too.

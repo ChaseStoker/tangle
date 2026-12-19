@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { openViewOptions, uploadFile, waitForNodes } from './helpers'
+import { readFileSync } from 'node:fs'
+import { openViewOptions, uploadFile, uploadFiles, waitForNodes } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -307,4 +308,39 @@ test('E2E-64: matrix statistics show link facts', async ({ page }) => {
   await expect(facts).toContainText('Reads the most')
   await expect(facts).toContainText('Heaviest link')
   await expect(facts).toContainText('Read by nothing')
+})
+
+// E2E-22b: Export PNG draws the whole graph on the theme's background, not a quarter of it on black
+test('E2E-22b: exported PNG is the graph on the theme background', async ({ page }) => {
+  await uploadFiles(page, ['cross-sheet.xlsx', 'external-ref.xlsx', 'finance-model.xlsx'])
+  await waitForNodes(page)
+  await openViewOptions(page)
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-png').click()])
+  const file = await download.path()
+  const png = readFileSync(file!).toString('base64')
+  const stats = await page.evaluate(async (data) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${data}`
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const { data: px } = ctx.getImageData(0, 0, img.width, img.height)
+    let dark = 0
+    let total = 0
+    // Every 7th pixel is plenty
+    for (let i = 0; i < px.length; i += 28) {
+      total++
+      if (px[i] < 40 && px[i + 1] < 40 && px[i + 2] < 40) dark++
+    }
+    // The bottom-right corner: the theme background, and so the content reaches it
+    const corner = ctx.getImageData(img.width - 4, img.height - 4, 1, 1).data
+    return { width: img.width, height: img.height, darkShare: dark / total, corner: [...corner] }
+  }, png)
+  expect(stats.width).toBeGreaterThan(400)
+  expect(stats.darkShare).toBeLessThan(0.05)
+  // Light theme background #eeeef1
+  expect(stats.corner.slice(0, 3)).toEqual([0xee, 0xee, 0xf1])
 })

@@ -1,12 +1,13 @@
 import { useRef, useState, useEffect } from 'react';
 import type { WorkbookFile } from '../../types';
-import { isSupportedFile, parseFileFromBuffer, SUPPORTED_EXTENSIONS } from '../../lib/importFile';
-import { formatDuplicateImportNotice, resolveImportedWorkbooks } from './importUtils';
+import { isLockFile, isSupportedFile, parseFileFromBuffer, SUPPORTED_EXTENSIONS, UnreadableFileError } from '../../lib/importFile';
+import { formatImportNotice, type ImportedFile, type ImportPlan } from './importUtils';
 import { C, alpha } from '../Graph/constants';
 
 interface FilePanelProps {
   workbooks: WorkbookFile[];
-  onAddWorkbooks: (added: { workbook: WorkbookFile; data: ArrayBuffer }[]) => void;
+  /** Adds the files, as planImport plans them against the files loaded at that moment, and returns that plan. */
+  onAddWorkbooks: (files: ImportedFile[]) => ImportPlan;
   onRemoveWorkbook: (workbook: WorkbookFile) => void;
   onLocateFile?: (workbookName: string) => void;
   hiddenFiles?: Set<string>;
@@ -122,9 +123,16 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
     if (!files || files.length === 0) return;
     setError(null);
     setNotice(null);
-    const supportedFiles = Array.from(files).filter((f) => isSupportedFile(f.name));
+    const all = Array.from(files);
+    const lockFiles = all.filter((f) => isLockFile(f.name)).map((f) => f.name);
+    const unsupported = all.filter((f) => !isLockFile(f.name) && !isSupportedFile(f.name)).map((f) => f.name);
+    const supportedFiles = all.filter((f) => !isLockFile(f.name) && isSupportedFile(f.name));
     if (supportedFiles.length === 0) {
-      setError('Only Excel files (.xlsx, .xls, .xlsm, .xlsb) and Access databases (.accdb, .mdb) are supported.');
+      if (lockFiles.length > 0 && unsupported.length === 0) {
+        setNotice(formatImportNotice({ add: [], replace: [], unchanged: [], copies: [] }, { lockFiles, unsupported }));
+      } else {
+        setError('Only Excel files (.xlsx, .xls, .xlsm, .xlsb) and Access databases (.accdb, .mdb) are supported.');
+      }
       return;
     }
     // Read + parse each file independently so one bad file doesn't drop the batch.
@@ -135,8 +143,9 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
       })),
     );
 
-    const succeeded: { file: File; buffer: ArrayBuffer; parsed: WorkbookFile }[] = [];
+    const succeeded: { workbook: WorkbookFile; data: ArrayBuffer }[] = [];
     const failures: string[] = [];
+    const reasons: string[] = [];
 
     for (let i = 0; i < settled.length; i++) {
       const result = settled[i];
@@ -146,21 +155,22 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
         continue;
       }
       try {
-        const parsed = parseFileFromBuffer(result.value.buffer, result.value.file.name, crypto.randomUUID());
-        succeeded.push({ file: result.value.file, buffer: result.value.buffer, parsed });
+        const workbook = parseFileFromBuffer(result.value.buffer, result.value.file.name, crypto.randomUUID());
+        succeeded.push({ workbook, data: result.value.buffer });
       } catch (err) {
         console.warn(`[tangle] parse ${result.value.file.name}:`, err);
         failures.push(result.value.file.name);
+        if (err instanceof UnreadableFileError) reasons.push(err.message);
       }
     }
 
-    if (succeeded.length > 0) {
-      onAddWorkbooks(succeeded.map((s) => ({ workbook: s.parsed, data: s.buffer })));
-      const { duplicateOriginalNames } = resolveImportedWorkbooks(workbooks, succeeded.map((s) => s.parsed));
-      setNotice(formatDuplicateImportNotice(duplicateOriginalNames));
+    const plan = succeeded.length > 0 ? onAddWorkbooks(succeeded) : { add: [], replace: [], unchanged: [], copies: [] };
+    setNotice(formatImportNotice(plan, { lockFiles, unsupported }));
+    if (plan.add.length > 0 || plan.replace.length > 0) {
       setExpanded((prev) => {
         const next = new Set(prev);
-        succeeded.forEach((s) => next.add(s.parsed.id));
+        plan.add.forEach((f) => next.add(f.workbook.id));
+        plan.replace.forEach(({ old, next: file }) => { if (prev.has(old.id)) next.add(file.workbook.id); });
         return next;
       });
     }
@@ -168,7 +178,7 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
     if (failures.length > 0) {
       setError(
         failures.length === 1
-          ? `Could not load "${failures[0]}".`
+          ? reasons[0] ?? `Could not load "${failures[0]}".`
           : `Could not load ${failures.length} files: ${failures.slice(0, 3).join(', ')}${failures.length > 3 ? ', …' : ''}`,
       );
     }
@@ -360,9 +370,9 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
                   <span style={{ color: C.accent, opacity: 0.7 }}>
                     <IconFile />
                   </span>
-                  <span className="text-sm font-medium truncate" style={{ opacity: hiddenFiles?.has(wb.name) ? 0.4 : 1 }}>{wb.originalName}</span>
+                  <span className="text-sm font-medium min-w-0" style={{ overflowWrap: 'anywhere', lineHeight: 1.3, opacity: hiddenFiles?.has(wb.name) ? 0.4 : 1 }}>{wb.originalName}</span>
                 </div>
-                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity ml-1 shrink-0">
+                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 pl-1 rounded-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity" style={{ background: C.surface }}>
                   {onToggleHidden && (
                     <button
                       data-testid="eye-toggle"
