@@ -44,7 +44,9 @@ src/
     islands.ts         the default layout: one island per workbook, sheets in the order data flows
     focus.ts           focus mode: inputs in columns on the left, readers on the right
     matrix.ts          the who-reads-whom grid
-    pathfinder.ts      paths between two sheets, and circular references
+    pathfinder.ts      paths between two sheets, and sheet loops
+    cellGraph.ts       cell-level dependencies inside one workbook, found while parsing
+    circular.ts        circular references: cells that depend on themselves, across workbooks too
     storage.ts         the IndexedDB copies of your files
   components/
     FilePanel/         the sidebar: upload, file list, hide, locate, remove
@@ -75,7 +77,7 @@ The arrows only point one way: `components` use `lib`, `lib` uses `types`, and `
 4. **Store it.** `App.tsx` adds it to the `workbooks` list and saves the bytes with `saveFile`.
 5. **Build the graph.** `GraphView` calls `buildGraph`, which makes one node per sheet and one edge per pair of sheets that reference each other, counting the formulas behind each edge and tagging its kind (cross-sheet, cross-file, external, named range, table, Access read or write). References to files you didn't load become external nodes.
 6. **Lay it out.** The islands layout groups sheets by workbook and orders them so data flows left to right. The same input always gives the same positions.
-7. **Draw it.** React Flow draws the nodes and edges. Statistics, circular references and paths are all computed from those same edges, so the numbers always match the picture.
+7. **Draw it.** React Flow draws the nodes and edges. Statistics, sheet loops and paths are all computed from those same edges, so the numbers always match the picture. Circular references are checked cell by cell instead (`circular.ts`), because two sheets can read each other without any cell depending on itself.
 
 ## Where to look when something is wrong
 

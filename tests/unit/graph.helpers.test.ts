@@ -9,7 +9,7 @@ import { applyLayoutAlgorithm, stripExcelExt, buildGraph, radialLayout, type Nod
 // ── Shared factory ────────────────────────────────────────────────────────────
 
 const zeroWorkload: SheetWorkload = {
-  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0,
+  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0,
 }
 
 function makeWorkbook(

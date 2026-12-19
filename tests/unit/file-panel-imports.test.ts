@@ -3,7 +3,7 @@ import type { WorkbookFile, SheetWorkload } from '../../src/types'
 import { formatDuplicateImportNotice, resolveImportedWorkbooks } from '../../src/components/FilePanel/importUtils'
 
 const zeroWorkload: SheetWorkload = {
-  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0,
+  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0,
 }
 
 function makeWorkbook(name: string, originalName = name): WorkbookFile {
