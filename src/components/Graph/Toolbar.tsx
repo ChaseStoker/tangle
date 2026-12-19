@@ -50,11 +50,14 @@ export interface LoopEntry {
 
 function CycleWarningBadge({
   loops,
+  unchecked = 0,
   onSelectCycle,
   selectedCycleIndex,
 }: {
   /** Circular references first, then sheet loops; the index selects one. */
   loops: LoopEntry[];
+  /** Workbooks too big to check cell by cell. */
+  unchecked?: number;
   onSelectCycle: (index: number | null) => void;
   selectedCycleIndex: number | null;
 }) {
@@ -68,7 +71,8 @@ function CycleWarningBadge({
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const summary = circular
     ? `${plural(circular, 'circular reference')}${sheetLoops ? `, ${plural(sheetLoops, 'sheet loop')}` : ''}`
-    : `${plural(sheetLoops, 'sheet loop')}, no circular references`;
+    : `${plural(sheetLoops, 'sheet loop')}, ${unchecked ? 'circular references not fully checked' : 'no circular references'}`;
+  const uncheckedNote = unchecked ? ` ${plural(unchecked, 'file')} too big to check cell by cell, so a loop through ${unchecked === 1 ? 'it' : 'them'} may be missing.` : '';
 
   const section = (title: string, note: string) => (
     <div style={{ padding: '6px 8px 4px' }}>
@@ -116,7 +120,7 @@ function CycleWarningBadge({
         >
           {section(
             `Circular references (${circular})`,
-            circular ? 'A cell depends on itself. Excel warns about these.' : 'None. No cell depends on itself.',
+            (circular ? 'A cell depends on itself. Excel warns about these.' : unchecked ? 'None found.' : 'None. No cell depends on itself.') + uncheckedNote,
           )}
           {loops.map((loop, i) => {
             const isActive = selectedCycleIndex === i;
@@ -258,6 +262,7 @@ export function Toolbar({
   onRandomizeLayout,
   onExportPng,
   loops = [],
+  circularUnchecked = 0,
   onSelectCycle,
   selectedCycleIndex = null,
 }: {
@@ -273,6 +278,8 @@ export function Toolbar({
   onExportPng?: () => void;
   /** Circular references, then sheet loops. */
   loops?: LoopEntry[];
+  /** Workbooks too big to check for circular references cell by cell. */
+  circularUnchecked?: number;
   onSelectCycle?: (index: number | null) => void;
   selectedCycleIndex?: number | null;
 }) {
@@ -443,7 +450,7 @@ export function Toolbar({
       )}
 
       {graph && loops.length > 0 && onSelectCycle && (
-        <CycleWarningBadge loops={loops} onSelectCycle={onSelectCycle} selectedCycleIndex={selectedCycleIndex ?? null} />
+        <CycleWarningBadge loops={loops} unchecked={circularUnchecked} onSelectCycle={onSelectCycle} selectedCycleIndex={selectedCycleIndex ?? null} />
       )}
 
       <ToolbarBtn

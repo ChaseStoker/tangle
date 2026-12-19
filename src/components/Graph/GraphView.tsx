@@ -25,7 +25,7 @@ import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './
 import { focusLayout, longestChainThrough, type FocusDepth, type FocusLayout } from '../../lib/focus';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
-import { findCircularReferences, groupCircular } from '../../lib/circular';
+import { findCircularReferences, groupCircular, loopPathIds } from '../../lib/circular';
 import { C, alpha } from './constants';
 import { edgeStrokeWidth, edgeAccentColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
@@ -208,17 +208,24 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   // Circular references (a cell that depends on itself) come from the
   // workbooks' cells; sheet loops from the graph as drawn, so their IDs match
   // nodes on the canvas. The menu lists circular references first.
-  const circularGroups = useMemo(
-    () => groupCircular(findCircularReferences(workbooks.filter((wb) => !hiddenFiles?.has(wb.name))).circular),
+  const circularResult = useMemo(
+    () => findCircularReferences(workbooks.filter((wb) => !hiddenFiles?.has(wb.name))),
     [workbooks, hiddenFiles],
   );
+  const circularUnchecked = circularResult.unchecked;
+  // Each loop's sheets, plus the name and table nodes drawn between them, so
+  // selecting it lights the whole path
+  const circularGroups = useMemo(() => {
+    const between = new Set(base.nodes.filter((n) => n.data.isNamedRange || n.data.isTable).map((n) => n.id));
+    return groupCircular(circularResult.circular).map((g) => ({ ...g, pathIds: loopPathIds(g.nodeIds, base.edges, between) }));
+  }, [base, circularResult]);
   // A sheet loop that a circular reference already runs through is listed once, as that
   const sheetLoops = useMemo(() => {
     const key = (ids: string[]) => [...ids].sort().join('\u0000');
     const covered = new Set(circularGroups.map((g) => key(g.nodeIds)));
     return detectCycles(base.edges).filter((loop) => !covered.has(key(loop)));
   }, [base, circularGroups]);
-  const cycles = useMemo(() => [...circularGroups.map((g) => g.nodeIds), ...sheetLoops], [circularGroups, sheetLoops]);
+  const cycles = useMemo(() => [...circularGroups.map((g) => g.pathIds), ...sheetLoops], [circularGroups, sheetLoops]);
   const loopEntries = useMemo<LoopEntry[]>(() => {
     const labelById = new Map(base.nodes.map((n) => [n.id, n.data.label]));
     return [
@@ -901,6 +908,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
           onRandomizeLayout={handleRandomizeLayout}
           onExportPng={handleExportPng}
           loops={loopEntries}
+          circularUnchecked={circularUnchecked.length}
           onSelectCycle={handleSelectCycle}
           selectedCycleIndex={selectedCycleIndex}
         />
@@ -1038,6 +1046,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
               nodes={nodes}
               edges={edges}
               cycleCount={circularCount}
+              circularUnchecked={circularUnchecked}
               sheetLoopCount={sheetLoops.length}
               hiddenCount={workbooks.filter((wb) => hiddenFiles?.has(wb.name)).length}
               onClose={() => setStatsOpen(false)}

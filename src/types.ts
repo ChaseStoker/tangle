@@ -72,6 +72,8 @@ export interface ExcelTable {
   targetSheet: string;  // sheet where table is defined
   cells: string;        // same as ref (the cell range)
   columns?: string[];   // column header names extracted from table metadata
+  /** Rows of totals at the bottom of ref (totalsRowCount); not part of the table's data. */
+  totalsRows?: number;
 }
 
 export interface ParsedSheet {
@@ -114,6 +116,8 @@ export interface ExternalRead extends CellRef {
   targetSheet: string;
   range: string;
   remoteName?: string;
+  /** The structured reference's selector when remoteName is a table: `[Amount]`, `[#All]`. */
+  spec?: string;
 }
 
 export interface CellCheck {

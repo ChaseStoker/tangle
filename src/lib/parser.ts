@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
 import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, NamedRangeTarget, ExcelTable } from '../types';
-import { analyzeCells, rangeBox, type FormulaDeps } from './cellGraph';
+import { analyzeCells, rangeBox, structuredRanges, type FormulaDeps } from './cellGraph';
+
+export { structuredRanges };
 import {
   CELL_LIKE_SHEET_RE, WorkbookParts, readExternalLinks, readTables, repairSharedFormulas, splitSheetRef,
   type ExternalLink,
@@ -37,9 +39,9 @@ const REF_3D_RE = new RegExp(
 const EXTERNAL_NAME_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([\p{L}_\\][\p{L}\p{N}_.]*)(?![\p{L}\p{N}_.([!])/gu;
 // A table in another workbook: [1]!Sales[Amount]
 const EXTERNAL_TABLE_RE = /(?:'\[([^\]]+)\]'|\[([^\]]+)\])!([\p{L}_\\][\p{L}\p{N}_.]*)(?=\[)/gu;
-// A reference to a cell on the formula's own sheet: B6, $C$1, B3:B5, $A:$A.
+// A reference to a cell on the formula's own sheet: B6, $C$1, B3:B5, $A:$A, 2:2.
 // Not part of a name, a function call, a sheet-qualified or 3D reference.
-const LOCAL_CELL_RE = /(?<![\p{L}\p{N}_.!'\]$:#])(?:\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3})(?![\p{L}\p{N}_.(![:])/gu;
+const LOCAL_CELL_RE = /(?<![\p{L}\p{N}_.!'\]$:#])(?:\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3}|\$?\d+:\$?\d+)(?![\p{L}\p{N}_.(![:])/gu;
 const LAMBDA_RE = /^(?:_xlfn\.)?LAMBDA\(/i;
 
 /** `Data!a1` → `Data!A1`: Excel reads a text address in any case; sheet and workbook names keep theirs. */
@@ -53,7 +55,7 @@ function upperCaseCell(address: string): string {
 /**
  * The text addresses in INDIRECT("...") calls, appended to a formula so the
  * reference passes read them, and the number of INDIRECT calls whose address
- * is built when Excel calculates.
+ * is built when Excel calculates or written in R1C1 style.
  */
 function indirectAddresses(formula: string): { text: string; dynamic: number } {
   if (!/INDIRECT\(/i.test(formula)) return { text: '', dynamic: 0 };
@@ -62,7 +64,9 @@ function indirectAddresses(formula: string): { text: string; dynamic: number } {
   const call = /INDIRECT\(\s*(?:"((?:[^"]|"")*)"\s*(?=[,)]))?/gi;
   let m: RegExpExecArray | null;
   while ((m = call.exec(formula)) !== null) {
-    if (m[1] === undefined) dynamic++;
+    // INDIRECT("R1C1",FALSE) is in R1C1 style, which these passes do not read
+    const mode = m[1] === undefined ? null : /^\s*,([^,)]*)\)/.exec(formula.slice(call.lastIndex));
+    if (m[1] === undefined || (mode && !/^\s*(TRUE|1)\s*$/i.test(mode[1]))) dynamic++;
     else text += ` ${upperCaseCell(m[1].replace(/""/g, '"'))}`;
   }
   return { text, dynamic };
@@ -89,44 +93,6 @@ function bracketAt(formula: string, index: number): string {
     else if (formula[i] === ']' && --depth === 0) return formula.slice(index + 1, i);
   }
   return '';
-}
-
-function colLetters(n: number): string {
-  let s = '';
-  for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-  return s;
-}
-
-/**
- * The cells a structured reference reads, for the cell-level check:
- * Sales[Amount] is that column's data, Sales[[#This Row],[Rate]] and
- * Sales[@Rate] the cell in the formula's row, Sales[#All] the whole table.
- */
-export function structuredRanges(table: ExcelTable, spec: string, sourceCell: string): string[] {
-  const box = rangeBox(table.ref);
-  if (!box || !Number.isFinite(box.r2) || !Number.isFinite(box.c2)) return [table.cells];
-  let rows: [number, number] = [box.r1 + 1, box.r2];
-  let cols: [number, number] = [box.c1, box.c2];
-  let text = spec.trim();
-  const sourceRow = rangeBox(sourceCell)?.r1 ?? box.r1;
-  if (text.startsWith('@')) { rows = [sourceRow, sourceRow]; text = text.slice(1); }
-  const items = text.match(/\[(?:[^\]']|'.)*\]|[^,[\]]+/g)?.map((t) => t.replace(/^\[|\]$/g, '').replace(/'(.)/g, '$1').trim()) ?? [];
-  const columnsNamed: number[] = [];
-  for (const item of items) {
-    const special = item.toLowerCase();
-    if (special === '#all') rows = [box.r1, box.r2];
-    else if (special === '#data') rows = [box.r1 + 1, box.r2];
-    else if (special === '#headers') rows = [box.r1, box.r1];
-    else if (special === '#totals') rows = [box.r2, box.r2];
-    else if (special === '#this row') rows = [sourceRow, sourceRow];
-    else if (item && item !== ':') {
-      const i = table.columns?.findIndex((c) => c.toLowerCase() === special) ?? -1;
-      if (i === -1) return [table.cells];
-      columnsNamed.push(box.c1 + i);
-    }
-  }
-  if (columnsNamed.length) cols = [Math.min(...columnsNamed), Math.max(...columnsNamed)];
-  return [`${colLetters(cols[0])}${rows[0]}:${colLetters(cols[1])}${rows[1]}`];
 }
 
 function unescapeQuotedSheetName(sheetName: string): string {
@@ -420,6 +386,7 @@ export function extractReferences(
     // Ranges on this formula's own sheet, and the cells of tables it reads, for the cell-level check
     const ownReads: string[] = [];
     const tableReads: Array<{ sheet: string; range: string }> = [];
+    const externalTableReads: FormulaDeps['external'] = [];
 
     function addFormulaReference(targetWorkbook: string | null, targetSheet: string, cellRange: string) {
       if (!targetSheet) return;
@@ -593,6 +560,7 @@ export function extractReferences(
       const [, wbQuoted, wbUnquoted, name] = match;
       const index = wbQuoted ?? wbUnquoted;
       const targetWorkbook = externalLinks.get(index)?.file ?? linkMap.get(index) ?? index;
+      if (deps) externalTableReads.push({ workbook: targetWorkbook, targetSheet: '', range: '', remoteName: name, spec: bracketAt(maskedFormula, match.index + match[0].length) });
       const key = `XT|${name.toLowerCase()}|${targetWorkbook}`;
       if (byTarget.has(key)) continue;
       byTarget.set(key, {
@@ -675,29 +643,35 @@ export function extractReferences(
       }
       refs.push(ref);
     }
-    if (deps) deps.push(formulaDeps(sheetName, cellAddr, ownReads, tableReads, byTarget.values()));
+    if (deps) deps.push(formulaDeps(sheetName, cellAddr, ownReads, tableReads, externalTableReads, byTarget.values(), (book) => book.toLowerCase().replace(EXCEL_EXT_RE, '') === selfWb));
   }
 
   return { references: refs, workload };
 }
 
-/** One formula cell's reads, split into this workbook's ranges and other workbooks'. */
+/**
+ * One formula cell's reads, split into this workbook's ranges and other
+ * workbooks'. A reference that names this workbook's own file
+ * ([Self.xlsx]B!A1) is a read in this workbook.
+ */
 function formulaDeps(
-  sheet: string, cell: string, ownReads: string[], tableReads: FormulaDeps['reads'], refs: Iterable<SheetReference>,
+  sheet: string, cell: string, ownReads: string[], tableReads: FormulaDeps['reads'],
+  externalTableReads: FormulaDeps['external'], refs: Iterable<SheetReference>, isSelf: (workbook: string) => boolean,
 ): FormulaDeps {
   const reads = [...ownReads.map((range) => ({ sheet, range })), ...tableReads];
-  const external: FormulaDeps['external'] = [];
+  const external: FormulaDeps['external'] = [...externalTableReads];
   for (const ref of refs) {
     const ranges = ref.cells.flatMap((c) => c.split(/,\s*/));
-    if (!ref.targetWorkbook) {
-      if (ref.tableName) continue; // in tableReads
+    const local = !ref.targetWorkbook || isSelf(ref.targetWorkbook);
+    if (ref.tableName) continue; // in tableReads or externalTableReads
+    if (local) {
       if (ref.targetSheet && !ref.remoteName) for (const range of ranges) reads.push({ sheet: ref.targetSheet, range });
       continue;
     }
-    const remoteName = ref.targetSheet ? undefined : (ref.remoteName ?? (ref.externalName ? (ref.namedRangeName ?? ref.tableName) : undefined));
+    const remoteName = ref.targetSheet ? undefined : (ref.remoteName ?? (ref.externalName ? ref.namedRangeName : undefined));
     if (!ref.targetSheet && !remoteName) continue;
-    if (remoteName) external.push({ workbook: ref.targetWorkbook, targetSheet: '', range: '', remoteName });
-    else for (const range of ranges) external.push({ workbook: ref.targetWorkbook, targetSheet: ref.targetSheet, range });
+    if (remoteName) external.push({ workbook: ref.targetWorkbook!, targetSheet: '', range: '', remoteName });
+    else for (const range of ranges) external.push({ workbook: ref.targetWorkbook!, targetSheet: ref.targetSheet, range });
   }
   return { sheet, cell, reads, external };
 }

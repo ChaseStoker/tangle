@@ -181,3 +181,14 @@ describe('edge cases found in review', () => {
     expect(refs.map((r) => `${r.targetSheet}!${r.cells.join(',')}`)).toEqual(['Data!A1']);
   });
 });
+
+describe('INDIRECT in R1C1 style', () => {
+  it('counts it as untraced instead of guessing an A1 address', () => {
+    const b = new Book('R1C1.xlsx');
+    b.sheet('Data').set('A1', 1);
+    b.sheet('View').set('A1', '=INDIRECT("Data!R1C1",FALSE)').set('A2', '=INDIRECT("Data!A1",TRUE)');
+    const view = sheetOf(parse(b), 'View');
+    expect(view.workload.indirectRefs).toBe(1);
+    expect(view.references.map((r) => `${r.sourceCell} ${r.targetSheet}!${r.cells.join(',')}`)).toEqual(['A2 Data!A1']);
+  });
+});

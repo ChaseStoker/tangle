@@ -5,7 +5,7 @@
  * finds those sheet loops.
  */
 import type { CellRef, WorkbookFile } from '../types';
-import { cellKey, loopThrough, rangeBox, stronglyConnected } from './cellGraph';
+import { cellKey, loopThrough, rangeBox, stronglyConnected, structuredRanges } from './cellGraph';
 import { namedRangeOf, workbooksNamed } from './graph';
 
 export interface CircularCell extends CellRef {
@@ -59,7 +59,9 @@ export function findCircularReferences(workbooks: readonly WorkbookFile[]): Circ
       const check = target.cellCheck;
       if (!check || target === wb) continue;
       const t = workbooks.indexOf(target);
-      const named = x.remoteName ? namedRangeOf(target, x.remoteName) : null;
+      const table = x.spec !== undefined && x.remoteName ? target.tables.find((t) => t.name.toLowerCase() === x.remoteName!.toLowerCase()) : undefined;
+      const named = table ? { targetSheet: table.targetSheet, cells: structuredRanges(table, x.spec!, x.cell).join(',') }
+        : x.remoteName ? namedRangeOf(target, x.remoteName) : null;
       const sheet = (named?.targetSheet ?? x.targetSheet).toLowerCase();
       const ranges = named ? named.cells.split(/,\s*/) : [x.range];
       if (!sheet) continue;
@@ -122,4 +124,34 @@ export function groupCircular(refs: readonly CircularReference[]): CircularGroup
     else groups.set(key, { label: circularLabel(ref), nodeIds, crossFile: ref.crossFile, more: 0 });
   }
   return [...groups.values()];
+}
+
+/**
+ * A loop's sheets plus the name and table nodes (`between`) drawn on the way
+ * from one of its sheets back to one, so selecting the loop lights its whole path.
+ */
+export function loopPathIds(
+  sheetIds: readonly string[], edges: ReadonlyArray<{ source: string; target: string }>, between: ReadonlySet<string>,
+): string[] {
+  const inLoop = new Set(sheetIds);
+  const into = new Map<string, string[]>();
+  const outOf = new Map<string, string[]>();
+  for (const e of edges) {
+    into.set(e.target, [...(into.get(e.target) ?? []), e.source]);
+    outOf.set(e.source, [...(outOf.get(e.source) ?? []), e.target]);
+  }
+  const reached = new Set<string>();
+  const queue = sheetIds.flatMap((id) => outOf.get(id) ?? []);
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (reached.has(id) || inLoop.has(id) || !between.has(id)) continue;
+    reached.add(id);
+    queue.push(...(outOf.get(id) ?? []));
+  }
+  const path = new Set<string>();
+  const back = [...sheetIds];
+  while (back.length) {
+    for (const s of into.get(back.pop()!) ?? []) if (reached.has(s) && !path.has(s)) { path.add(s); back.push(s); }
+  }
+  return [...sheetIds, ...path];
 }

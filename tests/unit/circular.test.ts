@@ -90,3 +90,64 @@ describe('circular reference labels', () => {
     expect(groups).toEqual([{ label: "'Debt Schedule'!E6 → E9 → E8 → E6", nodeIds: ['LBO.xlsx::Debt Schedule'], crossFile: false, more: 1 }]);
   });
 });
+
+describe('edge cases found in review', () => {
+  it('follows a reference that names its own workbook', () => {
+    const b = new Book('Self.xlsx');
+    b.sheet('A').set('A1', '=[Self.xlsx]B!A1');
+    b.sheet('B').set('A1', '=A!A1');
+    expect(loops(b)).toHaveLength(1);
+  });
+
+  it('leaves a table’s totals row out of its column', () => {
+    const b = new Book('Totals.xlsx');
+    b.sheet('S').table({ name: 'T', topLeft: 'A1', columns: ['X', 'Y'], rows: [[1, 2], [3, 4]], totalsRow: true }).set('B4', '=SUBTOTAL(109,T[Y])');
+    expect(loops(b)).toEqual([]);
+  });
+
+  it('reads whole-row ranges', () => {
+    const b = new Book('Rows.xlsx');
+    b.sheet('S').set('A1', '=SUM(2:2)').set('B2', '=A1');
+    expect(loops(b)).toEqual(['S!A1 > S!B2']);
+  });
+
+  it('reads only the selected column of another workbook’s table', () => {
+    const a = new Book('A.xlsx');
+    a.sheet('S').set('A1', '=SUM([B.xlsx]!T[X])').set('A2', '=SUM([B.xlsx]!T[Y])');
+    const b = new Book('B.xlsx');
+    b.sheet('Data').table({ name: 'T', topLeft: 'A1', columns: ['X', 'Y'], rows: [[1, 0], [2, 0]], calculated: { Y: '=[A.xlsx]S!$A$1' } });
+    expect(loops(a, b)).toEqual([]);
+  });
+
+  it('gives up on the cross-file check, not the circular list, when reach grows too large', async () => {
+    const { MAX_REACH } = await import('../../src/lib/cellGraph');
+    const b = new Book('Running.xlsx');
+    const n = Math.ceil(Math.sqrt(2 * MAX_REACH)) + 10;
+    const s = b.sheet('S');
+    s.set('A1', '=[Other.xlsx]X!A1');
+    for (let i = 2; i <= n; i++) s.set(`A${i}`, `=A${i - 1}+[Other.xlsx]X!A${i}`);
+    s.set('B1', '=B2').set('B2', '=B1');
+    const check = parse(b).cellCheck!;
+    expect(check.complete).toBe(false);
+    expect(check.externalReach.size).toBe(0);
+    expect(check.circular).toHaveLength(1);
+    expect(findCircularReferences([parse(b)]).unchecked).toEqual(['Running.xlsx']);
+  });
+});
+
+describe('loopPathIds', () => {
+  it('adds the name nodes a loop runs through when names are shown', async () => {
+    const { loopPathIds } = await import('../../src/lib/circular');
+    const b = new Book('Names.xlsx');
+    b.sheet('S').set('A1', '=Other');
+    b.sheet('T').set('A1', '=Start');
+    b.name('Other', 'T!$A$1');
+    b.name('Start', 'S!$A$1');
+    const { nodes, edges } = buildGraph([parse(b)], 'graph', new Set(), true, false, 'LR');
+    const between = new Set(nodes.filter((n) => n.data.isNamedRange).map((n) => n.id));
+    const [group] = groupCircular(findCircularReferences([parse(b)]).circular);
+    const ids = loopPathIds(group.nodeIds, edges, between);
+    expect(ids.length).toBe(4);
+    expect(edges.filter((e) => ids.includes(e.source) && ids.includes(e.target))).toHaveLength(4);
+  });
+});

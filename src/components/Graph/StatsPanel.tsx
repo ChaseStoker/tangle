@@ -14,6 +14,8 @@ interface StatsPanelProps {
   cycleCount?: number;
   /** Sheets that read each other on different cells. */
   sheetLoopCount?: number;
+  /** Workbooks too big to check for circular references cell by cell. */
+  circularUnchecked?: string[];
   /** Workbooks the user has hidden. */
   hiddenCount?: number;
   onClose: () => void;
@@ -53,7 +55,7 @@ export function Row({ label, value, first, onClick, valueColor }: { label: strin
   return <div style={style}><span style={{ flexShrink: 0 }}>{label}</span>{shown}</div>;
 }
 
-export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, sheetLoopCount = 0, hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
+export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, sheetLoopCount = 0, circularUnchecked = [], hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
   const stats = useMemo(() => {
     const totalWorkbooks = workbooks.length;
     const totalSheets = workbooks.reduce((sum, wb) => sum + wb.sheets.length, 0);
@@ -170,7 +172,8 @@ export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, sheetLoopC
         {stats.indirect.count > 0 && (
           <Row label="INDIRECT, not followed" value={stats.indirect.count.toLocaleString()} onClick={go(stats.indirect.first)} />
         )}
-        <Row label="Circular references" value={cycleCount ? cycleCount.toLocaleString() : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
+        <Row label="Circular references" value={cycleCount ? cycleCount.toLocaleString() : circularUnchecked.length ? 'None found' : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
+        {circularUnchecked.length > 0 && <Row label="Too big to check cell by cell" value={circularUnchecked.join(', ')} />}
         {sheetLoopCount > 0 && <Row label="Sheets that read each other" value={`${sheetLoopCount} loop${sheetLoopCount === 1 ? '' : 's'}`} />}
         <Row label="Hidden workbooks" value={hiddenCount || 'None'} />
       </div>
