@@ -82,8 +82,14 @@ function getMatchedWorkbooks(map: Map<string, WorkbookFile[]>, rawWorkbookName: 
   return map.get(normWb(rawWorkbookName)) ?? [];
 }
 
+/** The loaded workbooks a formula's `[Book.xlsx]` qualifier means. */
+export function workbooksNamed(workbooks: readonly WorkbookFile[], rawWorkbookName: string): WorkbookFile[] {
+  const key = normWb(rawWorkbookName);
+  return workbooks.filter((wb) => normWb(wb.originalName) === key);
+}
+
 /** A workbook-scope name or table defined in `wb`, for resolving an external name ([1]!Name). */
-function namedRangeOf(wb: WorkbookFile, name: string): { targetSheet: string; cells: string } | null {
+export function namedRangeOf(wb: WorkbookFile, name: string): { targetSheet: string; cells: string } | null {
   const lower = name.toLowerCase();
   const nr = wb.namedRanges.find((n) => n.scope === 'workbook' && !n.targetWorkbook && n.targetSheet && n.name.toLowerCase() === lower);
   if (nr) return { targetSheet: nr.targetSheet, cells: nr.cells };

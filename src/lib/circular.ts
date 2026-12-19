@@ -1,0 +1,125 @@
+/**
+ * Circular references as Excel means them: a cell that depends on itself,
+ * through any number of cells, sheets and loaded workbooks. Sheets that read
+ * each other on different cells are not circular; pathfinder's `detectCycles`
+ * finds those sheet loops.
+ */
+import type { CellRef, WorkbookFile } from '../types';
+import { cellKey, loopThrough, rangeBox, stronglyConnected } from './cellGraph';
+import { namedRangeOf, workbooksNamed } from './graph';
+
+export interface CircularCell extends CellRef {
+  /** The workbook's unique name (WorkbookFile.name). */
+  workbook: string;
+}
+
+export interface CircularReference {
+  /** The loop: each cell reads the next, and the last reads the first. Across workbooks, only the cells that read another workbook are listed. */
+  cells: CircularCell[];
+  crossFile: boolean;
+}
+
+export interface CircularResult {
+  circular: CircularReference[];
+  /** Workbooks too big to check cell by cell; a loop through them may be missed. */
+  unchecked: string[];
+}
+
+function inside(cell: string, range: string): boolean {
+  const c = rangeBox(cell);
+  const r = rangeBox(range);
+  return !!c && !!r && c.c1 >= r.c1 && c.c1 <= r.c2 && c.r1 >= r.r1 && c.r1 <= r.r2;
+}
+
+export function findCircularReferences(workbooks: readonly WorkbookFile[]): CircularResult {
+  const circular: CircularReference[] = [];
+  const unchecked: string[] = [];
+  for (const wb of workbooks) {
+    if (!wb.cellCheck) continue;
+    if (!wb.cellCheck.complete) unchecked.push(wb.name);
+    for (const loop of wb.cellCheck.circular) {
+      circular.push({ cells: loop.map((c) => ({ workbook: wb.name, ...c })), crossFile: false });
+    }
+  }
+
+  // Across workbooks: one node per cell that reads another workbook. Node a
+  // links to node b when a cell in the range a reads depends on b.
+  const nodes: Array<{ wb: WorkbookFile; read: number }> = [];
+  const nodeOf = new Map<string, number>();
+  workbooks.forEach((wb, w) => wb.cellCheck?.externalReads.forEach((_, read) => {
+    nodeOf.set(`${w}:${read}`, nodes.length);
+    nodes.push({ wb, read });
+  }));
+  if (nodes.length === 0) return { circular, unchecked };
+
+  const adjacency: number[][] = nodes.map(() => []);
+  nodes.forEach(({ wb, read }, a) => {
+    const x = wb.cellCheck!.externalReads[read];
+    for (const target of workbooksNamed(workbooks, x.workbook)) {
+      const check = target.cellCheck;
+      if (!check || target === wb) continue;
+      const t = workbooks.indexOf(target);
+      const named = x.remoteName ? namedRangeOf(target, x.remoteName) : null;
+      const sheet = (named?.targetSheet ?? x.targetSheet).toLowerCase();
+      const ranges = named ? named.cells.split(/,\s*/) : [x.range];
+      if (!sheet) continue;
+      const linked = new Set<number>();
+      for (const [key, reads] of check.externalReach) {
+        const [keySheet, cell] = key.split('\u0000');
+        if (keySheet !== sheet || !ranges.some((range) => inside(cell, range))) continue;
+        for (const r of reads) linked.add(nodeOf.get(`${t}:${r}`)!);
+      }
+      adjacency[a].push(...linked);
+    }
+  });
+
+  for (const component of stronglyConnected(adjacency)) {
+    const loops = component.length > 1 || adjacency[component[0]].includes(component[0]);
+    if (!loops) continue;
+    const start = component.reduce((best, v) => (v < best ? v : best), component[0]);
+    const path = loopThrough(adjacency, start, new Set(component));
+    const cells = path.map((v) => {
+      const { wb, read } = nodes[v];
+      const { sheet, cell } = wb.cellCheck!.externalReads[read];
+      return { workbook: wb.name, sheet, cell };
+    });
+    // A cell that reads several ranges of one file appears once
+    const deduped = cells.filter((c, i) => i === 0 || cellKey(c.sheet, c.cell) !== cellKey(cells[i - 1].sheet, cells[i - 1].cell) || c.workbook !== cells[i - 1].workbook);
+    circular.push({ cells: deduped, crossFile: true });
+  }
+  return { circular, unchecked };
+}
+
+export interface CircularGroup {
+  /** The first loop as text: `Mike's list!D5 → D6 → D5`. */
+  label: string;
+  /** The sheets it runs through, as graph node IDs. */
+  nodeIds: string[];
+  crossFile: boolean;
+  /** Other loops through the same sheets (an interest loop in every month column). */
+  more: number;
+}
+
+/** A loop of cells as text, naming a sheet or workbook only where it changes. */
+export function circularLabel(ref: CircularReference): string {
+  const cells = [...ref.cells, ref.cells[0]];
+  return cells.map((c, i) => {
+    const prev = cells[i - 1];
+    const book = ref.crossFile && (!prev || prev.workbook !== c.workbook) ? `[${c.workbook}]` : '';
+    const sheet = book || !prev || prev.sheet !== c.sheet ? `${/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(c.sheet) ? c.sheet : `'${c.sheet.replace(/'/g, "''")}'`}!` : '';
+    return `${book}${sheet}${c.cell}`;
+  }).join(' → ');
+}
+
+/** Circular references grouped by the sheets they run through, in the order found. */
+export function groupCircular(refs: readonly CircularReference[]): CircularGroup[] {
+  const groups = new Map<string, CircularGroup>();
+  for (const ref of refs) {
+    const nodeIds = [...new Set(ref.cells.map((c) => `${c.workbook}::${c.sheet}`))];
+    const key = [...nodeIds].sort().join('\u0000');
+    const group = groups.get(key);
+    if (group) group.more++;
+    else groups.set(key, { label: circularLabel(ref), nodeIds, crossFile: ref.crossFile, more: 0 });
+  }
+  return [...groups.values()];
+}

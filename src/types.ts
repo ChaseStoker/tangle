@@ -97,6 +97,33 @@ export interface WorkbookFile {
   tables: ExcelTable[];
   /** Set for an Access database (.accdb, .mdb). Its sheets are its tables and queries. */
   format?: 'access';
+  /** Cell-level dependencies, for telling real circular references from sheets that read each other. Absent for Access. */
+  cellCheck?: CellCheck;
+}
+
+/** A cell of a workbook: `{ sheet: 'Debt', cell: 'E12' }`. */
+export interface CellRef {
+  sheet: string;
+  cell: string;
+}
+
+/** A formula cell that reads a range in another workbook. */
+export interface ExternalRead extends CellRef {
+  workbook: string;
+  /** Empty when the range is a name or table (remoteName) whose sheet the link did not record. */
+  targetSheet: string;
+  range: string;
+  remoteName?: string;
+}
+
+export interface CellCheck {
+  /** Circular references inside the workbook: loops of cells, each reading the next and the last reading the first. */
+  circular: CellRef[][];
+  externalReads: ExternalRead[];
+  /** `sheet\u0000cell` (lower-case sheet, cell without $) → the externalReads that cell depends on, its own included. */
+  externalReach: Map<string, number[]>;
+  /** False when the workbook was too big to check cell by cell. */
+  complete: boolean;
 }
 
 export interface SheetWorkload {

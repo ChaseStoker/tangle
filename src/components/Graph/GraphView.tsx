@@ -25,12 +25,13 @@ import { CARD_H, CARD_W, SheetCardContext, type SheetCardContextValue } from './
 import { focusLayout, longestChainThrough, type FocusDepth, type FocusLayout } from '../../lib/focus';
 import { applyLayoutAlgorithm, buildGraph, type NodeData, type EdgeData, type LayoutDirection, type LayoutAlgorithm } from '../../lib/graph';
 import { detectCycles, findAllPaths, type PathResult } from '../../lib/pathfinder';
+import { findCircularReferences, groupCircular } from '../../lib/circular';
 import { C, alpha } from './constants';
 import { edgeStrokeWidth, edgeAccentColor, kindRecord } from './edge-helpers';
 import { WeightedEdge } from './WeightedEdge';
 import { SheetNode } from './SheetNode';
 import { DetailPanel } from './DetailPanel';
-import { Toolbar, ViewTabs, type ViewMode } from './Toolbar';
+import { Toolbar, ViewTabs, type LoopEntry, type ViewMode } from './Toolbar';
 import { EdgeKindFilterBar, type EdgeKindFilterState } from './EdgeKindFilterBar';
 import { Legend } from './Legend';
 import { FocusChain } from './FocusChain';
@@ -204,12 +205,28 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
   const hasTables = useMemo(() => workbooks.some((wb) => wb.tables.length > 0), [workbooks]);
 
   // ── Cycle detection ─────────────────────────────────────────────────────────
-  // Cycles in the graph as drawn, so their IDs always match nodes on the canvas.
-  const cycles = useMemo(() => detectCycles(base.edges), [base]);
-  const cycleLabels = useMemo(() => {
+  // Circular references (a cell that depends on itself) come from the
+  // workbooks' cells; sheet loops from the graph as drawn, so their IDs match
+  // nodes on the canvas. The menu lists circular references first.
+  const circularGroups = useMemo(
+    () => groupCircular(findCircularReferences(workbooks.filter((wb) => !hiddenFiles?.has(wb.name))).circular),
+    [workbooks, hiddenFiles],
+  );
+  // A sheet loop that a circular reference already runs through is listed once, as that
+  const sheetLoops = useMemo(() => {
+    const key = (ids: string[]) => [...ids].sort().join('\u0000');
+    const covered = new Set(circularGroups.map((g) => key(g.nodeIds)));
+    return detectCycles(base.edges).filter((loop) => !covered.has(key(loop)));
+  }, [base, circularGroups]);
+  const cycles = useMemo(() => [...circularGroups.map((g) => g.nodeIds), ...sheetLoops], [circularGroups, sheetLoops]);
+  const loopEntries = useMemo<LoopEntry[]>(() => {
     const labelById = new Map(base.nodes.map((n) => [n.id, n.data.label]));
-    return cycles.map((cycle) => cycle.map((id) => labelById.get(id) ?? id));
-  }, [base, cycles]);
+    return [
+      ...circularGroups.map((g) => ({ kind: 'circular' as const, label: g.label, more: g.more })),
+      ...sheetLoops.map((loop) => ({ kind: 'sheets' as const, label: [...loop, loop[0]].map((id) => labelById.get(id) ?? id).join(' → ') })),
+    ];
+  }, [base, circularGroups, sheetLoops]);
+  const circularCount = circularGroups.reduce((sum, g) => sum + 1 + g.more, 0);
 
   // A new graph has new cycles — intentional synchronization
   useEffect(() => {
@@ -235,6 +252,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
           fitView({
             nodes: matchingNodes.map((n) => ({ id: n.id })),
             padding: paddingRef.current,
+            maxZoom: 1.25, // one sheet would otherwise fill the window
             duration: 400,
           });
         });
@@ -882,7 +900,7 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
           onResetLayout={handleResetLayout}
           onRandomizeLayout={handleRandomizeLayout}
           onExportPng={handleExportPng}
-          cycles={cycleLabels}
+          loops={loopEntries}
           onSelectCycle={handleSelectCycle}
           selectedCycleIndex={selectedCycleIndex}
         />
@@ -1019,7 +1037,8 @@ function GraphViewInner({ workbooks, highlightedFile, onHighlightClear, hiddenFi
               workbooks={workbooks}
               nodes={nodes}
               edges={edges}
-              cycleCount={cycles.length}
+              cycleCount={circularCount}
+              sheetLoopCount={sheetLoops.length}
               hiddenCount={workbooks.filter((wb) => hiddenFiles?.has(wb.name)).length}
               onClose={() => setStatsOpen(false)}
               onNavigateToNode={handleNavigateToNode}

@@ -11,6 +11,8 @@ interface StatsPanelProps {
   edges: Edge<EdgeData>[];
   /** Circular references found, for the count. */
   cycleCount?: number;
+  /** Sheets that read each other on different cells. */
+  sheetLoopCount?: number;
   /** Workbooks the user has hidden. */
   hiddenCount?: number;
   onClose: () => void;
@@ -50,7 +52,7 @@ export function Row({ label, value, first, onClick, valueColor }: { label: strin
   return <div style={style}><span style={{ flexShrink: 0 }}>{label}</span>{shown}</div>;
 }
 
-export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
+export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, sheetLoopCount = 0, hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
   const stats = useMemo(() => {
     const totalWorkbooks = workbooks.length;
     const totalSheets = workbooks.reduce((sum, wb) => sum + wb.sheets.length, 0);
@@ -167,7 +169,8 @@ export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCoun
         {stats.indirect.count > 0 && (
           <Row label="INDIRECT, not followed" value={stats.indirect.count.toLocaleString()} onClick={go(stats.indirect.first)} />
         )}
-        <Row label="Circular references" value={cycleCount ? `${cycleCount} loop${cycleCount === 1 ? '' : 's'}` : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
+        <Row label="Circular references" value={cycleCount ? cycleCount.toLocaleString() : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
+        {sheetLoopCount > 0 && <Row label="Sheets that read each other" value={`${sheetLoopCount} loop${sheetLoopCount === 1 ? '' : 's'}`} />}
         <Row label="Hidden workbooks" value={hiddenCount || 'None'} />
       </div>
 

@@ -236,7 +236,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasi
             </span>
             <span style={{ fontSize: 11, color: C.textSecondary }}>
               {hoverCell
-                ? `${hoverCell.refCount} reference${hoverCell.refCount === 1 ? '' : 's'} · ${EDGE_KINDS[hoverCell.kind].label}${hoverCell.circular ? ' · circular' : ''}`
+                ? `${hoverCell.refCount} reference${hoverCell.refCount === 1 ? '' : 's'} · ${EDGE_KINDS[hoverCell.kind].label}${hoverCell.circular ? ' · sheet loop' : ''}`
                 : hover.row === hover.col ? 'Same sheet' : 'No link'}
             </span>
           </div>
@@ -244,7 +244,7 @@ export function MatrixView({ nodes, edges, selectedEdgeId, onSelectEdge, emphasi
       </div>
 
       <p style={{ margin: '0 24px 20px', fontSize: 12, color: C.textMuted }}>
-        Hover a cell to trace its row and column. Click a filled cell to see its formulas. Dashed rings mark circular references.
+        Hover a cell to trace its row and column. Click a filled cell to see its formulas. Dashed rings mark sheets that read each other in a loop.
       </p>
     </div>
   );

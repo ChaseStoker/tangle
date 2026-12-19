@@ -504,7 +504,7 @@ export function DetailPanel({ selectedNodes, selectedEdge, onClose, onToggleHidd
             )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
               <Tile value={count.toLocaleString()} label={count === 1 ? 'Reference' : 'References'} />
-              <Tile value={<span style={{ fontSize: 14, color: kind.color }}>{kind.label}</span>} label={circular ? 'Kind, in a loop' : 'Kind'} />
+              <Tile value={<span style={{ fontSize: 14, color: kind.color }}>{kind.label}</span>} label={circular ? 'Kind, in a sheet loop' : 'Kind'} />
             </div>
             <div style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary, margin: '4px 0 0 4px' }}>
               Formulas

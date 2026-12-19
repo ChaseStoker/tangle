@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { WorkbookFile, ParsedSheet, SheetReference, SheetWorkload, NamedRange, NamedRangeTarget, ExcelTable } from '../types';
+import { analyzeCells, rangeBox, type FormulaDeps } from './cellGraph';
 import {
   CELL_LIKE_SHEET_RE, WorkbookParts, readExternalLinks, readTables, repairSharedFormulas, splitSheetRef,
   type ExternalLink,
@@ -68,6 +69,56 @@ function insideBrackets(formula: string, index: number): boolean {
     else if (formula[i] === ']' && depth > 0) depth--;
   }
   return depth > 0;
+}
+
+/** The bracketed part right after `index` in a formula, `[...]` with nested brackets, or ''. */
+function bracketAt(formula: string, index: number): string {
+  if (formula[index] !== '[') return '';
+  let depth = 0;
+  for (let i = index; i < formula.length; i++) {
+    if (formula[i] === "'") i++;
+    else if (formula[i] === '[') depth++;
+    else if (formula[i] === ']' && --depth === 0) return formula.slice(index + 1, i);
+  }
+  return '';
+}
+
+function colLetters(n: number): string {
+  let s = '';
+  for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+/**
+ * The cells a structured reference reads, for the cell-level check:
+ * Sales[Amount] is that column's data, Sales[[#This Row],[Rate]] and
+ * Sales[@Rate] the cell in the formula's row, Sales[#All] the whole table.
+ */
+export function structuredRanges(table: ExcelTable, spec: string, sourceCell: string): string[] {
+  const box = rangeBox(table.ref);
+  if (!box || !Number.isFinite(box.r2) || !Number.isFinite(box.c2)) return [table.cells];
+  let rows: [number, number] = [box.r1 + 1, box.r2];
+  let cols: [number, number] = [box.c1, box.c2];
+  let text = spec.trim();
+  const sourceRow = rangeBox(sourceCell)?.r1 ?? box.r1;
+  if (text.startsWith('@')) { rows = [sourceRow, sourceRow]; text = text.slice(1); }
+  const items = text.match(/\[(?:[^\]']|'.)*\]|[^,[\]]+/g)?.map((t) => t.replace(/^\[|\]$/g, '').replace(/'(.)/g, '$1').trim()) ?? [];
+  const columnsNamed: number[] = [];
+  for (const item of items) {
+    const special = item.toLowerCase();
+    if (special === '#all') rows = [box.r1, box.r2];
+    else if (special === '#data') rows = [box.r1 + 1, box.r2];
+    else if (special === '#headers') rows = [box.r1, box.r1];
+    else if (special === '#totals') rows = [box.r2, box.r2];
+    else if (special === '#this row') rows = [sourceRow, sourceRow];
+    else if (item && item !== ':') {
+      const i = table.columns?.findIndex((c) => c.toLowerCase() === special) ?? -1;
+      if (i === -1) return [table.cells];
+      columnsNamed.push(box.c1 + i);
+    }
+  }
+  if (columnsNamed.length) cols = [Math.min(...columnsNamed), Math.max(...columnsNamed)];
+  return [`${colLetters(cols[0])}${rows[0]}:${colLetters(cols[1])}${rows[1]}`];
 }
 
 function unescapeQuotedSheetName(sheetName: string): string {
@@ -287,6 +338,8 @@ export function extractReferences(
   tableMap: Map<string, ExcelTable> = new Map(),
   sheetNames: readonly string[] = [],
   externalLinks: ReadonlyMap<string, ExternalLink> = new Map(),
+  /** When given, receives each formula cell with every range it reads, for the cell-level check. */
+  deps?: FormulaDeps[],
 ): { references: SheetReference[]; workload: SheetWorkload } {
   const refs: SheetReference[] = [];
   const workload: SheetWorkload = { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0 };
@@ -357,6 +410,9 @@ export function extractReferences(
     let match: RegExpExecArray | null;
     // Group matches per (workbook, sheet) pair within this formula
     const byTarget = new Map<string, SheetReference>();
+    // Ranges on this formula's own sheet, and the cells of tables it reads, for the cell-level check
+    const ownReads: string[] = [];
+    const tableReads: Array<{ sheet: string; range: string }> = [];
 
     function addFormulaReference(targetWorkbook: string | null, targetSheet: string, cellRange: string) {
       if (!targetSheet) return;
@@ -369,12 +425,14 @@ export function extractReferences(
       const tgtSheet = targetSheet.toLowerCase();
       if (!targetWorkbook && tgtSheet === selfSheet) {
         workload.withinSheetRefs++;
+        ownReads.push(cellRange);
         return;
       }
       if (targetWorkbook) {
         const tgtWb = targetWorkbook.toLowerCase().replace(EXCEL_EXT_RE, '');
         if (tgtWb === selfWb && tgtSheet === selfSheet) {
           workload.withinSheetRefs++;
+          ownReads.push(cellRange);
           return;
         }
       }
@@ -468,6 +526,7 @@ export function extractReferences(
           // A range on this sheet is a within-sheet reference
           if (!target.targetWorkbook && !target.remoteName && target.targetSheet.toLowerCase() === selfSheet) {
             workload.withinSheetRefs++;
+            ownReads.push(...target.cells.split(/,\s*/));
             continue;
           }
           const scopeKey = nr.scope === 'sheet' ? `${nr.scopeSheet ?? ''}!` : '';
@@ -497,6 +556,10 @@ export function extractReferences(
         const matchedName = tMatch[1] ?? tMatch[0].replace(/\[$/, '');
         const table = tableMap.get(matchedName.toLowerCase());
         if (!table) continue;
+        if (deps) {
+          const spec = bracketAt(namesFormula, tMatch.index + matchedName.length);
+          for (const range of structuredRanges(table, spec, cellAddr)) tableReads.push({ sheet: table.targetSheet, range });
+        }
         // Tables are local to the workbook; skip if same sheet as source
         if (table.targetSheet.toLowerCase() === selfSheet) {
           workload.withinSheetRefs++;
@@ -541,14 +604,24 @@ export function extractReferences(
     while ((match = LOCAL_CELL_RE.exec(namesFormula)) !== null) {
       if (namesFormula.includes('[') && insideBrackets(namesFormula, match.index)) continue;
       workload.withinSheetRefs++;
+      ownReads.push(match[0]);
     }
 
     // Fourth pass: detect [@ColumnName] relative row references — always within-sheet
     // These are used inside table formulas to reference the current row's column value.
     {
       const relRe = /\[@([^\]]+)\]/g;
-      while (relRe.exec(maskedFormula) !== null) {
+      let rel: RegExpExecArray | null;
+      while ((rel = relRe.exec(maskedFormula)) !== null) {
         workload.withinSheetRefs++;
+        // [@Rate] alone, in a table's own formula: that row of the table holding the cell
+        if (!deps || /[\p{L}\p{N}_.\]]$/u.test(maskedFormula.slice(0, rel.index))) continue;
+        const home = [...tableMap.values()].find((t) => {
+          const b = rangeBox(t.ref);
+          const c = rangeBox(cellAddr);
+          return t.targetSheet.toLowerCase() === selfSheet && b && c && c.c1 >= b.c1 && c.c1 <= b.c2 && c.r1 >= b.r1 && c.r1 <= b.r2;
+        });
+        if (home) for (const range of structuredRanges(home, rel[0].slice(1, -1), cellAddr)) tableReads.push({ sheet: sheetName, range });
       }
     }
 
@@ -595,9 +668,31 @@ export function extractReferences(
       }
       refs.push(ref);
     }
+    if (deps) deps.push(formulaDeps(sheetName, cellAddr, ownReads, tableReads, byTarget.values()));
   }
 
   return { references: refs, workload };
+}
+
+/** One formula cell's reads, split into this workbook's ranges and other workbooks'. */
+function formulaDeps(
+  sheet: string, cell: string, ownReads: string[], tableReads: FormulaDeps['reads'], refs: Iterable<SheetReference>,
+): FormulaDeps {
+  const reads = [...ownReads.map((range) => ({ sheet, range })), ...tableReads];
+  const external: FormulaDeps['external'] = [];
+  for (const ref of refs) {
+    const ranges = ref.cells.flatMap((c) => c.split(/,\s*/));
+    if (!ref.targetWorkbook) {
+      if (ref.tableName) continue; // in tableReads
+      if (ref.targetSheet && !ref.remoteName) for (const range of ranges) reads.push({ sheet: ref.targetSheet, range });
+      continue;
+    }
+    const remoteName = ref.targetSheet ? undefined : (ref.remoteName ?? (ref.externalName ? (ref.namedRangeName ?? ref.tableName) : undefined));
+    if (!ref.targetSheet && !remoteName) continue;
+    if (remoteName) external.push({ workbook: ref.targetWorkbook, targetSheet: '', range: '', remoteName });
+    else for (const range of ranges) external.push({ workbook: ref.targetWorkbook, targetSheet: ref.targetSheet, range });
+  }
+  return { sheet, cell, reads, external };
 }
 
 // ── Public API ──────────────────────────────────────────────────────────────
@@ -619,13 +714,14 @@ export function parseWorkbookFromBuffer(data: ArrayBuffer, fileName: string, fil
   for (const t of tables) {
     tableMap.set(t.name.toLowerCase(), t);
   }
+  const deps: FormulaDeps[] = [];
   const sheets: ParsedSheet[] = wb.SheetNames.map((sheetName) => {
     const { references, workload } = extractReferences(
-      wb.Sheets[sheetName], sheetName, fileName, linkMap, namesVisibleFrom(namedRanges, sheetName), tableMap, wb.SheetNames, externalLinks,
+      wb.Sheets[sheetName], sheetName, fileName, linkMap, namesVisibleFrom(namedRanges, sheetName), tableMap, wb.SheetNames, externalLinks, deps,
     );
     return { workbookName: fileName, sheetName, references, workload };
   });
-  return { id: fileId, name: fileName, originalName: fileName, sheets, namedRanges, tables };
+  return { id: fileId, name: fileName, originalName: fileName, sheets, namedRanges, tables, cellCheck: analyzeCells(deps) };
 }
 
 /** Undo SheetJS's shifting of sheet names like Q1 or M01 in shared formulas. */
