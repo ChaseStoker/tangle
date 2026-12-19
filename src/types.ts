@@ -118,6 +118,8 @@ export interface ExternalRead extends CellRef {
   remoteName?: string;
   /** The structured reference's selector when remoteName is a table: `[Amount]`, `[#All]`. */
   spec?: string;
+  /** The last sheet of a 3D span (`[Data.xlsx]Jan:Mar!A1`): the read covers targetSheet through this sheet, in that workbook's order. */
+  throughSheet?: string;
 }
 
 export interface CellCheck {

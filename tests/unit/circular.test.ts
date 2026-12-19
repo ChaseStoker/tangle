@@ -208,6 +208,18 @@ describe('more edge cases found in review', () => {
   });
 });
 
+describe('3D references into another workbook', () => {
+  it('reads every sheet of the span in the loaded workbook, not just its two ends', () => {
+    const summary = new Book('Summary.xlsx');
+    summary.sheet('S').set('B2', '=SUM([Data.xlsx]Jan:Mar!A1)');
+    const data = new Book('Data.xlsx');
+    data.sheet('Jan').set('A1', 1);
+    data.sheet('Feb').set('A1', '=[Summary.xlsx]S!B2/12');
+    data.sheet('Mar').set('A1', 3);
+    expect(loops(summary, data)).toEqual(['S!B2 > [Data.xlsx]Feb!A1']);
+  });
+});
+
 describe('large cross-file reads', () => {
   it('handles a whole-column read over 140,000 cells that read another file', () => {
     const n = 140_000;

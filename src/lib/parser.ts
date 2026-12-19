@@ -400,6 +400,7 @@ export function extractReferences(
     // Ranges on this formula's own sheet, and the cells of tables it reads, for the cell-level check
     const ownReads: string[] = [];
     const tableReads: Array<{ sheet: string; range: string }> = [];
+    // Tables and 3D spans in other workbooks, whose cells only the loaded workbook knows
     const externalTableReads: FormulaDeps['external'] = [];
 
     function addFormulaReference(targetWorkbook: string | null, targetSheet: string, cellRange: string) {
@@ -439,13 +440,21 @@ export function extractReferences(
     }
 
     // A 3D reference covers every sheet from the first to the last in workbook
-    // order. An external one records only its two ends, since that workbook's
-    // sheet order is unknown. For a local unquoted one (Jan:Dec!A1) the first
-    // pass has already recorded the end sheet.
+    // order. An external one records only its two ends as sheet links, since
+    // that workbook's sheet order is unknown; the cell-level check reads the
+    // whole span once that workbook is loaded. For a local unquoted one
+    // (Jan:Dec!A1) the first pass has already recorded the end sheet.
     function add3D(external: string | null, startSheet: string, endSheet: string, cellRange: string, withEnd: boolean) {
       addFormulaReference(external, startSheet, cellRange);
       if (external || withEnd) addFormulaReference(external, endSheet, cellRange);
-      if (external) return;
+      if (external) {
+        const workbook = linkMap.get(external) ?? external;
+        const self = workbook.toLowerCase().replace(EXCEL_EXT_RE, '') === selfWb;
+        if (deps && !self) {
+          for (const range of cellRange.split(/,\s*/)) externalTableReads.push({ workbook, targetSheet: startSheet, range, throughSheet: endSheet });
+        }
+        return;
+      }
       const a = sheetIndex.get(startSheet.toLowerCase());
       const b = sheetIndex.get(endSheet.toLowerCase());
       if (a === undefined || b === undefined) return;

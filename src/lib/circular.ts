@@ -26,11 +26,20 @@ export interface CircularResult {
 }
 
 /**
- * The sheets and ranges an external read covers: a range, every target of a
- * name, or a table's selected cells. A name can point into a third workbook;
- * those ranges carry that workbook's name as written in the link.
+ * The sheets and ranges an external read covers: a range, a 3D span of
+ * sheets, every target of a name, or a table's selected cells. A name can
+ * point into a third workbook; those ranges carry that workbook's name as
+ * written in the link.
  */
 function remoteRanges(target: WorkbookFile, x: ExternalRead): Array<{ workbook?: string; sheet: string; range: string }> {
+  // A 3D span covers every sheet between its ends, in the workbook's order
+  if (x.throughSheet) {
+    const order = target.sheets.map((s) => s.sheetName.toLowerCase());
+    const a = order.indexOf(x.targetSheet.toLowerCase());
+    const b = order.indexOf(x.throughSheet.toLowerCase());
+    if (a === -1 || b === -1) return [];
+    return target.sheets.slice(Math.min(a, b), Math.max(a, b) + 1).map((s) => ({ sheet: s.sheetName, range: x.range }));
+  }
   if (!x.remoteName) return x.targetSheet ? [{ sheet: x.targetSheet, range: x.range }] : [];
   const lower = x.remoteName.toLowerCase();
   const table = target.tables.find((t) => t.name.toLowerCase() === lower);
