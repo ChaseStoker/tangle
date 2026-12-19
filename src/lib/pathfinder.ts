@@ -51,19 +51,21 @@ function directedPaths(from: string, to: string, edges: Edge[], maxDepth: number
 
 /**
  * For each node, the nodes every path from `root` to it passes through (itself
- * included), following `next` (iterative data-flow over a small node set).
+ * included), following `prev` backwards. Iterative data-flow, visiting nodes
+ * in breadth-first order from the root so it settles in a few rounds.
  */
-function dominators(root: string, nodes: Set<string>, prev: Map<string, string[]>): Map<string, Set<string>> {
-  const dom = new Map<string, Set<string>>();
-  for (const id of nodes) dom.set(id, id === root ? new Set([root]) : new Set(nodes));
+function dominators(root: string, order: string[], prev: Map<string, string[]>): Map<string, Set<string>> {
+  const all = new Set(order);
+  const dom = new Map<string, Set<string>>(order.map((id) => [id, id === root ? new Set([root]) : all]));
   let changed = true;
   while (changed) {
     changed = false;
-    for (const id of nodes) {
+    for (const id of order) {
       if (id === root) continue;
       let meet = null as Set<string> | null;
       for (const p of prev.get(id) ?? []) {
-        const dp = dom.get(p)!;
+        const dp = dom.get(p);
+        if (!dp) continue;
         meet = meet === null ? new Set(dp) : new Set([...meet].filter((x) => dp.has(x)));
       }
       const next = new Set(meet ?? []);
@@ -77,29 +79,66 @@ function dominators(root: string, nodes: Set<string>, prev: Map<string, string[]
   return dom;
 }
 
+function breadthFirst(root: string, next: Map<string, string[]>): string[] {
+  const seen = new Set([root]);
+  const order = [root];
+  for (let i = 0; i < order.length; i++) {
+    for (const n of next.get(order[i]) ?? []) {
+      if (!seen.has(n)) { seen.add(n); order.push(n); }
+    }
+  }
+  return order;
+}
+
+/** Loops bigger than this are left whole: the check below is quadratic in their size. */
+const DETOUR_LIMIT = 300;
+const ENTER = '\u0000enter';
+const LEAVE = '\u0000leave';
+
 /**
- * Drops loops hanging off the way between the two sheets. A sheet is only on a
- * path if it can be reached and left without going through the same sheet
- * twice: when every way in and every way out share a sheet (say X in
- * A -> X <-> Y, X -> B), the detour X -> Y -> X is not part of the connection.
- * Only needed when the sheets between the two contain a loop.
+ * Drops loops hanging off the way between the two sheets. A simple path passes
+ * through each loop (strongly connected group) once, from a sheet where it
+ * comes in to a sheet where it goes out, so only sheets inside loops need a
+ * check: a sheet is dropped when every way in to it and every way on from it
+ * share a sheet (say X in A -> X <-> Y, X -> B, where going through Y visits X
+ * twice). Links between groups are kept when both their ends are.
  */
 function withoutDetours(from: string, to: string, nodeIds: Set<string>, edgeIds: Set<string>, edges: Edge[]): PathResult {
   const links = edges.filter((e) => edgeIds.has(e.id));
-  const prev = new Map<string, string[]>();
-  const next = new Map<string, string[]>();
-  for (const e of links) {
-    prev.set(e.target, [...(prev.get(e.target) ?? []), e.source]);
-    next.set(e.source, [...(next.get(e.source) ?? []), e.target]);
+  const comp = stronglyConnected(links);
+  const members = new Map<number, string[]>();
+  for (const [id, c] of comp) members.set(c, [...(members.get(c) ?? []), id]);
+  const dropNodes = new Set<string>();
+  const dropEdges = new Set<string>();
+  for (const [c, group] of members) {
+    if (group.length < 2 || group.length > DETOUR_LIMIT) continue;
+    const inside = links.filter((e) => comp.get(e.source) === c && comp.get(e.target) === c);
+    const prev = new Map<string, string[]>();
+    const next = new Map<string, string[]>();
+    const add = (map: Map<string, string[]>, k: string, v: string) => map.set(k, [...(map.get(k) ?? []), v]);
+    for (const e of inside) { add(prev, e.target, e.source); add(next, e.source, e.target); }
+    // Where the way comes into the group and where it leaves it.
+    for (const id of group) {
+      const enters = id === from || links.some((e) => e.target === id && comp.get(e.source) !== c);
+      const leaves = id === to || links.some((e) => e.source === id && comp.get(e.target) !== c);
+      if (enters) { add(prev, id, ENTER); add(next, ENTER, id); }
+      if (leaves) { add(next, id, LEAVE); add(prev, LEAVE, id); }
+    }
+    const inward = dominators(ENTER, breadthFirst(ENTER, next), prev);
+    const outward = dominators(LEAVE, breadthFirst(LEAVE, prev), next);
+    const empty = new Set<string>();
+    for (const id of group) {
+      const a = inward.get(id) ?? empty, b = outward.get(id) ?? empty;
+      if ([...a].some((x) => x !== id && b.has(x))) dropNodes.add(id);
+    }
+    for (const e of inside) {
+      const a = inward.get(e.source) ?? empty, b = outward.get(e.target) ?? empty;
+      if ([...a].some((x) => b.has(x))) dropEdges.add(e.id);
+    }
   }
-  if (detectCycles(links).length === 0) return { pathNodeIds: nodeIds, pathEdgeIds: edgeIds };
-  const inward = dominators(from, nodeIds, prev);
-  const outward = dominators(to, nodeIds, next);
-  const shared = (a: Set<string>, b: Set<string>) => [...a].some((x) => b.has(x));
-  const pathNodeIds = new Set([...nodeIds].filter((id) =>
-    id === from || id === to || ![...inward.get(id)!].some((x) => x !== id && outward.get(id)!.has(x))));
+  const pathNodeIds = new Set([...nodeIds].filter((id) => !dropNodes.has(id)));
   const pathEdgeIds = new Set(links
-    .filter((e) => pathNodeIds.has(e.source) && pathNodeIds.has(e.target) && !shared(inward.get(e.source)!, outward.get(e.target)!))
+    .filter((e) => !dropEdges.has(e.id) && pathNodeIds.has(e.source) && pathNodeIds.has(e.target))
     .map((e) => e.id));
   return { pathNodeIds, pathEdgeIds };
 }
@@ -234,4 +273,65 @@ export function detectCycles(edges: Pick<Edge, 'source' | 'target'>[]): string[]
  */
 export function cycleLinkKeys(cycle: string[]): Set<string> {
   return new Set(cycle.map((id, i) => `${id}|${cycle[(i + 1) % cycle.length]}`));
+}
+
+/**
+ * Strongly connected components (iterative Tarjan, O(nodes + links)). A link
+ * A -> B is part of a circular reference exactly when B can reach back to A,
+ * which is when both ends share a component.
+ */
+export function stronglyConnected(edges: Pick<Edge, 'source' | 'target'>[]): Map<string, number> {
+  const out = new Map<string, string[]>();
+  for (const e of edges) {
+    const list = out.get(e.source);
+    if (list) list.push(e.target);
+    else out.set(e.source, [e.target]);
+  }
+  const ids = new Set<string>();
+  for (const e of edges) { ids.add(e.source); ids.add(e.target); }
+
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const onStack = new Set<string>();
+  const stack: string[] = [];
+  const comp = new Map<string, number>();
+  let counter = 0;
+  let compCount = 0;
+
+  for (const root of ids) {
+    if (index.has(root)) continue;
+    const work: { id: string; next: number }[] = [{ id: root, next: 0 }];
+    index.set(root, counter); low.set(root, counter); counter++;
+    stack.push(root); onStack.add(root);
+    while (work.length) {
+      const top = work[work.length - 1];
+      const targets = out.get(top.id) ?? [];
+      if (top.next < targets.length) {
+        const t = targets[top.next++];
+        if (!index.has(t)) {
+          index.set(t, counter); low.set(t, counter); counter++;
+          stack.push(t); onStack.add(t);
+          work.push({ id: t, next: 0 });
+        } else if (onStack.has(t)) {
+          low.set(top.id, Math.min(low.get(top.id)!, index.get(t)!));
+        }
+        continue;
+      }
+      work.pop();
+      if (work.length) {
+        const parent = work[work.length - 1].id;
+        low.set(parent, Math.min(low.get(parent)!, low.get(top.id)!));
+      }
+      if (low.get(top.id) === index.get(top.id)) {
+        let id: string;
+        do {
+          id = stack.pop()!;
+          onStack.delete(id);
+          comp.set(id, compCount);
+        } while (id !== top.id);
+        compCount++;
+      }
+    }
+  }
+  return comp;
 }

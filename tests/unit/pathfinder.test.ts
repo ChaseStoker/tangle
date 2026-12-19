@@ -146,6 +146,17 @@ describe('findAllPaths', () => {
     expect(result.pathEdgeIds).toEqual(new Set(['ax', 'xy', 'yb']));
   });
 
+  it('PATH-06: a small loop on a long chain stays fast', () => {
+    const edges: Edge[] = [];
+    for (let i = 0; i < 1000; i++) edges.push(makeEdge(`c${i}`, `N${i}`, `N${i + 1}`));
+    edges.push(makeEdge('out', 'N500', 'D'), makeEdge('back', 'D', 'N500'));
+    const t = performance.now();
+    const result = findAllPaths('N0', 'N1000', edges);
+    expect(performance.now() - t).toBeLessThan(200);
+    expect(result.pathNodeIds.size).toBe(1001);
+    expect(result.pathNodeIds.has('D')).toBe(false);
+  });
+
   it('PATH-03: stays fast on a dense model (36 linked months, three hubs)', () => {
     // The shape of tests/fixtures/models/large, where the old search took over 10 s per query.
     const edges: Edge[] = [];

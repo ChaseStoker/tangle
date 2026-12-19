@@ -1,5 +1,6 @@
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeData, LayoutDirection, NodeData } from './graph';
+import { stronglyConnected } from './pathfinder';
 
 /** The size every node is drawn at in the islands layout: a sheet capsule. */
 export const CAPSULE_W = 176;
@@ -81,10 +82,13 @@ function backEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Set<number
     if (best !== null) { head.push(best); remove(best); }
   }
   const rank = new Map([...head, ...tail.reverse()].map((id, i) => [id, i]));
+  // Only a link inside a loop (both ends in one strongly connected group) can close it;
+  // a one-way link between two loops always stays.
+  const comp = stronglyConnected(edges.filter((e) => known.has(e.source) && known.has(e.target)));
   const back = new Set<number>();
   edges.forEach((e, i) => {
     const a = rank.get(e.source), b = rank.get(e.target);
-    if (a !== undefined && b !== undefined && e.source !== e.target && a > b) back.add(i);
+    if (a !== undefined && b !== undefined && e.source !== e.target && a > b && comp.get(e.source) === comp.get(e.target)) back.add(i);
   });
   return back;
 }

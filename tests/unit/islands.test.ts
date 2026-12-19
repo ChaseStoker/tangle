@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import type { SheetReference, WorkbookFile } from '../../src/types'
 import { applyLayoutAlgorithm, buildGraph } from '../../src/lib/graph'
-import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, flowDepths, islandBounds, islandsLayout, layoutScore, packRows } from '../../src/lib/islands'
+import { ARC_ROOM, CAPSULE_H, CAPSULE_W, ISLAND_PAD, flowDepths, forwardEdges, islandBounds, islandsLayout, layoutScore, packRows } from '../../src/lib/islands'
 
 function ref(targetWorkbook: string | null, targetSheet: string): SheetReference {
   return { targetWorkbook, targetSheet, cells: ['A1'], formula: `${targetSheet}!A1`, sourceCell: 'B1' }
@@ -131,6 +131,14 @@ describe('islandsLayout', () => {
     const depth = flowDepths(nodes, edges)
     const at = (sheet: string) => depth.get(nodes.find((n) => n.data.sheetName === sheet)!.id)!
     expect(at('Income')).toBeLessThan(at('Balance'))
+  })
+
+  it('ISL-14: a one-way link between two loops is never treated as closing a loop', () => {
+    const e = (source: string, target: string, refCount = 1) =>
+      ({ id: `${source}->${target}`, source, target, data: { refCount } }) as unknown as Parameters<typeof forwardEdges>[1][number]
+    const nodes = ['A', 'B', 'C', 'D'].map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const edges = [e('A', 'B'), e('B', 'A'), e('B', 'C'), e('D', 'C'), e('C', 'D', 10)]
+    expect(forwardEdges(nodes, edges).map((x) => x.id)).toContain('B->C')
   })
 
   it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
