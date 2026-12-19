@@ -1,10 +1,10 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { FilePanel, FILE_INPUT_ID } from './components/FilePanel/FilePanel';
 import { GraphView } from './components/Graph/GraphView';
 import { TangleLogo } from './components/ui/TangleLogo';
 import { saveFile, loadAllFiles, removeFile, clearAllFiles, type StoredFile } from './lib/storage';
 import { parseFileFromBuffer } from './lib/importFile';
-import { resolveImportedWorkbooks, type ImportPlan } from './components/FilePanel/importUtils';
+import { planImport, resolveImportedWorkbooks, type ImportedFile, type ImportPlan } from './components/FilePanel/importUtils';
 import { C } from './components/Graph/constants';
 import type { WorkbookFile } from './types';
 
@@ -36,6 +36,10 @@ function hasFiles(e: React.DragEvent): boolean {
 
 export default function App() {
   const [workbooks, setWorkbooks] = useState<WorkbookFile[]>([]);
+  // The loaded files as of the last change, ahead of the next render, so two
+  // uploads that finish close together each plan against the other's result
+  const workbooksRef = useRef<WorkbookFile[]>([]);
+  useEffect(() => { workbooksRef.current = workbooks; }, [workbooks]);
   const [highlightedFile, setHighlightedFile] = useState<string | null>(null);
   const [hiddenFiles, setHiddenFiles] = useState<Set<string>>(new Set());
   const [restoredCount, setRestoredCount] = useState(0);
@@ -89,21 +93,23 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
 
-  const handleAddWorkbooks = useCallback((plan: ImportPlan) => {
+  const handleAddWorkbooks = useCallback((files: ImportedFile[]): ImportPlan => {
+    const plan = planImport(workbooksRef.current, files);
     const replaced = new Map(plan.replace.map(({ old, next }) => [old.id, next.workbook]));
-    setWorkbooks((prev) => {
-      // A new version takes the old one's place and name, so hidden state and links carry over
-      const kept = prev.map((wb) => {
-        const next = replaced.get(wb.id);
-        return next ? { ...next, name: wb.name } : wb;
-      });
-      return [...kept, ...resolveImportedWorkbooks(kept, plan.add.map((a) => a.workbook)).workbooks];
+    // A new version takes the old one's place and name, so hidden state and links carry over
+    const kept = workbooksRef.current.map((wb) => {
+      const next = replaced.get(wb.id);
+      return next ? { ...next, name: wb.name } : wb;
     });
+    const next = [...kept, ...resolveImportedWorkbooks(kept, plan.add.map((a) => a.workbook)).workbooks];
+    workbooksRef.current = next;
+    setWorkbooks(next);
     for (const { old } of plan.replace) removeFile(old.id).catch(() => {});
     for (const { workbook, data } of [...plan.add, ...plan.replace.map((r) => r.next)]) {
       saveFile(workbook.id, workbook.originalName, data).catch(() =>
         setStorageError(`Could not save ${workbook.originalName} for next time. It stays open for now.`));
     }
+    return plan;
   }, []);
 
   const handleRemoveWorkbook = useCallback((removed: WorkbookFile) => {

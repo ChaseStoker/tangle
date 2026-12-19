@@ -1,12 +1,13 @@
 import { useRef, useState, useEffect } from 'react';
 import type { WorkbookFile } from '../../types';
 import { isLockFile, isSupportedFile, parseFileFromBuffer, SUPPORTED_EXTENSIONS, UnreadableFileError } from '../../lib/importFile';
-import { formatImportNotice, planImport, type ImportPlan } from './importUtils';
+import { formatImportNotice, type ImportedFile, type ImportPlan } from './importUtils';
 import { C, alpha } from '../Graph/constants';
 
 interface FilePanelProps {
   workbooks: WorkbookFile[];
-  onAddWorkbooks: (plan: ImportPlan) => void;
+  /** Adds the files, as planImport plans them against the files loaded at that moment, and returns that plan. */
+  onAddWorkbooks: (files: ImportedFile[]) => ImportPlan;
   onRemoveWorkbook: (workbook: WorkbookFile) => void;
   onLocateFile?: (workbookName: string) => void;
   hiddenFiles?: Set<string>;
@@ -163,8 +164,7 @@ export function FilePanel({ workbooks, onAddWorkbooks, onRemoveWorkbook, onLocat
       }
     }
 
-    const plan = planImport(workbooks, succeeded);
-    if (plan.add.length > 0 || plan.replace.length > 0) onAddWorkbooks(plan);
+    const plan = succeeded.length > 0 ? onAddWorkbooks(succeeded) : { add: [], replace: [], unchanged: [], copies: [] };
     setNotice(formatImportNotice(plan, { lockFiles, unsupported }));
     if (plan.add.length > 0 || plan.replace.length > 0) {
       setExpanded((prev) => {
