@@ -84,7 +84,11 @@ function backEdges(nodes: Node<NodeData>[], edges: Edge<EdgeData>[]): Set<number
   return back;
 }
 
-/** The Eades-Lin-Smyth order of the sheets in one loop, weighted by reference count. */
+/**
+ * The Eades-Lin-Smyth order of the sheets in one loop, weighted by reference count.
+ * Sinks, sources and the next best sheet come off heaps, so a loop of thousands
+ * of sheets is ordered in n log n rather than rescanning every sheet each step.
+ */
 function loopOrder(ids: string[], edges: Edge<EdgeData>[]): string[] {
   const outW = new Map<string, Map<string, number>>(ids.map((id) => [id, new Map()]));
   const inW = new Map<string, Map<string, number>>(ids.map((id) => [id, new Map()]));
@@ -95,33 +99,84 @@ function loopOrder(ids: string[], edges: Edge<EdgeData>[]): string[] {
   }
   const outSum = new Map(ids.map((id) => [id, [...outW.get(id)!.values()].reduce((a, b) => a + b, 0)]));
   const inSum = new Map(ids.map((id) => [id, [...inW.get(id)!.values()].reduce((a, b) => a + b, 0)]));
+  const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const sinks = new Heap<string>(byId);
+  const sources = new Heap<string>(byId);
+  // Largest out-minus-in first, ties by id. Entries go stale as weights change; stale ones are skipped.
+  const best = new Heap<[string, number]>((a, b) => b[1] - a[1] || byId(a[0], b[0]));
+  const delta = (id: string) => outSum.get(id)! - inSum.get(id)!;
+  for (const id of ids) {
+    if (outSum.get(id)! <= 0) sinks.push(id);
+    if (inSum.get(id)! <= 0) sources.push(id);
+    best.push([id, delta(id)]);
+  }
   const alive = new Set(ids);
   const remove = (id: string) => {
     alive.delete(id);
-    for (const [t, w] of outW.get(id)!) if (alive.has(t)) inSum.set(t, inSum.get(t)! - w);
-    for (const [f, w] of inW.get(id)!) if (alive.has(f)) outSum.set(f, outSum.get(f)! - w);
+    for (const [t, w] of outW.get(id)!) {
+      if (!alive.has(t)) continue;
+      inSum.set(t, inSum.get(t)! - w);
+      if (inSum.get(t)! <= 0) sources.push(t);
+      best.push([t, delta(t)]);
+    }
+    for (const [f, w] of inW.get(id)!) {
+      if (!alive.has(f)) continue;
+      outSum.set(f, outSum.get(f)! - w);
+      if (outSum.get(f)! <= 0) sinks.push(f);
+      best.push([f, delta(f)]);
+    }
   };
   const head: string[] = [];
   const tail: string[] = [];
   while (alive.size > 0) {
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const id of ids) {
-        if (alive.has(id) && outSum.get(id)! <= 0) { tail.push(id); remove(id); changed = true; }
-      }
-      for (const id of ids) {
-        if (alive.has(id) && inSum.get(id)! <= 0) { head.push(id); remove(id); changed = true; }
-      }
-    }
-    let best: string | null = null;
-    for (const id of ids) {
-      if (!alive.has(id)) continue;
-      if (best === null || outSum.get(id)! - inSum.get(id)! > outSum.get(best)! - inSum.get(best)!) best = id;
-    }
-    if (best !== null) { head.push(best); remove(best); }
+    const sink = sinks.pop();
+    if (sink !== undefined) { if (alive.has(sink)) { tail.push(sink); remove(sink); } continue; }
+    const source = sources.pop();
+    if (source !== undefined) { if (alive.has(source)) { head.push(source); remove(source); } continue; }
+    const top = best.pop();
+    if (top === undefined) break;
+    const [id, d] = top;
+    if (alive.has(id) && d === delta(id)) { head.push(id); remove(id); }
   }
   return [...head, ...tail.reverse()];
+}
+
+/** A small binary heap; `before(a, b) < 0` puts a first. */
+class Heap<T> {
+  private items: T[] = [];
+  private before: (a: T, b: T) => number;
+  constructor(before: (a: T, b: T) => number) { this.before = before; }
+  push(item: T): void {
+    const items = this.items;
+    items.push(item);
+    let i = items.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.before(items[i], items[parent]) >= 0) break;
+      [items[i], items[parent]] = [items[parent], items[i]];
+      i = parent;
+    }
+  }
+  pop(): T | undefined {
+    const items = this.items;
+    if (items.length === 0) return undefined;
+    const top = items[0];
+    const last = items.pop()!;
+    if (items.length > 0) {
+      items[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < items.length && this.before(items[l], items[m]) < 0) m = l;
+        if (r < items.length && this.before(items[r], items[m]) < 0) m = r;
+        if (m === i) break;
+        [items[i], items[m]] = [items[m], items[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
 }
 
 /** Longest path from a source to each node, over `edges` without the back edges. */

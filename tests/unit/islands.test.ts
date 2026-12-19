@@ -186,6 +186,17 @@ describe('islandsLayout', () => {
     expect(placed).toHaveLength(20001)
   })
 
+  it('ISL-19: one big loop of shuffled sheets lays out quickly', () => {
+    const ids = Array.from({ length: 20000 }, (_, i) => `n${String((i * 7919) % 20000).padStart(5, '0')}`)
+    const nodes = ids.map((id) => ({ id, position: { x: 0, y: 0 }, data: { workbookName: 'W' } })) as unknown as Parameters<typeof forwardEdges>[0]
+    const edges = ids.map((id, i) => ({ id: `e${i}`, source: id, target: ids[(i + 1) % ids.length], data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
+    const t = performance.now()
+    const depth = flowDepths(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(1000)
+    // Cut once, the ring becomes one chain 20,000 sheets deep.
+    expect(Math.max(...depth.values())).toBe(19999)
+  })
+
   it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
     // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
     const { nodes, edges } = buildGraph([
