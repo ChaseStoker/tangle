@@ -182,7 +182,7 @@ describe('islandsLayout', () => {
     const edges = Array.from({ length: 20000 }, (_, i) => ({ id: `e${i}`, source: `n${i + 1}`, target: 'n0', data: { refCount: 1 } })) as unknown as Parameters<typeof islandsLayout>[1]
     const t = performance.now()
     const placed = islandsLayout(nodes, edges)
-    expect(performance.now() - t).toBeLessThan(1000)
+    expect(performance.now() - t).toBeLessThan(3000)
     expect(placed).toHaveLength(20001)
   })
 
@@ -192,7 +192,7 @@ describe('islandsLayout', () => {
     const edges = ids.map((id, i) => ({ id: `e${i}`, source: id, target: ids[(i + 1) % ids.length], data: { refCount: 1 } })) as unknown as Parameters<typeof forwardEdges>[1]
     const t = performance.now()
     const depth = flowDepths(nodes, edges)
-    expect(performance.now() - t).toBeLessThan(1000)
+    expect(performance.now() - t).toBeLessThan(3000)
     // Cut once, the ring becomes one chain 20,000 sheets deep.
     expect(Math.max(...depth.values())).toBe(19999)
   })

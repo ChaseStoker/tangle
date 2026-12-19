@@ -189,8 +189,9 @@ function depths(ids: string[], edges: Edge<EdgeData>[], back: Set<number>, edgeI
   const queue = ids.filter((id) => indeg.get(id) === 0).sort();
   const bySource = new Map<string, Edge<EdgeData>[]>();
   for (const e of forward) pushTo(bySource, e.source, e);
-  while (queue.length) {
-    const id = queue.shift()!;
+  // Read by index: shift() is linear, which made thousands of sources quadratic.
+  for (let head = 0; head < queue.length; head++) {
+    const id = queue[head];
     for (const e of bySource.get(id) ?? []) {
       depth.set(e.target, Math.max(depth.get(e.target)!, depth.get(id)! + 1));
       indeg.set(e.target, indeg.get(e.target)! - 1);
