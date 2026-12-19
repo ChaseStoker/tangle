@@ -177,6 +177,15 @@ describe('islandsLayout', () => {
     expect(depth.get(ids[9999])).toBe(9999)
   })
 
+  it('ISL-18: many sheets feeding one summary sheet lay out quickly', () => {
+    const nodes = Array.from({ length: 20001 }, (_, i) => ({ id: `n${i}`, position: { x: 0, y: 0 }, data: { workbookName: 'W', sheetName: `S${i}` } })) as unknown as Parameters<typeof islandsLayout>[0]
+    const edges = Array.from({ length: 20000 }, (_, i) => ({ id: `e${i}`, source: `n${i + 1}`, target: 'n0', data: { refCount: 1 } })) as unknown as Parameters<typeof islandsLayout>[1]
+    const t = performance.now()
+    const placed = islandsLayout(nodes, edges)
+    expect(performance.now() - t).toBeLessThan(1000)
+    expect(placed).toHaveLength(20001)
+  })
+
   it('ISL-13: sheets in a column are ordered so their links do not cross', () => {
     // In id order, A sits above B and C above D, so A -> D and B -> C would cross.
     const { nodes, edges } = buildGraph([

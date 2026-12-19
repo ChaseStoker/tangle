@@ -1,6 +1,6 @@
 import type { Node, Edge } from '@xyflow/react';
 import type { EdgeData, NodeData } from './graph';
-import { CAPSULE_H, CAPSULE_W, forwardEdges, layoutScore } from './islands';
+import { CAPSULE_H, CAPSULE_W, forwardEdges, layoutScore, pushTo } from './islands';
 
 /** How far from the focused sheet to follow links: one step, two, or all the way. */
 export type FocusDepth = 1 | 2 | 'all';
@@ -57,8 +57,8 @@ function orderColumns(columns: Map<number, string[]>, edges: Edge<EdgeData>[], f
   if (links.length > 600) return;
   const neighbours = new Map<string, string[]>();
   for (const e of links) {
-    neighbours.set(e.source, [...(neighbours.get(e.source) ?? []), e.target]);
-    neighbours.set(e.target, [...(neighbours.get(e.target) ?? []), e.source]);
+    pushTo(neighbours, e.source, e.target);
+    pushTo(neighbours, e.target, e.source);
   }
   // Rows as whole numbers centred on the focused sheet, and the columns' x as their level.
   const rowOf = (ids: string[]) => ids.map((_, i) => i - (ids.length - 1) / 2);
@@ -123,7 +123,7 @@ export function focusLayout(
   const columns = new Map<number, string[]>();
   for (const id of [...level.keys()].sort()) {
     const l = level.get(id)!;
-    if (l !== 0) columns.set(l, [...(columns.get(l) ?? []), id]);
+    if (l !== 0) pushTo(columns, l, id);
   }
 
   orderColumns(columns, edges, focusId);

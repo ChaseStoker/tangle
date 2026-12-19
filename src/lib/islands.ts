@@ -2,6 +2,13 @@ import type { Node, Edge } from '@xyflow/react';
 import type { EdgeData, LayoutDirection, NodeData } from './graph';
 import { stronglyConnected } from './pathfinder';
 
+/** Appends to a map's list in place, so building lists stays linear for busy sheets. */
+export function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
 /** The size every node is drawn at in the islands layout: a sheet capsule. */
 export const CAPSULE_W = 176;
 export const CAPSULE_H = 38;
@@ -126,7 +133,7 @@ function depths(ids: string[], edges: Edge<EdgeData>[], back: Set<number>, edgeI
   for (const e of forward) indeg.set(e.target, indeg.get(e.target)! + 1);
   const queue = ids.filter((id) => indeg.get(id) === 0).sort();
   const bySource = new Map<string, Edge<EdgeData>[]>();
-  for (const e of forward) bySource.set(e.source, [...(bySource.get(e.source) ?? []), e]);
+  for (const e of forward) pushTo(bySource, e.source, e);
   while (queue.length) {
     const id = queue.shift()!;
     for (const e of bySource.get(id) ?? []) {
@@ -275,8 +282,8 @@ function reduceCrossings<I extends { ids: string[]; bands: string[][][] }>(
   const snapshot = () => new Map(order.map((island) => [island, island.bands.map((band) => band.map((c) => [...c]))]));
   const neighbours = new Map<string, string[]>();
   for (const e of links) {
-    neighbours.set(e.source, [...(neighbours.get(e.source) ?? []), e.target]);
-    neighbours.set(e.target, [...(neighbours.get(e.target) ?? []), e.source]);
+    pushTo(neighbours, e.source, e.target);
+    pushTo(neighbours, e.target, e.source);
   }
   const columns = order.flatMap((island) => island.bands.flatMap((band) => band)).filter((c) => c.length > 1);
   let position = place(order);
