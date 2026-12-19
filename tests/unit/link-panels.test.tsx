@@ -33,10 +33,10 @@ function showLink(nodes: Node<NodeData>[], edges: Edge<EdgeData>[], selected: Ed
 }
 
 describe('selected link', () => {
-  it('LINK-01: a link in a three-sheet loop is marked as in a loop', () => {
+  it('LINK-01: a link in a three-sheet loop is marked as in a sheet loop', () => {
     const nodes = ['A', 'B', 'C'].map(sheet);
     const edges = [link('A', 'B'), link('B', 'C'), link('C', 'A')];
-    expect(showLink(nodes, edges, edges[0])).toContain('Kind, in a loop');
+    expect(showLink(nodes, edges, edges[0])).toContain('Kind, in a sheet loop');
   });
 
   it('LINK-02: a link in no loop is not', () => {
@@ -44,7 +44,7 @@ describe('selected link', () => {
     const edges = [link('A', 'B'), link('B', 'C')];
     const text = showLink(nodes, edges, edges[0]);
     expect(text).toContain('B reads A');
-    expect(text).not.toContain('in a loop');
+    expect(text).not.toContain('in a sheet loop');
   });
 });
 

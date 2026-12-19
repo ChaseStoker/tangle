@@ -40,13 +40,24 @@ const ICONS = {
 
 // ── Circular Reference Warning Badge ─────────────────────────────────────────
 
+/** One entry of the loops menu: a circular reference, or sheets that read each other. */
+export interface LoopEntry {
+  kind: 'circular' | 'sheets';
+  label: string;
+  /** Other circular references through the same sheets. */
+  more?: number;
+}
+
 function CycleWarningBadge({
-  cycles,
+  loops,
+  unchecked = 0,
   onSelectCycle,
   selectedCycleIndex,
 }: {
-  /** Each cycle as node labels, in order. */
-  cycles: string[][];
+  /** Circular references first, then sheet loops; the index selects one. */
+  loops: LoopEntry[];
+  /** Workbooks too big to check cell by cell. */
+  unchecked?: number;
   onSelectCycle: (index: number | null) => void;
   selectedCycleIndex: number | null;
 }) {
@@ -54,7 +65,21 @@ function CycleWarningBadge({
   const ref = useRef<HTMLDivElement | null>(null);
   useDismiss(open, ref, () => setOpen(false));
 
-  if (cycles.length === 0) return null;
+  if (loops.length === 0) return null;
+  const circular = loops.filter((l) => l.kind === 'circular').reduce((sum, l) => sum + 1 + (l.more ?? 0), 0);
+  const sheetLoops = loops.filter((l) => l.kind === 'sheets').length;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const summary = circular
+    ? `${plural(circular, 'circular reference')}${sheetLoops ? `, ${plural(sheetLoops, 'sheet loop')}` : ''}`
+    : `${plural(sheetLoops, 'sheet loop')}, ${unchecked ? 'circular references not fully checked' : 'no circular references'}`;
+  const uncheckedNote = unchecked ? ` ${plural(unchecked, 'file')} too big to check cell by cell, so a loop through ${unchecked === 1 ? 'it' : 'them'} may be missing.` : '';
+
+  const section = (title: string, note: string) => (
+    <div style={{ padding: '6px 8px 4px' }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary }}>{title}</div>
+      <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2, lineHeight: 1.4 }}>{note}</div>
+    </div>
+  );
 
   return (
     <div ref={ref} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -63,29 +88,29 @@ function CycleWarningBadge({
         data-testid="cycle-warning-badge"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={`${cycles.length} circular reference${cycles.length !== 1 ? 's' : ''}`}
-        title={`${cycles.length} circular reference${cycles.length !== 1 ? 's' : ''} detected`}
+        aria-label={summary}
+        title={summary}
         style={{
           ...toolbarButtonBaseStyle,
           ...(open ? pressedStyle : { background: 'transparent' }),
-          color: C.amber,
+          color: circular ? C.amber : C.textSecondary,
           fontWeight: 600,
         }}
       >
-        <Icon d={ICONS.warning} size={14} />
-        {cycles.length}
+        {circular ? <Icon d={ICONS.warning} size={14} /> : <span aria-hidden="true" style={{ fontSize: 14 }}>↻</span>}
+        {circular || sheetLoops}
       </button>
 
       {open && (
         <div
           data-testid="cycle-warning-panel"
           role="menu"
-          aria-label="Circular references"
+          aria-label="Circular references and sheet loops"
           style={{
             ...menuStyle,
             minWidth: 280,
             maxWidth: 420,
-            maxHeight: 320,
+            maxHeight: 360,
             overflowY: 'auto',
             display: 'flex',
             flexDirection: 'column',
@@ -93,38 +118,49 @@ function CycleWarningBadge({
             padding: 8,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 600, color: C.textSecondary, padding: '4px 8px 6px' }}>
-            Circular references ({cycles.length})
-          </div>
-          {cycles.map((cycle, i) => {
+          {section(
+            `Circular references (${circular})`,
+            (circular ? 'A cell depends on itself. Excel warns about these.' : unchecked ? 'None found.' : 'None. No cell depends on itself.') + uncheckedNote,
+          )}
+          {loops.map((loop, i) => {
             const isActive = selectedCycleIndex === i;
-            const chain = [...cycle, cycle[0]].join(' → ');
+            const isCircular = loop.kind === 'circular';
+            const first = i === 0 || loops[i - 1].kind !== loop.kind;
             return (
-              <button
-                type="button"
-                key={i}
-                role="menuitem"
-                data-testid={`cycle-item-${i}`}
-                onClick={() => onSelectCycle(isActive ? null : i)}
-                style={{
-                  ...toolbarButtonBaseStyle,
-                  height: 'auto',
-                  width: '100%',
-                  textAlign: 'left',
-                  justifyContent: 'flex-start',
-                  alignItems: 'flex-start',
-                  padding: '7px 8px',
-                  borderRadius: 10,
-                  background: isActive ? C.amberDim : 'transparent',
-                  color: isActive ? C.amber : C.textPrimary,
-                  lineHeight: 1.4,
-                  whiteSpace: 'normal',
-                  wordBreak: 'break-word',
-                }}
-              >
-                <span style={{ color: C.amber, fontWeight: 600, flexShrink: 0 }}>{i + 1}.</span>
-                {chain}
-              </button>
+              <div key={i} style={{ display: 'contents' }}>
+                {!isCircular && first && section(
+                  `Sheets that read each other (${sheetLoops})`,
+                  'Each sheet reads the next, but on different cells, so Excel calculates them normally.',
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid={`cycle-item-${i}`}
+                  data-kind={loop.kind}
+                  onClick={() => onSelectCycle(isActive ? null : i)}
+                  style={{
+                    ...toolbarButtonBaseStyle,
+                    height: 'auto',
+                    width: '100%',
+                    textAlign: 'left',
+                    justifyContent: 'flex-start',
+                    alignItems: 'flex-start',
+                    padding: '7px 8px',
+                    borderRadius: 10,
+                    background: isActive ? C.amberDim : 'transparent',
+                    color: isActive ? C.amber : C.textPrimary,
+                    lineHeight: 1.4,
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  <span style={{ color: isCircular ? C.amber : C.textMuted, fontWeight: 600, flexShrink: 0 }}>{isCircular ? '⚠' : '↻'}</span>
+                  <span>
+                    {loop.label}
+                    {loop.more ? <span style={{ color: C.textMuted }}>{` and ${loop.more} more like it`}</span> : null}
+                  </span>
+                </button>
+              </div>
             );
           })}
         </div>
@@ -225,7 +261,8 @@ export function Toolbar({
   onResetLayout,
   onRandomizeLayout,
   onExportPng,
-  cycles = [],
+  loops = [],
+  circularUnchecked = 0,
   onSelectCycle,
   selectedCycleIndex = null,
 }: {
@@ -239,8 +276,10 @@ export function Toolbar({
   onResetLayout?: () => void;
   onRandomizeLayout?: () => void;
   onExportPng?: () => void;
-  /** Each cycle as node labels, in order. */
-  cycles?: string[][];
+  /** Circular references, then sheet loops. */
+  loops?: LoopEntry[];
+  /** Workbooks too big to check for circular references cell by cell. */
+  circularUnchecked?: number;
   onSelectCycle?: (index: number | null) => void;
   selectedCycleIndex?: number | null;
 }) {
@@ -410,8 +449,8 @@ export function Toolbar({
         </div>
       )}
 
-      {graph && cycles.length > 0 && onSelectCycle && (
-        <CycleWarningBadge cycles={cycles} onSelectCycle={onSelectCycle} selectedCycleIndex={selectedCycleIndex ?? null} />
+      {graph && loops.length > 0 && onSelectCycle && (
+        <CycleWarningBadge loops={loops} unchecked={circularUnchecked} onSelectCycle={onSelectCycle} selectedCycleIndex={selectedCycleIndex ?? null} />
       )}
 
       <ToolbarBtn

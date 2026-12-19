@@ -116,3 +116,18 @@ test('E2E-10: Reorganize button preserves nodes when clicked', async ({ page }) 
   // Nodes should still be present after reorganize (no nodes lost)
   await expect(page.getByTestId('sheet-node')).toHaveCount(nodesBeforeCount)
 })
+
+// E2E-66: The loops menu lists cell-level circular references apart from sheet loops
+test('E2E-66: a cell that depends on itself is listed as a circular reference', async ({ page }) => {
+  // circular.xlsx: Sheet1!A1 reads Sheet2!A1, which reads Sheet1!A1
+  await uploadFile(page, 'circular.xlsx')
+  await waitForNodes(page)
+
+  const badge = page.getByTestId('cycle-warning-badge')
+  await expect(badge).toHaveAttribute('aria-label', '1 circular reference')
+  await badge.click()
+  const panel = page.getByTestId('cycle-warning-panel')
+  await expect(panel).toContainText('Circular references (1)')
+  await expect(page.getByTestId('cycle-item-0')).toHaveAttribute('data-kind', 'circular')
+  await expect(page.getByTestId('cycle-item-0')).toContainText('Sheet1!A1 → Sheet2!A1 → Sheet1!A1')
+})

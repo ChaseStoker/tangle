@@ -1,7 +1,8 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import type { NodeData, EdgeData, EdgeKind } from '../../lib/graph';
-import type { WorkbookFile } from '../../types';
+import type { ParsedSheet, WorkbookFile } from '../../types';
+import { maskStringLiterals } from '../../lib/parser';
 import { C } from './constants';
 import { EDGE_KINDS, EDGE_KIND_ORDER, kindRecord } from './edge-helpers';
 
@@ -11,6 +12,10 @@ interface StatsPanelProps {
   edges: Edge<EdgeData>[];
   /** Circular references found, for the count. */
   cycleCount?: number;
+  /** Sheets that read each other on different cells. */
+  sheetLoopCount?: number;
+  /** Workbooks too big to check for circular references cell by cell. */
+  circularUnchecked?: string[];
   /** Workbooks the user has hidden. */
   hiddenCount?: number;
   onClose: () => void;
@@ -50,7 +55,7 @@ export function Row({ label, value, first, onClick, valueColor }: { label: strin
   return <div style={style}><span style={{ flexShrink: 0 }}>{label}</span>{shown}</div>;
 }
 
-export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
+export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, sheetLoopCount = 0, circularUnchecked = [], hiddenCount = 0, onClose, onNavigateToNode, showLinkFacts = false }: StatsPanelProps) {
   const stats = useMemo(() => {
     const totalWorkbooks = workbooks.length;
     const totalSheets = workbooks.reduce((sum, wb) => sum + wb.sheets.length, 0);
@@ -80,7 +85,26 @@ export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCoun
     const externalFiles = new Set(nodes.filter((n) => n.data.isExternal).map((n) => n.data.workbookName)).size;
     const named = workbooks.flatMap((wb) => wb.namedRanges.map((r) => r.name));
 
-    return { totalWorkbooks, totalSheets, totalFormulas, edgeCounts, busiest, mostRead, externalFiles, named };
+    // References Tangle cannot follow: #REF! errors (in formulas and names) and INDIRECT built at run time
+    const firstSheet = (has: (s: ParsedSheet) => boolean) => {
+      for (const wb of workbooks) {
+        const sheet = wb.sheets.find(has);
+        if (sheet) return sheets.find((n) => n.data.workbookName === wb.name && n.data.sheetName === sheet.sheetName && !n.data.isExternal) ?? null;
+      }
+      return null;
+    };
+    const allSheets = workbooks.flatMap((wb) => wb.sheets);
+    const brokenNames = workbooks.reduce((sum, wb) => sum + wb.namedRanges.filter((r) => maskStringLiterals(r.ref).includes('#REF!')).length, 0);
+    const broken = {
+      count: allSheets.reduce((sum, s) => sum + s.workload.brokenRefs, 0) + brokenNames,
+      first: firstSheet((s) => s.workload.brokenRefs > 0),
+    };
+    const indirect = {
+      count: allSheets.reduce((sum, s) => sum + s.workload.indirectRefs, 0),
+      first: firstSheet((s) => s.workload.indirectRefs > 0),
+    };
+
+    return { totalWorkbooks, totalSheets, totalFormulas, edgeCounts, busiest, mostRead, externalFiles, named, broken, indirect };
   }, [workbooks, nodes, edges]);
 
   const totalEdges = Object.values(stats.edgeCounts).reduce((a, b) => a + b, 0);
@@ -142,7 +166,15 @@ export function StatsPanel({ workbooks, nodes, edges, cycleCount = 0, hiddenCoun
         />
         <Row label="External files" value={stats.externalFiles ? `${stats.externalFiles}, not loaded` : 'None'} />
         <Row label="Named ranges" value={stats.named.length ? `${stats.named.length} (${stats.named.join(', ')})` : 'None found'} />
-        <Row label="Circular references" value={cycleCount ? `${cycleCount} loop${cycleCount === 1 ? '' : 's'}` : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
+        {stats.broken.count > 0 && (
+          <Row label="Broken references (#REF!)" value={stats.broken.count.toLocaleString()} valueColor={C.edgeCrossSheet} onClick={go(stats.broken.first)} />
+        )}
+        {stats.indirect.count > 0 && (
+          <Row label="INDIRECT, not followed" value={stats.indirect.count.toLocaleString()} onClick={go(stats.indirect.first)} />
+        )}
+        <Row label="Circular references" value={cycleCount ? cycleCount.toLocaleString() : circularUnchecked.length ? 'None found' : 'None'} valueColor={cycleCount ? C.edgeCrossSheet : undefined} />
+        {circularUnchecked.length > 0 && <Row label="Too big to check cell by cell" value={circularUnchecked.join(', ')} />}
+        {sheetLoopCount > 0 && <Row label="Sheets that read each other" value={`${sheetLoopCount} loop${sheetLoopCount === 1 ? '' : 's'}`} />}
         <Row label="Hidden workbooks" value={hiddenCount || 'None'} />
       </div>
 

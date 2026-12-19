@@ -6,7 +6,7 @@ import { detectCycles } from '../../src/lib/pathfinder'
 import { buildGraph } from '../../src/lib/graph'
 
 const zeroWorkload: SheetWorkload = {
-  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0,
+  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0,
 }
 
 function makeRef(targetSheet: string, targetWorkbook: string | null = null): SheetReference {

@@ -12,7 +12,7 @@ export interface MatrixCell {
   source: string;
   refCount: number;
   kind: EdgeKind;
-  /** The link is part of a circular reference: the reader also feeds, directly or not, the sheet it reads. */
+  /** The link is part of a sheet loop: the reader also feeds, directly or not, the sheet it reads. */
   circular: boolean;
 }
 

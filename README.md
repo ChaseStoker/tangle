@@ -55,7 +55,7 @@ A thicker line, or a number on it, means more formulas use that link. The filter
 
 ![Focus on the Income Statement: its inputs on the left, its readers on the right](docs/images/focus.png)
 
-**Matrix** (press `G`) shows the same links as a grid: one row and one column per sheet, with a filled cell where the row reads from the column. Good for large models where lines get crowded. Dashed rings mark circular references.
+**Matrix** (press `G`) shows the same links as a grid: one row and one column per sheet, with a filled cell where the row reads from the column. Good for large models where lines get crowded. Dashed rings mark sheets that read each other in a loop.
 
 ![The Matrix tab: who reads whom](docs/images/matrix.png)
 
@@ -63,7 +63,7 @@ A thicker line, or a number on it, means more formulas use that link. The filter
 
 - **Search** sheets, workbooks, named ranges and tables (`/` or `Ctrl+F`).
 - **Statistics** (the right-hand pane when nothing is selected): busiest sheets, external files, named ranges and circular references.
-- **Trace paths** between two sheets, and step through circular references with the warning button.
+- **Trace paths** between two sheets, and step through circular references with the warning button. A circular reference is a cell that depends on itself, which Excel warns about. Sheets that only read each other on different cells are listed separately as sheet loops.
 - **Hide** a workbook to declutter, or **locate** it on the canvas, from the sidebar.
 - **Layouts**: Islands (the default), plus Classic, Layered, force-directed and Radial under **View options**. Export the graph as a PNG there too.
 - **Light and Dark** themes follow your system. Switch with the moon button or `Ctrl+\`.

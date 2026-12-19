@@ -36,7 +36,9 @@ src/lib/              the core: plain TypeScript, no React
   islands.ts          the default layout: one island per workbook, sheets in flow order
   focus.ts            focus columns around one sheet, and the longest chain through it
   matrix.ts           the who-reads-whom grid
-  pathfinder.ts       paths between two nodes; cycles in the built edges
+  pathfinder.ts       paths between two nodes; sheet loops in the built edges
+  cellGraph.ts        cell-level dependencies of one workbook, built while parsing
+  circular.ts         circular references (a cell that depends on itself), across loaded workbooks
   storage.ts          IndexedDB copies of imported files, keyed by id
 src/components/
   FilePanel/          upload, file list, hide, locate, remove; importUtils.ts names copies
@@ -61,7 +63,7 @@ How an import becomes a graph: FilePanel reads each file, `parseFileFromBuffer` 
 - **Identity.** `WorkbookFile.id` (a UUID) keys storage. `name` is unique among loaded files (a second copy is `File (2).xlsx`); it keys node IDs (`<name>::<sheet>`) and hidden files. `originalName` is the name as uploaded, and formula references are matched against it: case-insensitively, after Unicode NFC normalization, with or without the extension.
 - **Access is a workbook.** An Access database becomes a `WorkbookFile` with `format: 'access'`: each table, linked table and query is a sheet with `access` set. A query's references carry `flow`: `reads` (table → query, edge kind `query`) or `writes` (query → table, edge kind `writes`). Linked tables reference the file they link to, so Access and Excel files join up like linked workbooks. Access stores no SQL; `accessParser.ts` rebuilds it from `MSysQueries`.
 - **No Node polyfills in the browser.** mdb-reader's decryption needs Node crypto polyfills that crash the page, so `vite.config.ts` aliases them to `mdbCryptoStub.ts`. Password-protected databases are refused with a message.
-- **One graph.** Cycles, paths and statistics come from the edges `buildGraph` produced, so they always match the canvas.
+- **One graph.** Sheet loops, paths and statistics come from the edges `buildGraph` produced, so they always match the canvas. Circular references are the exception: they come from the cells (`WorkbookFile.cellCheck`), because sheets that read each other on different cells are not circular. A workbook with more than `MAX_CELL_LINKS` links between formula cells is not checked cell by cell.
 - **Deterministic layout.** The same input gives the same positions. Inputs are sorted before dagre, and the randomized layouts take a seed.
 - **One workflow file**, `.github/workflows/ci.yml`. Never add another. (`.github/dependabot.yml` is configuration, not a workflow.)
 - **Stable installer names**, `Tangle-Setup.exe` and `Tangle-Setup.msi`. The README links to them under `releases/latest/download/`.
@@ -111,7 +113,7 @@ A published tag never moves. Fix a bad release with a new version.
 
 ## Known gaps and roadmap
 
-- A name defined in terms of another name (`Total = Subtotal*2`) links to the sheets its formula names directly, not through the other name.
+- An INDIRECT whose address is built when Excel calculates (`INDIRECT("'"&A1&"'!B4")`) cannot be followed; it is counted on the sheet instead. A fixed text address is followed.
 - Large workbooks parse on the main thread (#31).
 - Access: forms, reports and macros are not read (Access stores them in binary blobs); hidden `~sq_` record-source queries are skipped.
 - The desktop app has no Content Security Policy (`csp: null`); see SECURITY.md.

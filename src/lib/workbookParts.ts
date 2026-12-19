@@ -125,7 +125,8 @@ export function readTables(parts: WorkbookParts, sheetNames: readonly string[]):
       const columns = (xml.match(/<(?:\w+:)?tableColumn\b[^>]*>/g) ?? [])
         .map((t) => attr(t, 'name') ?? '')
         .filter(Boolean);
-      tables.push({ name, ref, targetSheet: sheetName, cells: ref, ...(columns.length ? { columns } : {}) });
+      const totalsRows = Number(attr(tag, 'totalsRowCount') ?? 0);
+      tables.push({ name, ref, targetSheet: sheetName, cells: ref, ...(columns.length ? { columns } : {}), ...(totalsRows > 0 ? { totalsRows } : {}) });
     }
   }
   return tables;

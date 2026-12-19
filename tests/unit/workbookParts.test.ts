@@ -147,13 +147,13 @@ describe('review follow-ups', () => {
     const book = (id: string, name: string): WorkbookFile => ({
       id, name, originalName: 'Target.xlsx', tables: [],
       namedRanges: [{ name: 'Total', ref: 'Data!$A$1', targetSheet: 'Data', targetWorkbook: null, cells: '$A$1', scope: 'workbook' }],
-      sheets: [{ workbookName: name, sheetName: 'Data', references: [], workload: { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0 } }],
+      sheets: [{ workbookName: name, sheetName: 'Data', references: [], workload: { totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0 } }],
     });
     const consumer: WorkbookFile = {
       id: 'c', name: 'Report.xlsx', originalName: 'Report.xlsx', tables: [], namedRanges: [],
       sheets: [{
         workbookName: 'Report.xlsx', sheetName: 'Main',
-        workload: { totalFormulas: 1, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 1 },
+        workload: { totalFormulas: 1, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 1, brokenRefs: 0, indirectRefs: 0 },
         references: [{ targetWorkbook: 'Target.xlsx', targetSheet: '', cells: ['Total'], formula: '[1]!Total', sourceCell: 'A1', namedRangeName: 'Total', externalName: true }],
       }],
     };

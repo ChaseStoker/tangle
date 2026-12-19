@@ -11,6 +11,11 @@ export interface SheetReference {
   /** The sheet a sheet-scoped name belongs to (Jan for Jan!MonthNum). */
   namedRangeScopeSheet?: string;
   /**
+   * The name in targetWorkbook that this reference reaches through a local name
+   * (`Base` defined as `[1]!BaseRate`), when the link did not say where it points.
+   */
+  remoteName?: string;
+  /**
    * Set on Access query references. `reads`: the query reads the target.
    * `writes`: the query changes the target (append, update, delete, make-table, DDL),
    * so data flows from the query to the target.
@@ -57,6 +62,8 @@ export interface NamedRangeTarget {
   targetWorkbook: string | null;
   targetSheet: string;
   cells: string;
+  /** A name defined in targetWorkbook whose sheet the link did not record; targetSheet is empty. */
+  remoteName?: string;
 }
 
 export interface ExcelTable {
@@ -65,6 +72,8 @@ export interface ExcelTable {
   targetSheet: string;  // sheet where table is defined
   cells: string;        // same as ref (the cell range)
   columns?: string[];   // column header names extracted from table metadata
+  /** Rows of totals at the bottom of ref (totalsRowCount); not part of the table's data. */
+  totalsRows?: number;
 }
 
 export interface ParsedSheet {
@@ -90,6 +99,35 @@ export interface WorkbookFile {
   tables: ExcelTable[];
   /** Set for an Access database (.accdb, .mdb). Its sheets are its tables and queries. */
   format?: 'access';
+  /** Cell-level dependencies, for telling real circular references from sheets that read each other. Absent for Access. */
+  cellCheck?: CellCheck;
+}
+
+/** A cell of a workbook: `{ sheet: 'Debt', cell: 'E12' }`. */
+export interface CellRef {
+  sheet: string;
+  cell: string;
+}
+
+/** A formula cell that reads a range in another workbook. */
+export interface ExternalRead extends CellRef {
+  workbook: string;
+  /** Empty when the range is a name or table (remoteName) whose sheet the link did not record. */
+  targetSheet: string;
+  range: string;
+  remoteName?: string;
+  /** The structured reference's selector when remoteName is a table: `[Amount]`, `[#All]`. */
+  spec?: string;
+}
+
+export interface CellCheck {
+  /** Circular references inside the workbook: loops of cells, each reading the next and the last reading the first. */
+  circular: CellRef[][];
+  externalReads: ExternalRead[];
+  /** `sheet\u0000cell` (lower-case sheet, cell without $) → the externalReads that cell depends on, its own included. */
+  externalReach: Map<string, number[]>;
+  /** False when the workbook was too big to check cell by cell. */
+  complete: boolean;
 }
 
 export interface SheetWorkload {
@@ -97,6 +135,10 @@ export interface SheetWorkload {
   withinSheetRefs: number;
   crossSheetRefs: number;
   crossFileRefs: number;
+  /** `#REF!` errors in formulas: references Excel could no longer resolve. */
+  brokenRefs: number;
+  /** INDIRECT calls whose address is built when Excel calculates, so Tangle cannot follow them. */
+  indirectRefs: number;
 }
 
 export interface EdgeReference {

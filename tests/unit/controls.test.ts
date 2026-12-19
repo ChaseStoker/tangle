@@ -4,7 +4,7 @@ import { buildGraph } from '../../src/lib/graph'
 import { parseUrlState, withUrlState } from '../../src/components/Graph/urlState'
 
 const zeroWorkload: SheetWorkload = {
-  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0,
+  totalFormulas: 0, withinSheetRefs: 0, crossSheetRefs: 0, crossFileRefs: 0, brokenRefs: 0, indirectRefs: 0,
 }
 
 function makeWorkbook(

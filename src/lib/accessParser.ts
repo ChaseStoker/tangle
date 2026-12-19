@@ -138,6 +138,8 @@ function sheet(workbookName: string, sheetName: string, access: AccessObject, re
     withinSheetRefs: 0,
     crossSheetRefs: references.filter((r) => r.targetWorkbook === null).length,
     crossFileRefs: references.filter((r) => r.targetWorkbook !== null).length,
+    brokenRefs: 0,
+    indirectRefs: 0,
   };
   return { workbookName, sheetName, references, workload, access };
 }
